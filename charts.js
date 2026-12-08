@@ -13,6 +13,10 @@ export const num = (v) =>
 export const pct = (v) => (Number.isFinite(v) ? v.toFixed(1) + "%" : "—");
 export const signed = (v) => (v == null ? "—" : (v > 0 ? "+" : "") + num(v));
 export const icons = {
+  home: "M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10",
+  analysis: "M4 20V5m0 15h16 M7 14l4-5 4 2 5-7",
+  person: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2",
+  star: "m12 3 2.6 5.5 6.1.9-4.4 4.3 1 6.1-5.3-2.9-5.3 2.9 1-6.1-4.4-4.3 6.1-.9z",
   trend: "M3 16l5-6 4 3 7-9 M15 4h4v4",
   trophy:
     "M7 3h10v5a5 5 0 0 1-10 0z M7 5H3v2c0 3 2 5 5 5m9-7h4v2c0 3-2 5-5 5m-4 1v5m-4 3h8m-7-3h6",
@@ -33,171 +37,184 @@ export const icon = (k) =>
   icons[k] +
   '"/></svg>';
 export function table(heads, rows, empty = "当前条件下暂无记录") {
+  const compact = ["项目","模式","周期起点","时间","星期 / 小时"].includes(heads[0]);
   return rows.length
-    ? '<div class="scroll"><table><thead><tr>' +
+    ? '<div class="scroll'+(compact?' compact-facts':'')+'"><table><thead><tr>' +
         heads.map((h) => "<th>" + h + "</th>").join("") +
         "</tr></thead><tbody>" +
         rows
           .map(
             (row) =>
-              "<tr>" + row.map((v) => "<td>" + v + "</td>").join("") + "</tr>",
+              "<tr>" + row.map((v,i) => '<td data-label="'+esc(heads[i])+'">' + v + "</td>").join("") + "</tr>",
           )
           .join("") +
         "</tbody></table></div>"
     : '<div class="blank">' + esc(empty) + "</div>";
 }
-export function chart(
-  node,
-  { points, kind, axis, formatDate, unit, empty, inspect, openPoint, explain },
-) {
+export function chart(node, { points, kind, axis, formatDate, unit, inspect }) {
   const canvas = node.querySelector("canvas"),
     ctx = canvas.getContext("2d"),
-    tip = node.querySelector(".tooltip");
-  const rate = kind === "winrate";
+    rate = kind === "winrate";
   let active = -1,
-    coords = [];
+    coords = [],
+    contact = null,
+    originX = 0,
+    originY = 0;
   function draw() {
-    if (!canvas.isConnected) return;
     const w = canvas.clientWidth,
-      h = canvas.clientHeight,
-      dpr = window.devicePixelRatio || 1;
-    if (!w || !h) return;
+      h = canvas.clientHeight;
+    if (!w || !h || !points.length) return;
+    const dpr = devicePixelRatio || 1;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.scale(dpr, dpr);
-    const css = getComputedStyle(node),
-      color = (k) => css.getPropertyValue("--" + k).trim();
-    const vs = points.map((p) => p.value),
-      min = vs.length ? Math.min(...vs) : 0,
-      max = vs.length ? Math.max(...vs) : 100;
-    const lo = rate
-        ? 0
-        : Math.max(0, Math.floor(min - Math.max(1, (max - min) * 0.12))),
-      hi = rate ? 100 : Math.ceil(max + Math.max(1, (max - min) * 0.12));
-    const left = rate ? 43 : 58,
-      right = w - 12,
-      top = 12,
-      bottom = h - 25;
+    const tokens = getComputedStyle(canvas),
+      color = (k) => tokens.getPropertyValue("--" + k).trim();
+    const values = points.map((p) => p.value),
+      min = Math.min(...values),
+      max = Math.max(...values);
+    const pad = Math.max(2, Math.ceil((max - min) * 0.14)),
+      lo = rate ? 0 : Math.max(0, min - pad),
+      hi = rate ? 100 : max + pad;
     ctx.font = "11px system-ui";
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-      let y = bottom - ((bottom - top) * i) / 4;
+    const left = Math.max(38, ctx.measureText(num(hi)).width + 10),
+      right = w - 9,
+      top = 10,
+      bottom = h - 25;
+    for (let i = 0; i <= (rate ? 4 : 2); i++) {
+      const f = i / (rate ? 4 : 2),
+        y = bottom - (bottom - top) * f;
       ctx.strokeStyle = color("grid");
-      ctx.setLineDash(rate && i === 2 ? [4, 4] : []);
+      ctx.lineWidth = 1;
+      ctx.setLineDash(rate && i === 2 ? [3, 4] : []);
       ctx.beginPath();
       ctx.moveTo(left, y);
       ctx.lineTo(right, y);
       ctx.stroke();
-      ctx.fillStyle = color("muted");
       ctx.textAlign = "right";
+      ctx.fillStyle = color("muted");
       ctx.fillText(
-        rate ? i * 25 + "%" : num(Math.round(lo + ((hi - lo) * i) / 4)),
+        rate ? i * 25 + "%" : num(Math.round(lo + (hi - lo) * f)),
         left - 7,
-        y + 4,
+        y + 3,
+      );
+    }
+    const xs = points.map((p) => (axis === "index" ? p.i : Date.parse(p.t))),
+      span = xs.at(-1) - xs[0];
+    coords = points.map((p, i) => [
+      span
+        ? left + ((right - left) * (xs[i] - xs[0])) / span
+        : (left + right) / 2,
+      bottom - ((bottom - top) * (p.value - lo)) / (hi - lo),
+    ]);
+    const dayLabel =
+      formatDate(points[0].t).slice(0, 5) !==
+      formatDate(points.at(-1).t).slice(0, 5);
+    const ticks = span ? (w < 500 ? 3 : 5) : 1;
+    ctx.fillStyle = color("muted");
+    for (let i = 0; i < ticks; i++) {
+      const f = ticks === 1 ? 0.5 : i / (ticks - 1),
+        x = left + (right - left) * f,
+        v = xs[0] + span * f;
+      ctx.textAlign =
+        ticks === 1
+          ? "center"
+          : i === 0
+            ? "left"
+            : i === ticks - 1
+              ? "right"
+              : "center";
+      ctx.fillText(
+        axis === "index"
+          ? "第 " + Math.round(v) + " 局"
+          : dayLabel
+            ? formatDate(v).slice(0, 5)
+            : formatDate(v).slice(-5),
+        x,
+        h - 5,
       );
     }
     ctx.setLineDash([]);
-    const xs = points.map((p) => (axis === "index" ? p.i : Date.parse(p.t)));
-    coords = points.map((p, i) => [
-      xs.at(-1) === xs[0]
-        ? (left + right) / 2
-        : left + ((right - left) * (xs[i] - xs[0])) / (xs.at(-1) - xs[0]),
-      bottom - ((bottom - top) * (p.value - lo)) / (hi - lo),
-    ]);
+    ctx.lineWidth = 2.5;
     ctx.strokeStyle = color(kind);
-    ctx.lineWidth = 2.3;
+    ctx.lineJoin = "round";
     ctx.beginPath();
     coords.forEach(([x, y], i) => {
-      const gap =
-        i &&
-        (points[i].gap ||
-          points[i].season !== points[i - 1].season ||
-          (!rate && xs[i] - xs[i - 1] > 86400000 * 1.5));
-      if (i === 0 || gap) ctx.moveTo(x, y);
+      if (
+        !i ||
+        points[i].gap ||
+        points[i].season !== points[i - 1].season ||
+        (!rate && xs[i] - xs[i - 1] > 129600000)
+      )
+        ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
     ctx.stroke();
-    const mark = (i, r) => {
+    const i = active < 0 ? points.length - 1 : active,
+      [x, y] = coords[i];
+    if (active >= 0) {
+      ctx.strokeStyle = color("muted");
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(...coords[i], r, 0, 2 * Math.PI);
-      ctx.fillStyle = color(kind);
-      ctx.fill();
-    };
-    if (coords.length === 1) mark(0, 4);
-    if (active >= 0 && coords[active]) mark(active, 5);
-    const indexes =
-      points.length === 1 ? [0] : points.length ? [0, points.length - 1] : [];
-    for (const i of indexes) {
-      ctx.textAlign = points.length === 1 ? "center" : i ? "right" : "left";
-      ctx.fillStyle = color("muted");
-      ctx.fillText(
-        axis === "index"
-          ? "第 " + points[i].i + " 局"
-          : formatDate(points[i].t),
-        coords[i][0],
-        h - 4,
-      );
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, bottom);
+      ctx.stroke();
     }
+    ctx.fillStyle = color(kind);
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, 2 * Math.PI);
+    ctx.fill();
   }
   function select(i) {
     if (!points.length) return;
     active = Math.max(0, Math.min(points.length - 1, i));
-    const p = points[active];
     draw();
-    tip.hidden = false;
-    tip.textContent = explain(p);
+    inspect(points[active]);
   }
   function pick(ev) {
     if (!coords.length) return;
     const x = ev.clientX - canvas.getBoundingClientRect().left;
-    const nearest = coords.reduce(
-      (b, p, i) => (Math.abs(p[0] - x) < Math.abs(coords[b][0] - x) ? i : b),
-      0,
+    select(
+      coords.reduce(
+        (best, p, i) =>
+          Math.abs(p[0] - x) < Math.abs(coords[best][0] - x) ? i : best,
+        0,
+      ),
     );
-    select(nearest);
   }
-  canvas.onpointermove = pick;
-  canvas.onpointerdown = pick;
-  canvas.onclick = () => {
-    if (active >= 0) openPoint(points[active]);
+  canvas.onpointerdown = (ev) => {
+    contact = ev.pointerId;
+    originX = ev.clientX;
+    originY = ev.clientY;
+    pick(ev);
   };
-  canvas.onpointerleave = () => {
-    if (document.activeElement !== canvas) {
-      active = -1;
-      tip.hidden = true;
-      draw();
-    }
-  };
-  canvas.onfocus = () => {
-    if (points.length) select(points.length - 1);
-  };
-  canvas.onblur = () => {
-    tip.hidden = true;
-    active = -1;
-    draw();
-  };
-  canvas.onkeydown = (e) => {
+  canvas.onpointermove = (ev) => {
     if (
-      ["ArrowLeft", "ArrowRight", "Home", "End", "Enter"].includes(e.key) &&
-      points.length
-    ) {
-      e.preventDefault();
-      if (e.key === "Enter") openPoint(points[active]);
-      else
-        select(
-          e.key === "Home"
-            ? 0
-            : e.key === "End"
-              ? points.length - 1
-              : active + (e.key === "ArrowLeft" ? -1 : 1),
-        );
-    }
+      ev.pointerType === "mouse" ||
+      (contact === ev.pointerId &&
+        Math.abs(ev.clientX - originX) >= Math.abs(ev.clientY - originY))
+    )
+      pick(ev);
+  };
+  canvas.onpointerup = canvas.onpointercancel = () => {
+    contact = null;
+  };
+  canvas.onkeydown = (ev) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key)) return;
+    ev.preventDefault();
+    select(
+      ev.key === "Home"
+        ? 0
+        : ev.key === "End"
+          ? points.length - 1
+          : (active < 0 ? points.length - 1 : active) +
+            (ev.key === "ArrowLeft" ? -1 : 1),
+    );
   };
   canvas.setAttribute(
     "aria-label",
-    empty || unit + "，使用左右方向键查看观测值，回车打开详情",
+    unit + "趋势，横向滑动或使用左右方向键查看各点",
   );
-  node.querySelector(".chart-table").onclick = inspect;
   draw();
   const observer = new ResizeObserver(draw);
   observer.observe(canvas);

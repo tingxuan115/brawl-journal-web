@@ -1,0 +1,1 @@
+Game artwork © Supercell. Distributed by [Brawlify CDN](https://github.com/Brawlify/CDN/tree/b97ef0c5e578bf10750f2f39255703143b869af0). Adapted to WebP for identification in this fan application. See LICENSE.txt for CDN license.

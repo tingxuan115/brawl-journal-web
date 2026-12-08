@@ -2,12 +2,20 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./media/app-192.png" />
+    <meta name="theme-color" content="#f5f5f7" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="referrer" content="no-referrer" />
     <title>Brawl Journal · 竞技概览</title>
     <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./style.css?v=6d5fc51c30da300e" />
-    <script type="module" src="./pages.js?v=6d5fc51c30da300e"></script>
+    <link rel="stylesheet" href="./style.css?v=a932787a25b0ae81" />
+    <link rel="stylesheet" href="./consumer.css?v=a932787a25b0ae81" />
+    <script type="module" src="./pages.js?v=a932787a25b0ae81"></script>
   </head>
   <body>
     <header>
@@ -17,29 +25,33 @@
         >
         <nav id="nav" aria-label="看板页面"></nav>
         <div class="tools">
-          <button id="settings" aria-label="外观和时区"></button
-          ><button id="health" aria-label="数据健康"></button>
+          <button id="settings" aria-label="外观设置"></button>
         </div>
       </div>
     </header>
     <main class="shell">
       <div class="mast">
         <div>
-          <div class="account" id="account">个人战绩</div>
-          <h1 id="title">竞技概览</h1>
+          <div class="account" id="account"></div>
+          <h1 id="title">概览</h1>
         </div>
-        <div class="fresh">
-          <span class="dot"></span
-          ><span id="sync" role="status">正在读取本机档案</span
-          ><button id="refresh" aria-label="刷新看板"></button>
-        </div>
+        <button
+          id="profileShortcut"
+          class="profile-button"
+          aria-label="我的档案"
+        ></button>
       </div>
+      <div id="subnav"></div>
       <section id="filters" aria-label="筛选条件"></section>
       <p id="message" class="notice" role="status" hidden></p>
-      <div id="content" aria-busy="true"></div>
+      <div id="content" aria-busy="true">
+        <div class="loading-card" role="status" aria-label="正在加载战绩">
+          <i></i><i></i><i></i>
+        </div>
+      </div>
       <footer>
-        <span>Brawl Journal</span><span>数据来自 Supercell 官方 API</span
-        ><button id="footerHealth">采集状态与指标口径 ↗</button>
+        <span>Brawl Journal</span
+        ><span>非官方粉丝作品 · Supercell 未对本应用作出背书</span>
       </footer>
     </main>
     <dialog id="drawer">

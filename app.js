@@ -1,16 +1,100 @@
-import {requestData, deviceNotes} from "./transport.js?v=6d5fc51c30da300e";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=6d5fc51c30da300e";
+import { requestData, deviceNotes } from "./transport.js?v=a932787a25b0ae81";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=a932787a25b0ae81";
 const $ = (id) => document.getElementById(id);
 const views = {
   overview: "概览",
-  trends: "竞技趋势",
-  heroes: "英雄池",
+  trends: "趋势",
+  heroes: "英雄",
   maps: "地图与模式",
-  battles: "对局复盘",
-  practice: "训练",
-  health: "数据健康",
+  battles: "对局",
+  practice: "训练计划",
+  profile: "我的",
 };
-const titles = { ...views, overview: "竞技概览", practice: "训练计划" };
+const titles = {
+  overview: "概览",
+  trends: "分析",
+  heroes: "分析",
+  maps: "分析",
+  battles: "日志",
+  practice: "日志",
+  profile: "我的",
+};
+const tabs = [
+  ["overview", "概览", "home"],
+  ["trends", "分析", "analysis"],
+  ["battles", "日志", "book"],
+  ["profile", "我的", "person"],
+];
+const position = new Map();
+let paintedRoute = "",
+  contentSignature = "";
+const chartObservers = new Map(),
+  cardSignatures = new WeakMap();
+let media = new Set();
+const artReady = fetch("./media/catalog.json")
+  .then((r) => (r.ok ? r.json() : []))
+  .then((ids) => {
+    media = new Set(ids);
+  })
+  .catch(() => {});
+const cnNames = {
+  EDGAR: "埃德加",
+  SHELLY: "雪莉",
+  NITA: "妮塔",
+  SPIKE: "斯派克",
+  MAX: "麦克斯",
+  PIPER: "佩佩",
+  COLT: "柯尔特",
+  BULL: "公牛",
+  BROCK: "布洛克",
+  JESSIE: "杰西",
+  DYNAMIKE: "爆破麦克",
+  BO: "阿渤",
+  GIGI: "吉吉",
+  MORTIS: "莫提斯",
+  CROW: "黑鸦",
+  LEON: "里昂",
+  FRANK: "弗兰肯",
+  EMZ: "艾魅",
+};
+function heroName(name) {
+  return cnNames[name] || name || "未知英雄";
+}
+function art(key, label, cls = "portrait") {
+  return media.has(String(key))
+    ? '<img class="' +
+        cls +
+        '" src="./media/' +
+        encodeURIComponent(key) +
+        '.webp" alt="' +
+        e(label || "") +
+        '" loading="lazy" draggable="false">'
+    : '<span aria-hidden="true" class="' +
+        cls +
+        ' neutral-art">' +
+        icon("pool") +
+        "</span>";
+}
+const mapImages = {
+  "gemGrab|Don't Leaf Me": "15001388",
+  "hotZone|Framework": "15001381",
+};
+function tier(v) {
+  if (!v) return "暂无段位";
+  return String(v).replace(
+    /BRONZE|SILVER|GOLD|DIAMOND|MYTHIC|LEGENDARY|MASTERS/g,
+    (k) =>
+      ({
+        BRONZE: "青铜",
+        SILVER: "白银",
+        GOLD: "黄金",
+        DIAMOND: "钻石",
+        MYTHIC: "神话",
+        LEGENDARY: "传奇",
+        MASTERS: "大师",
+      })[k],
+  );
+}
 const modes = {
   gemGrab: "宝石争霸",
   hotZone: "热区争夺",
@@ -43,12 +127,10 @@ let q,
   D,
   view,
   request,
-  disposers = [],
   charts = [],
-  advanced = false,
   heroSearch = "",
   heroScope = "owned",
-  sortHero = "cups",
+  sortHero = "games",
   mapSort = "games",
   minN = 0,
   heatType = "map",
@@ -74,8 +156,8 @@ function read() {
   view = Object.hasOwn(views, q.view) ? q.view : "overview";
   q.queue = q.queue || "trophy";
   q.period = q.period || "30";
-  q.window = q.window || "100";
-  q.tz = q.tz || localStorage.getItem("journal-zone") || localZone;
+  q.window = view === "overview" ? "100" : q.window || "100";
+  q.tz = localZone;
 }
 function url(update = {}) {
   const p = new URLSearchParams({ ...q, ...update });
@@ -92,6 +174,7 @@ function go(update) {
       result: "",
       noted: "",
     });
+  position.set(location.search, scrollY);
   history.pushState({}, "", url(changes));
   if ($("drawer").open) $("drawer").close();
   load();
@@ -112,6 +195,7 @@ document.addEventListener("click", (ev) => {
   const a = ev.target.closest("a[data-go]");
   if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
   ev.preventDefault();
+  position.set(location.search, scrollY);
   history.pushState({}, "", a.href);
   if ($("drawer").open) $("drawer").close();
   load();
@@ -134,11 +218,11 @@ function date(t, short = false) {
   }).format(new Date(t));
 }
 const mode = (k) => modes[k] || k || "未知模式",
-  hero = (id) => D.names[id] || id || "未知英雄";
+  hero = (id) => heroName(D.names[id] || id);
 const wld = (s) => [s.w, s.l, s.d].map(num).join(" / ");
 const reliability = (n) =>
   n < 10 ? "样本不足" : n < 30 ? "低样本" : n < 100 ? "可参考" : "样本较充足";
-const delta = (v) => (v == null ? "—" : signed(v) + " pp");
+const delta = (v) => (v == null ? "—" : signed(v) + " 个百分点");
 const fmtDuration = (s) =>
   s == null ? "—" : Math.floor(s / 60) + "分 " + (s % 60) + "秒";
 
@@ -222,15 +306,6 @@ function modal(title, body) {
   $("dialog-content").innerHTML = body;
   if (!$("drawer").open) $("drawer").showModal();
 }
-function exportLink(type, label = "导出 CSV") {
-  return (
-    '<a class="textbtn" download href="/journal.csv' +
-    e(url({ export: type })) +
-    '">' +
-    label +
-    "</a>"
-  );
-}
 function scope() {
   return [
     queues[q.queue],
@@ -248,78 +323,106 @@ function scope() {
     .filter(Boolean)
     .join(" · ");
 }
-function filters() {
-  const time = select(
-    "period",
-    [
-      ["7", "近 7 天"],
-      ["30", "近 30 天"],
-      ["90", "近 90 天"],
-      ["season", "本季已观测区间"],
-      ["all", "全部历史"],
-      ["custom", "自定义日期"],
-    ],
-    q.period,
-    icon("calendar"),
-  );
-  const maps = select("map", [
-    ["", "全部地图"],
-    ...D.options.map.map((k) => [k, k]),
-  ]);
-  const hs = select("brawler", [
+function filterSheet() {
+  const field = (label, key, items) =>
+    "<label>" +
+    label +
+    '<select name="' +
+    key +
+    '">' +
+    options(items, q[key] || "") +
+    "</select></label>";
+  const heroes = [
     ["", "全部英雄"],
-    ...D.options.brawler.map((k) => [k, hero(k)]),
-  ]);
-  const queue = select("queue", Object.entries(queues));
-  const ms = select("mode", [
-    ["", "全部模式"],
-    ...D.options.mode.map((k) => [k, mode(k)]),
-  ]);
+    ...Object.entries(D.names).map(([k, v]) => [k, heroName(v)]),
+  ];
+  modal(
+    "筛选",
+    '<form id="sheetFilters"><div class="formgrid">' +
+      field("时间", "period", [
+        ["7", "近一周"],
+        ["30", "近一月"],
+        ["90", "近三月"],
+        ["season", "本赛季"],
+        ["all", "全部"],
+        ["custom", "自定义"],
+      ]) +
+      field("队列", "queue", Object.entries(queues)) +
+      field("模式", "mode", [
+        ["", "全部模式"],
+        ...D.options.mode.map((k) => [k, mode(k)]),
+      ]) +
+      field("地图", "map", [
+        ["", "全部地图"],
+        ...D.options.map.map((k) => [k, k]),
+      ]) +
+      field("使用英雄", "brawler", heroes) +
+      field("出战等级", "power", [
+        ["", "全部等级"],
+        ...Array.from({ length: 11 }, (_, i) => [i + 1, i + 1]),
+      ]) +
+      field("敌方英雄", "enemies", heroes) +
+      field("友方英雄", "allies", heroes) +
+      '<div class="span range-dates">' +
+      ["from", "to"]
+        .map(
+          (k, i) =>
+            "<label>" +
+            ["开始日期", "结束日期"][i] +
+            '<input name="' +
+            k +
+            '" type="date" value="' +
+            e(
+              q[k] ||
+                new Date().toLocaleDateString("sv-SE", { timeZone: q.tz }),
+            ) +
+            '"></label>',
+        )
+        .join("") +
+      '</div></div><div class="actions"><button class="btn primary">应用筛选</button><button type="button" id="clear" class="btn">重置</button></div></form>',
+  );
+  const form = $("sheetFilters"),
+    dates = form.querySelector(".range-dates");
+  function showDates() {
+    dates.hidden = form.elements.period.value !== "custom";
+  }
+  showDates();
+  form.elements.period.onchange = showDates;
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    const vals = Object.fromEntries(new FormData(form));
+    if (
+      vals.period === "custom" &&
+      (!vals.from || !vals.to || vals.from > vals.to)
+    ) {
+      form.elements.to.setCustomValidity("请检查起止日期");
+      form.elements.to.reportValidity();
+      form.elements.to.oninput = () => form.elements.to.setCustomValidity("");
+      return;
+    }
+    if (vals.period !== "custom") Object.assign(vals, { from: "", to: "" });
+    go({ ...vals, since: "", until: "", eligible: "", lineup: "" });
+  };
+}
+function filters() {
+  if (view === "profile") return "";
   const active = [
     "brawler",
     "map",
     "mode",
     "enemies",
     "allies",
-    "lineup",
     "power",
-    "since",
-    "until",
-    "result",
-    "noted",
-  ].filter((k) => q[k]);
+    "lineup",
+  ].filter((k) => q[k]).length;
   return (
-    '<div class="filters"><div class="filterline">' +
-    time +
-    queue +
-    '<div class="desktop-filters">' + ms + maps + hs + "</div>" +
-    btn("advanced", icon("filter") + "筛选" + (active.length ? " · " + active.length : "")) +
-    (active.length ? btn("clear", "清除筛选") : "") +
-    '</div><div id="more" class="advance" ' +
-    (!advanced ? "hidden" : "") +
-    ">" +
-    '<div class="phone-filters">' + ms + maps + hs + "</div>" +
-    select("power", [
-      ["", "全部出战等级"],
-      ...Array.from({ length: 11 }, (_, i) => [i + 1, "等级 " + (i + 1)]),
-    ]) +
-    select("enemies", [
-      ["", "全部敌方英雄"],
-      ...Object.entries(D.names).map(([k, v]) => [k, v]),
-    ]) +
-    select("allies", [["", "全部友方英雄"], ...Object.entries(D.names)]) +
-    "</div>" +
-    (q.period === "custom"
-      ? '<form id="dates" class="advance"><label>开始日期<input name="from" type="date" required value="' +
-        e(q.from) +
-        '"></label><label>结束日期<input name="to" type="date" required value="' +
-        e(q.to) +
-        '"></label><button class="btn">应用日期</button></form>'
-      : "") +
-    (q.since || q.until
-      ? caption("对局窗口 " + date(q.since) + " — " + date(q.until))
-      : "") +
-    "</div>"
+    '<div class="browse-tools">' +
+    seg("period", { 7: "周", 30: "月", 90: "季", all: "全部" }, q.period) +
+    '<button id="advanced" class="filter-trigger" aria-label="筛选">' +
+    icon("filter") +
+    "<span>" +
+    e(active ? "筛选 · " + active : queues[q.queue] || "筛选") +
+    "</span></button></div>"
   );
 }
 function seg(id, values, value) {
@@ -345,6 +448,7 @@ function seg(id, values, value) {
   );
 }
 function plotHTML(series, kind, unit, empty = "", big = false) {
+  if (!series.length) return '<p class="quiet-empty">' + e(empty) + "</p>";
   const index = charts.length;
   charts.push({ series, kind, unit, empty });
   return (
@@ -352,371 +456,463 @@ function plotHTML(series, kind, unit, empty = "", big = false) {
     index +
     '"><div class="plot ' +
     (big ? "mainplot" : "") +
-    '"><canvas tabindex="0" role="img"></canvas>' +
-    (series.length
-      ? ""
-      : '<div class="emptyplot"><b>' +
-        e(empty) +
-        "</b><span>" +
-        (kind === "winrate"
-          ? "完整窗口形成后，每场有效对局产生一个观测点。"
-          : "采集到符合条件的快照后显示。") +
-        "</span></div>") +
-    '<div class="tooltip" role="status" hidden></div></div><div class="footline"><span class="caption">' +
-    (kind === "winrate"
-      ? "严格胜率 · 胜 /（胜 + 负 + 平）"
-      : "Supercell 玩家快照 · 实际采集时刻") +
-    '</span><div class="chart-actions"><button class="chart-table">数据表</button>' +
-    exportLink(kind === "winrate" ? "rolling" : "snapshots") +
-    "</div></div></div>"
+    '"><canvas role="img" tabindex="0"></canvas></div><div class="chart-readout"><span class="chart-date" aria-live="polite">' +
+    e(date(series.at(-1).t, true)) +
+    '</span><button class="chart-action">' +
+    (kind === "winrate" ? "查看这些对局" : "查看记录") +
+    " ›</button></div></div>"
   );
 }
 function trendCard() {
   const r = D.roll,
     last = r.last,
     size = r.size;
-  const h = last
-    ? pct(last.value)
-    : num(Math.min(r.total, size)) +
-      '<span class="unit">/ ' +
-      size +
-      " 局</span>";
-  const chip = last ? "完整窗口" : "样本积累中";
-  const meta = last
-    ? date(last.start, true) +
-      " — " +
-      date(last.t, true) +
-      " · " +
-      last.wins +
-      "胜 " +
-      last.losses +
-      "负 " +
-      last.draws +
-      "平"
-    : "还需 " + num(Math.max(0, size - r.total)) + " 场有效对局";
-  const side =
-    view === "overview"
-      ? link("查看趋势 " + icon("arrow"), { view: "trends" }, "textbtn")
+  const observed =
+    r.recent ||
+    D.battles
+      .filter(
+        (b) => ["victory", "draw", "defeat"].includes(b.result) && !b.placement,
+      )
+      .slice(0, size)
+      .reverse()
+      .map((b) => ({ t: b.played_at, result: b.result }));
+  const g = D.hero_stats[0],
+    modelKey = g && "model-" + g.brawler;
+  const heroArt =
+    g && media.has(modelKey) && view === "overview"
+      ? '<a class="feature-art" data-go href="' +
+        e(url({ view: "heroes", brawler: g.brawler })) +
+        '" aria-label="查看常用英雄 ' +
+        e(hero(g.brawler)) +
+        '">' +
+        art(modelKey, hero(g.brawler), "cutout") +
+        "<span>常用 · " +
+        e(hero(g.brawler)) +
+        "</span></a>"
       : "";
-  return panel(
-    "最近 " + size + " 局滚动胜率",
-    '<div class="hero-number"><strong class="large violet">' +
-      h +
-      '</strong><span class="chip">' +
-      chip +
-      "</span></div>" +
-      caption(
-        meta +
-          "　·　" +
-          (last?.delta != null
-            ? "较前 " + size + " 局 " + delta(last.delta)
-            : "前 " + size + " 局独立样本不足"),
-      ) +
-      (view === "overview"
-        ? ""
-        : '<div class="toolbar">' +
-          select(
-            "window",
-            [20, 50, 100, 200].map((n) => [n, n + " 局"]),
-            q.window,
-          ) +
-          seg("axis", { time: "时间轴", index: "比赛序号" }, axis) +
-          "</div>") +
-      plotHTML(
-        r.points,
-        "winrate",
-        "%",
-        r.total < size
-          ? "距离首个完整窗口还差 " + (size - r.total) + " 局"
-          : "所选时段暂无完整观测点",
-        true,
-      ) +
-      (D.health.gaps.length
-        ? caption(
-            "归档中有 " +
-              D.health.gaps.length +
-              " 处疑似缺口。跨缺口窗口按已记录比赛计算。",
+  const value = last ? num(last.value) : num(r.total),
+    unit = last ? "%" : " / " + size + " 局";
+  const description = last
+    ? last.delta == null
+      ? "暂无前一组对比"
+      : "较前 " + size + " 局 " + delta(last.delta)
+    : "再完成 " + (size - r.total) + " 场有效对局，即可查看趋势";
+  const title = "最近 " + size + " 局胜率";
+  const summary =
+    '<div class="feature-head"><div class="metric-title">' +
+    icon("trend") +
+    "<h2>" +
+    title +
+    '</h2></div><div class="feature-value"><strong data-reading>' +
+    value +
+    "</strong><span>" +
+    unit +
+    '</span></div><p class="feature-sub" data-chart-sub>' +
+    e(description) +
+    "</p></div>";
+  const strip = observed
+    .map(
+      (b) =>
+        '<i class="result-mark ' +
+        (b.result === "victory"
+          ? "won"
+          : b.result === "defeat"
+            ? "lost"
+            : "drawn") +
+        '"></i>',
+    )
+    .join("");
+  const history = last
+    ? plotHTML(r.points, "winrate", "%", "此时段暂无完整趋势", true)
+    : observed.length
+      ? link(
+          '<span class="form-line">' +
+            strip +
+            '</span><span class="form-labels"><span>最近 ' +
+            observed.length +
+            " 场</span><span>" +
+            observed.filter((b) => b.result === "victory").length +
+            " 胜 · " +
+            observed.filter((b) => b.result === "defeat").length +
+            " 负" +
+            (observed.some((b) => b.result === "draw")
+              ? " · " +
+                observed.filter((b) => b.result === "draw").length +
+                " 平"
+              : "") +
+            "</span></span>",
+          {
+            view: "battles",
+            period: "all",
+            since: observed[0].t,
+            until: observed.at(-1).t,
+            eligible: "1",
+            result: "",
+            noted: "",
+          },
+          "form-history",
+        )
+      : "";
+  const tail =
+    !last && size !== 20 && r.total >= 20
+      ? link(
+          "查看最近 20 局走势 " + icon("arrow"),
+          { view: "trends", window: 20 },
+          "row-action",
+        )
+      : view === "overview"
+        ? link(
+            "查看竞技趋势 " + icon("arrow"),
+            { view: "trends" },
+            "row-action",
           )
-        : "") +
-      (view === "trends"
-        ? caption(
-            "窗口可包含起始日期之前的比赛。结束时刻 " +
-              date(D.period_end) +
-              "，历史有效样本 " +
-              num(r.total) +
-              " 局。",
-          )
-        : ""),
-    view === "overview" ? "wide" : "full",
-    "trend",
-    side,
+        : "";
+  const controls =
+    view === "overview"
+      ? ""
+      : '<div class="trend-controls">' +
+        select(
+          "window",
+          [20, 50, 100, 200].map((n) => [n, n + " 局"]),
+          q.window,
+        ) +
+        seg("axis", { time: "时间", index: "场次" }, axis) +
+        "</div>";
+  return (
+    '<section class="feature-card ' +
+    (heroArt ? "illustrated " : "") +
+    (view === "overview" ? "wide" : "full") +
+    '">' +
+    controls +
+    summary +
+    heroArt +
+    history +
+    (D.health.gaps.length ? caption("部分对局记录可能有间断。") : "") +
+    tail +
+    "</section>"
   );
 }
 function timeline(key, title, kind, unit) {
   const pts = D.snap
-    .filter((x) => Number.isFinite(x[key]))
-    .map((x) => ({
-      t: x.t,
-      value: x[key],
-      season: key === "elo" ? x.season : undefined,
-      tier: key === "elo" ? x.tier : null,
-    }));
-  const first = pts[0],
-    last = pts.at(-1);
-  const range = first
-    ? date(first.t, true) +
-      (pts.length > 1 ? " — " + date(last.t, true) : " · 首个观测点")
-    : "暂无快照";
+      .filter((x) => Number.isFinite(x[key]))
+      .map((x) => ({
+        t: x.t,
+        value: x[key],
+        season: key === "elo" ? x.season : undefined,
+        tier: key === "elo" ? tier(x.tier) : null,
+      })),
+    last = pts.at(-1),
+    first = pts[0];
   return panel(
     title,
-    '<div class="hero-number"><strong class="number ' +
-      kind +
-      '">' +
+    '<div class="timeline-reading"><strong data-reading>' +
       num(last?.value) +
-      '</strong><span class="unit">' +
+      "</strong> <span>" +
       unit +
-      "</span></div>" +
-      caption(
-        range +
-          " · " +
-          (pts.length > 1
-            ? "期间变化 " + signed(last.value - first.value)
-            : "期间变化 —"),
-      ) +
-      plotHTML(pts, kind, unit, "当前区间暂无快照"),
-    "half",
+      '</span></div><p class="caption" data-chart-sub>' +
+      (!first
+        ? "暂无记录"
+        : pts.length === 1
+          ? "首次记录"
+          : date(first.t, true) +
+            " 起 · " +
+            signed(last.value - first.value) +
+            " " +
+            unit) +
+      "</p>" +
+      plotHTML(pts, kind, unit, "此时段暂无记录"),
+    "half timeline-card " + key,
     key === "elo" ? "ranked" : "trophy",
   );
 }
 function recent(rows) {
-  return table(
-    ["时间", "模式 / 地图", "英雄", "赛果", "杯变", "时长", ""],
-    rows.map((b) => [
-      e(date(b.played_at, true)),
-      "<b>" + e(mode(b.mode)) + "</b><br><small>" + e(b.map) + "</small>",
-      e(b.brawler_name || "—"),
-      '<span class="' +
-        (b.result === "victory"
-          ? "positive"
-          : b.result === "defeat"
-            ? "negative"
-            : "") +
-        '">' +
-        e(
-          results[b.result] ||
-            (b.placement ? "第 " + b.placement + " 名" : "未知"),
-        ) +
-        "</span>",
-      signed(b.trophy_change),
-      fmtDuration(b.duration) + (b.star_player === 1 ? " · 最佳玩家" : ""),
-      '<button class="textbtn match" data-id="' +
-        e(b.played_at) +
-        '">复盘' +
-        (D.noted.includes(b.played_at) ? " · 有笔记" : "") +
-        " ↗</button>",
-    ]),
+  if (!rows.length) return blank("此时段还没有符合条件的对局");
+  let day = "";
+  return (
+    '<div class="battle-list">' +
+    rows
+      .map((b) => {
+        const d = new Intl.DateTimeFormat("zh-CN", {
+          timeZone: q.tz,
+          month: "long",
+          day: "numeric",
+          weekday: "short",
+        }).format(new Date(b.played_at));
+        const head =
+          view === "battles" && day !== d
+            ? '<h3 class="day-heading">' + e(d) + "</h3>"
+            : "";
+        day = d;
+        const result =
+            results[b.result] ||
+            (b.placement ? "第 " + b.placement + " 名" : "赛果未知"),
+          tone =
+            b.result === "victory"
+              ? "positive"
+              : b.result === "defeat"
+                ? "negative"
+                : "";
+        return (
+          head +
+          '<button class="battle-row match" data-id="' +
+          e(b.played_at) +
+          '">' +
+          art(b.brawler_id, heroName(b.brawler_name)) +
+          '<span class="row-body"><b>' +
+          e(heroName(b.brawler_name)) +
+          " <span>· " +
+          e(mode(b.mode)) +
+          "</span></b><small>" +
+          e(date(b.played_at, true)) +
+          " · " +
+          e(b.map || "地图未知") +
+          '</small></span><span class="row-tail"><b class="' +
+          tone +
+          '">' +
+          e(result) +
+          "</b><small>" +
+          signed(b.trophy_change) +
+          ' 杯</small></span><span class="chev">›</span></button>'
+        );
+      })
+      .join("") +
+    "</div>"
   );
 }
 function focus() {
-  const rows = D.maps
-    .filter((g) => g.n >= 30 && g.ref_n >= 30 && g.delta <= -10)
-    .slice(0, 3);
-  if (!rows.length)
+  const map = D.maps.find((g) => g.n >= 30 && g.ref_n >= 30 && g.delta <= -10);
+  if (map)
     return (
-      '<div class="note"><b>积累更多同条件对局后可分析</b>' +
-      caption(
-        "地图与参照组各需至少 30 场。当前有效样本 " +
-          D.summary.n +
-          " 场，可先从近期败局记录观察。",
-      ) +
-      "</div>" +
-      link("查看近期败局 →", { view: "battles", result: "defeat" })
+      '<div class="insight"><b>' +
+      e(map.map) +
+      " 值得复看</b><p>在这张图的 " +
+      map.n +
+      " 场里，胜率比自己同模式的其他对局低 " +
+      num(Math.abs(map.delta)) +
+      " 个百分点。对照胜局与败局，看看你的选人和目标处理。</p>" +
+      link("回看这张地图 ›", {
+        view: "battles",
+        mode: map.mode,
+        map: map.map,
+      }) +
+      "</div>"
     );
-  return rows
-    .map(
-      (s) =>
-        '<div class="focus"><div><b>' +
-        e(s.map) +
-        "</b>" +
-        caption(
-          e(scope()) +
-            " · " +
-            s.n +
-            " 场 · 较其他同模式地图 " +
-            delta(s.delta) +
-            "。对照胜负局的选人和目标处理，记录待验证的假设。",
-        ) +
-        "</div>" +
-        link("复盘", { view: "battles", map: s.map, mode: s.mode }) +
-        "</div>",
-    )
-    .join("");
+  const pair = D.review_pair;
+  if (pair) {
+    const query = {
+      view: "battles",
+      brawler: pair.brawler,
+      mode: pair.mode,
+      map: pair.map,
+      noted: "",
+      eligible: "",
+      since: "",
+      until: "",
+      page: "",
+    };
+    return (
+      '<div class="insight"><b>' +
+      e(hero(pair.brawler)) +
+      "在 " +
+      e(pair.map) +
+      " 的表现</b><p>同地图、同英雄共 " +
+      pair.n +
+      ' 场。挑一场胜局和一场败局，对照双方阵容和你的阵亡次数。</p><div class="review-links">' +
+      link("看 " + pair.w + " 场胜局 ›", { ...query, result: "victory" }) +
+      link("看 " + pair.l + " 场败局 ›", { ...query, result: "defeat" }) +
+      "</div></div>"
+    );
+  }
+  const g = D.hero_stats.find((s) => s.games > 0 && s.brawler);
+  if (!g) return blank("打过的对局会在这里留下记录");
+  const pool = D.hero_stats
+    .filter((s) => s.brawler)
+    .reduce((n, s) => n + s.games, 0);
+  return (
+    '<div class="insight"><b>近期，你最常选择' +
+    e(hero(g.brawler)) +
+    "</b><p>" +
+    pool +
+    " 场已记录选人里有 " +
+    g.games +
+    " 场使用这位英雄。" +
+    (g.n
+      ? g.w + " 胜、" + g.l + " 负" + (g.d ? "、" + g.d + " 平" : "") + "。"
+      : "") +
+    "</p>" +
+    link("回看" + e(hero(g.brawler)) + "的对局 ›", {
+      view: "battles",
+      brawler: g.brawler,
+    }) +
+    "</div>"
+  );
+}
+function growthPair() {
+  const p = D.profile,
+    first = D.snap[0],
+    last = D.snap.at(-1);
+  return (
+    '<div class="growth-pair"><a class="growth-tile scorecard" data-go href="' +
+    e(url({ view: "trends", metric: "cups" })) +
+    '"><div class="metric-title trophy">' +
+    icon("trophy") +
+    '<b>总奖杯</b></div><strong class="large">' +
+    num(p.trophies) +
+    "</strong><small>" +
+    (D.snap.length > 1
+      ? "期间 " + signed(last.cups - first.cups) + " 杯"
+      : "历史最高 " + num(p.highestTrophies)) +
+    '</small><span class="chev">›</span></a>' +
+    '<a class="growth-tile" data-go href="' +
+    e(url({ view: "trends", metric: "elo" })) +
+    '"><div class="metric-title ranked">' +
+    icon("ranked") +
+    '<b>排位积分</b></div><strong class="large">' +
+    num(p.rankedElo) +
+    "</strong><small>" +
+    e(tier(p.rankedRankName)) +
+    " · 赛季 " +
+    num(p.rankedSeasonId) +
+    '</small><span class="chev">›</span></a></div>'
+  );
 }
 function overview() {
-  const p = D.profile,
-    s = D.summary,
-    latest = D.snap.at(-1),
-    first = D.snap[0];
-  const trophy = panel(
-    "当前总杯数",
-    '<div class="spread"><strong class="large trophy">' +
-      num(p.trophies) +
-      '</strong><div class="metricart">' +
-      icon("trophy") +
-      '</div></div><div class="minirow"><span>官方历史最高 <b>' +
-      num(p.highestTrophies) +
-      "</b></span><span>期间净变化 <b>" +
-      signed(D.snap.length > 1 ? latest.cups - first.cups : null) +
-      "</b></span></div>",
-    "scorecard",
-  );
-  const bar =
-    '<div class="segbar">' +
-    [
-      ["w", "win"],
-      ["l", "loss"],
-      ["d", "draw"],
-    ]
-      .filter(([k]) => s[k])
-      .map(
-        ([k, c]) =>
-          '<span class="' + c + '" style="flex-grow:' + s[k] + '"></span>',
-      )
-      .join("") +
-    "</div>";
-  const act = panel(
-    "期间对局",
-    '<div class="hero-number"><b class="number">' +
-      num(s.games) +
-      '</b><span class="unit">场</span><span class="caption">有效样本胜率 ' +
-      pct(s.rate) +
-      "</span></div>" +
-      bar +
-      '<div class="legend"><span><i class="win"></i>' +
-      s.w +
-      ' 胜</span><span><i class="loss"></i>' +
-      s.l +
-      ' 负</span><span><i class="draw"></i>' +
-      s.d +
-      ' 平</span></div><div class="minirow"><span>已记录对战时长</span><b>' +
-      fmtDuration(s.duration) +
-      "</b></div>",
-    "activity",
-  );
   return (
     trendCard() +
-    '<div class="side">' +
-    trophy +
-    act +
-    '</div><div class="sectiontitle"><h2>长期轨迹</h2></div>' +
-    timeline("cups", "总奖杯时间轴", "trophy", "杯") +
-    timeline(
-      "elo",
-      "排位积分 · " + e(p.rankedRankName || "段位未知"),
-      "ranked",
-      "分",
-    ) +
-    panel("训练焦点", focus(), "half", "book") +
-    panel(
-      "近期常用英雄",
-      D.hero_stats
-        .slice(0, 3)
-        .map(
-          (g) =>
-            '<div class="usage"><div class="row"><span class="badge">' +
-            e((g.brawler_name || "?").slice(0, 2)) +
-            "</span>" +
-            link(e(g.brawler_name), { view: "heroes", brawler: g.brawler }) +
-            "</div><span>" +
-            g.games +
-            " 场 · " +
-            pct(g.rate) +
-            "</span></div>",
-        )
-        .join("") || blank("暂无已记录选人"),
-      "half",
-      "pool",
-    ) +
+    '<div class="side growth-side">' +
+    growthPair() +
+    "</div>" +
+    panel("值得关注", focus(), "full focus-panel", "book") +
     panel(
       "最近对局",
-      recent(D.battles.slice(0, 6)),
+      recent(D.battles.slice(0, 5)),
       "full",
       "",
-      link("全部对局 →", { view: "battles" }),
+      link("查看全部 ›", { view: "battles" }),
+    ) +
+    panel(
+      "近期常用英雄",
+      '<div class="frequent">' +
+        D.hero_stats
+          .slice(0, 4)
+          .map((g) =>
+            link(
+              art(g.brawler, hero(g.brawler)) +
+                "<b>" +
+                e(hero(g.brawler)) +
+                "</b><small>" +
+                g.games +
+                " 场 · " +
+                pct(g.rate) +
+                "</small>",
+              { view: "heroes", brawler: g.brawler },
+              "frequent-hero",
+            ),
+          )
+          .join("") +
+        "</div>",
+      "full",
+      "",
+      link("全部英雄 ›", { view: "heroes" }),
     )
   );
 }
-
-function comparisonTable(rows, keys, captionKey) {
-  return table(
-    [captionKey, "场数", "胜 / 负 / 平", "胜率", "个人参照", "差值", "样本"],
-    rows.map((s) => [
+function shortList(rows) {
+  if (!rows.length) return blank("此时段暂无相关比赛");
+  return (
+    rows.slice(0, 5).join("") +
+    (rows.length > 5
+      ? '<details class="more-rows"><summary>查看其余 ' +
+        (rows.length - 5) +
+        " 项</summary>" +
+        rows.slice(5).join("") +
+        "</details>"
+      : "")
+  );
+}
+function comparisonTable(rows, keys) {
+  return shortList(
+    rows.map((s) =>
       link(
-        e(
-          keys === "mode"
-            ? mode(s.mode)
-            : keys === "map"
-              ? s.map
-              : hero(s.brawler),
-        ),
+        '<span class="row-body"><b>' +
+          e(
+            keys === "mode"
+              ? mode(s.mode)
+              : keys === "map"
+                ? s.map
+                : hero(s.brawler),
+          ) +
+          "</b><small>" +
+          s.games +
+          " 场 · " +
+          s.w +
+          " 胜 " +
+          s.l +
+          ' 负</small></span><span class="row-tail"><b>' +
+          pct(s.rate) +
+          "</b><small>" +
+          e(reliability(s.n)) +
+          "</small></span> ›",
         {
           view: "battles",
           mode: s.mode || q.mode,
           map: s.map || q.map,
           brawler: s.brawler || q.brawler,
         },
+        "mode-row",
       ),
-      num(s.games),
-      wld(s),
-      pct(s.rate),
-      pct(s.baseline) + " <small>n=" + s.ref_n + "</small>",
-      delta(s.delta),
-      reliability(s.n),
-    ]),
+    ),
   );
 }
 function matchups() {
   return (
     ["enemies", "allies"]
-      .map((side) => {
-        const name =
-          side === "enemies"
-            ? "面对敌方阵容包含该英雄的胜率"
-            : "与友方英雄共同出战的胜率";
-        return panel(
-          name,
-          caption("每场每位英雄计一次。点击可查看共同出现场次。") +
-            '<div class="compact">' +
-            table(
-              ["英雄", "场数", "胜率", "95% 区间", "参照差值", "样本"],
-              D.co[side].map((s) => [
-                link(e(hero(s.hero)), { view: "battles", [side]: s.hero }),
-                s.n,
-                pct(s.rate),
-                s.interval ? s.interval.map(pct).join("–") : "—",
-                delta(s.delta),
-                reliability(s.n),
-              ]),
-            ) +
-            "</div>",
+      .map((side) =>
+        panel(
+          side === "enemies" ? "面对这些英雄时" : "和这些英雄做队友时",
+          shortList(
+            D.co[side].map((s) =>
+              link(
+                art(s.hero, hero(s.hero)) +
+                  '<span class="row-body"><b>' +
+                  e(hero(s.hero)) +
+                  "</b><small>" +
+                  s.w +
+                  " 胜 " +
+                  s.l +
+                  " 负 · " +
+                  s.n +
+                  ' 场</small></span><span class="row-tail"><b>' +
+                  pct(s.rate) +
+                  "</b><small>" +
+                  e(reliability(s.n)) +
+                  "</small></span> ›",
+                { view: "battles", [side]: s.hero },
+                "mode-row",
+              ),
+            ),
+          ) + caption("按同场阵容统计，各英雄场次可能重叠。"),
           "half",
-        );
-      })
+        ),
+      )
       .join("") +
     (D.co.lineups.length
       ? panel(
-          "共同出战的完整阵容",
-          table(
-            ["阵容", "有效场次", "胜 / 负 / 平", "个人胜率"],
-            D.co.lineups.map((s) => [
-              link(e(s.key.split("+").map(hero).join(" · ")), {
-                view: "battles",
-                lineup: s.key,
-              }),
-              s.n,
-              wld(s),
-              pct(s.rate),
-            ]),
+          "共同出战的阵容",
+          shortList(
+            D.co.lineups.map((s) =>
+              link(
+                '<span class="row-body"><b>' +
+                  e(s.key.split("+").map(hero).join(" · ")) +
+                  "</b><small>" +
+                  s.n +
+                  " 场</small></span><b>" +
+                  pct(s.rate) +
+                  "</b> ›",
+                { view: "battles", lineup: s.key },
+                "mode-row",
+              ),
+            ),
           ),
         )
       : "")
@@ -764,43 +960,65 @@ function heroRows() {
       (a, b) =>
         Number(pins.has(b)) - Number(pins.has(a)) || value(b) - value(a),
     );
-  return table(
-    [
-      "英雄",
-      "当前 / 最高杯",
-      "等级",
-      "场数 · 选择占比",
-      "胜 / 负 / 平",
-      "胜率",
-      "最近 100 局",
-      "平均杯变",
-      "最近使用",
-      "固定",
-    ],
-    list.map((id) => {
-      const b = owned.get(id) || {},
-        s = used.get(id);
-      return [
-        link(e(hero(id)), { view: "heroes", brawler: id }),
-        num(b.trophies) + " / " + num(b.highestTrophies),
-        num(b.power),
-        (s?.games || 0) +
-          " · " +
-          pct(total ? (100 * (s?.games || 0)) / total : null),
-        s ? wld(s) : "—",
-        pct(s?.rate),
-        pct(s?.last100),
-        num(s?.trophy_change_n ? s.trophy_change / s.trophy_change_n : null),
-        date(s?.last, true),
-        '<button class="textbtn pin" data-id="' +
+  return (
+    '<div class="hero-gallery">' +
+    list
+      .map((id) => {
+        const b = owned.get(id) || {},
+          s = used.get(id);
+        return (
+          '<div class="hero-slot">' +
+          link(
+            art(id, hero(id)) +
+              "<span><b>" +
+              e(hero(id)) +
+              "</b><small>" +
+              num(b.trophies) +
+              " 杯</small><small>" +
+              (s ? s.games + " 场 · " + pct(s.rate) : "本期尚未出战") +
+              "</small></span>",
+            { view: "heroes", brawler: id },
+            "hero-tile",
+          ) +
+          '<button class="pin" data-id="' +
           e(id) +
+          '" aria-label="固定' +
+          e(hero(id)) +
           '" aria-pressed="' +
           pins.has(id) +
           '">' +
-          (pins.has(id) ? "已固定" : "固定") +
-          "</button>",
-      ];
-    }),
+          icon("star") +
+          "</button></div>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+function equipment() {
+  const groups = {
+    gears: "装备",
+    gadgets: "妙具",
+    starPowers: "星徽之力",
+    hyperCharges: "极限充能",
+    buffies: "强化",
+    skin: "皮肤",
+  };
+  return (
+    Object.entries(D.hero_equipment || {})
+      .map(([k, v]) => {
+        const items = (Array.isArray(v) ? v : [v]).filter(
+          (x) => x && typeof x.name === "string",
+        );
+        return items.length
+          ? '<div class="gear-group"><b>' +
+              e(groups[k] || k) +
+              "</b><div>" +
+              items.map((x) => "<span>" + e(x.name) + "</span>").join("") +
+              "</div></div>"
+          : "";
+      })
+      .join("") || caption("暂无已记录装备")
   );
 }
 function heroes() {
@@ -809,7 +1027,7 @@ function heroes() {
       s = D.summary;
     return (
       panel(
-        e(hero(q.brawler)),
+        art(q.brawler, hero(q.brawler)) + " " + e(hero(q.brawler)),
         stattiles([
           ["当前 / 最高杯", num(b.trophies) + " / " + num(b.highestTrophies)],
           ["等级 / 威望", num(b.power) + " / " + num(b.prestigeLevel)],
@@ -853,9 +1071,8 @@ function heroes() {
               num(x.average),
             ]),
           ) +
-          "<pre>" +
-          e(JSON.stringify(D.hero_equipment || {}, null, 2)) +
-          "</pre></details>",
+          equipment() +
+          "</details>",
         "half",
       ) +
       panel("地图与模式适配", comparisonTable(D.maps, "map", "地图")) +
@@ -870,9 +1087,8 @@ function heroes() {
     );
   }
   return (
-    panel("英雄池结构", usage(), "full", "pool") +
     panel(
-      "英雄列表",
+      "我的英雄",
       '<div class="toolbar"><input id="herosearch" type="search" aria-label="搜索英雄" placeholder="搜索英雄" value="' +
         e(heroSearch) +
         '">' +
@@ -899,7 +1115,7 @@ function heroes() {
         '</div><div id="herorows">' +
         heroRows() +
         "</div>",
-    )
+    ) + panel("英雄使用分布",usage(),"full","pool")
   );
 }
 function heatmap() {
@@ -968,33 +1184,32 @@ function mapsView() {
   let list = D.maps.filter((s) => s.n >= minN);
   if (mapSort === "rate")
     list = list.filter((s) => s.n >= 10).sort((a, b) => b.rate - a.rate);
+  const mId = (m) => ({ gemGrab: "48000000", hotZone: "48000017" })[m];
   return (
     panel(
       "模式表现",
-      table(
-        [
-          "模式",
-          "场次",
-          "胜 / 负 / 平",
-          "胜率",
-          "平均时长",
-          "平均杯变",
-          "常用英雄",
-          "平均名次",
-        ],
-        D.modes.map((s) => [
-          link(e(mode(s.mode)), { view: "maps", mode: s.mode }),
-          s.games,
-          wld(s),
-          pct(s.rate),
-          s.duration_n
-            ? fmtDuration(Math.round(s.duration / s.duration_n))
-            : "—",
-          s.trophy_change_n ? signed(s.trophy_change / s.trophy_change_n) : "—",
-          e(s.favorite[0]?.[0] || "—"),
-          num(s.mean_rank),
-        ]),
-      ),
+      '<div class="mode-list">' +
+        D.modes
+          .map((s) =>
+            link(
+              art("mode-" + mId(s.mode), mode(s.mode), "mode-art") +
+                '<span class="row-body"><b>' +
+                e(mode(s.mode)) +
+                "</b><small>" +
+                s.games +
+                " 场 · " +
+                s.w +
+                " 胜 " +
+                s.l +
+                ' 负</small></span><span class="row-tail">' +
+                pct(s.rate) +
+                "</span> ›",
+              { view: "maps", mode: s.mode, map: "" },
+              "mode-row",
+            ),
+          )
+          .join("") +
+        "</div>",
     ) +
     panel(
       "地图表现",
@@ -1002,8 +1217,8 @@ function mapsView() {
         subSelect(
           "mapsort",
           [
-            ["games", "样本量"],
-            ["rate", "胜率（至少 10 场）"],
+            ["games", "出战次数"],
+            ["rate", "胜率（10 场起）"],
           ],
           mapSort,
           "排序",
@@ -1014,40 +1229,43 @@ function mapsView() {
             [0, "全部"],
             [10, "10 场"],
             [30, "30 场"],
-            [100, "100 场"],
           ],
           minN,
-          "最少样本",
+          "场次",
         ) +
-        "</div>" +
-        table(
-          ["地图", "模式", "场次", "胜率", "同条件其他对局", "差值", ""],
-          list.map((s) => [
-            link(e(s.map), { view: "maps", mode: s.mode, map: s.map }),
-            e(mode(s.mode)),
-            s.games,
-            '<meter min="0" max="100" value="' +
-              (s.rate || 0) +
-              '"></meter> ' +
-              pct(s.rate),
-            pct(s.baseline) + " · " + s.ref_n + " 场",
-            delta(s.delta),
-            link("查看对局", { view: "battles", mode: s.mode, map: s.map }),
-          ]),
-        ),
+        '</div><div class="map-gallery">' +
+        list
+          .map((s) => {
+            const key = mapImages[s.mode + "|" + s.map];
+            return link(
+              (key
+                ? art(key, s.map, "map-art")
+                : art(
+                    "mode-" + mId(s.mode),
+                    mode(s.mode),
+                    "map-art fallback",
+                  )) +
+                "<div><small>" +
+                e(mode(s.mode)) +
+                "</small><b>" +
+                e(s.map) +
+                "</b><span>" +
+                s.games +
+                " 场 · 胜率 " +
+                pct(s.rate) +
+                '</span></div><span class="chev">›</span>',
+              { view: "battles", map: s.map, mode: s.mode },
+              "map-tile",
+            );
+          })
+          .join("") +
+        "</div>",
     ) +
     panel(
-      "英雄适配热图",
-      '<div class="toolbar">' +
-        seg("heatType", { map: "英雄 × 地图", mode: "英雄 × 模式" }, heatType) +
-        "</div>" +
-        caption(
-          "数值为相对个人同模式、同队列其他对局的胜率差。斜纹表示任一组少于 10 场或缺少参照。",
-        ) +
+      "地图与英雄表现",
+      seg("heatType", { map: "按地图", mode: "按模式" }, heatType) +
         heatmap() +
-        "<details><summary>列表查看</summary>" +
-        comparisonTable(D.cells, "brawler", "英雄") +
-        "</details>",
+        caption("斜纹表示样本较少。点选组合可查看具体比赛。"),
     ) +
     matchups()
   );
@@ -1205,16 +1423,15 @@ function trendExtras() {
 function trends() {
   return (
     trendCard() +
-    timeline("cups", "总奖杯时间轴", "trophy", "杯") +
-    timeline("elo", "排位评分时间轴", "ranked", "分") +
-    activityView() +
-    trendExtras() +
+    timeline("cups", "奖杯趋势", "trophy", "杯") +
+    timeline("elo", "排位趋势", "ranked", "分") +
+    '<details class="full extra-analysis"><summary>对局量与竞技状态</summary><div class="grid">' + activityView() + trendExtras() + '</div></details>' +
     panel(
       "排位档案",
       stattiles([
         ["当前赛季", num(D.profile.rankedSeasonId)],
-        ["当前段位", e(D.profile.rankedRankName || "—")],
-        ["赛季最高", e(D.profile.highestSeasonRankedRankName || "—")],
+        ["当前段位", e(tier(D.profile.rankedRankName))],
+        ["赛季最高", e(tier(D.profile.highestSeasonRankedRankName))],
         ["历史最高积分", num(D.profile.highestAllTimeRankedElo)],
         ["名望", e(D.profile.fameTierName || "—")],
         ["总威望等级", num(D.profile.totalPrestigeLevel)],
@@ -1224,14 +1441,13 @@ function trends() {
 }
 function battles() {
   return panel(
-    "已记录对局 · " + D.found,
+    "对局记录 · " + D.found,
     '<div class="toolbar">' +
       select("result", [["", "全部赛果"], ...Object.entries(results)]) +
       select("noted", [
         ["", "全部笔记状态"],
         ["1", "已有笔记"],
       ]) +
-      exportLink("battles", "导出筛选结果 CSV") +
       "</div>" +
       recent(D.battles) +
       '<div class="pager">' +
@@ -1245,100 +1461,69 @@ function battles() {
       "</div>",
   );
 }
-function healthView() {
-  const h = D.health,
-    s = h.summary;
+function profileView() {
+  const p = D.profile;
+  const threshold = Math.floor(p.trophies / 10000) * 10000;
+  const reached = D.snap.find(
+    (s, i) => i && D.snap[i - 1].cups < threshold && s.cups >= threshold,
+  );
   return (
     panel(
-      "数据覆盖",
+      '<span class="profile-identity">' +
+        art("profile-" + p.icon?.id, "玩家头像") +
+        "<span>" +
+        e(p.name) +
+        '<small class="selectable">' +
+        e(D.tag) +
+        "</small></span></span>",
       stattiles([
-        ["归档批次内记录", h.raw],
-        ["去重后对局", h.unique],
-        ["重复观测", h.repeats],
-        ["冲突时间戳", h.conflicts],
-        ["有效胜负平", s.n],
-        ["名次记录", s.ranks],
-        ["其余排除", s.games - s.n - s.ranks],
-        ["解析异常", h.malformed],
+        ["历史最高杯", num(p.highestTrophies)],
+        ["历史最高排位", e(tier(p.highestAllTimeRankedRankName))],
+        ["已拥有英雄", D.owned?.length ?? "—"],
+        ["3v3 累计胜场", num(p["3vs3Victories"])],
       ]) +
-        caption(
-          "对局 " +
-            date(h.first) +
-            " — " +
-            date(h.last) +
-            "。玩家快照 " +
-            num(h.snapshots) +
-            " 份，" +
-            date(h.first_profile) +
-            " — " +
-            date(h.last_profile) +
-            "。",
-        ),
-    ) +
-    panel(
-      "采集连续性",
-      caption(
-        "最近玩家同步 " +
-          date(D.status.profile_at) +
-          " · 最近对局同步 " +
-          date(D.status.battle_at),
-      ) +
-        (h.gaps.length
-          ? table(
-              ["上一批最后比赛", "下一批最早比赛"],
-              h.gaps.map((g) => g.map((t) => date(t))),
+        '<div class="profile-links">' +
+        (reached
+          ? link(
+              e(date(reached.t, true)) +
+                " · 突破 " +
+                num(threshold) +
+                " 杯 " +
+                icon("arrow"),
+              { view: "trends", metric: "cups" },
+              "row-action",
             )
-          : blank("已归档批次间暂未发现无重叠断档。实际游玩总场数未知。")) +
-        "<details><summary>最近采集错误（" +
-        h.errors.length +
-        "）</summary>" +
-        table(
-          ["时间", "错误"],
-          h.errors.map((r) => [
-            date(r.polled_at),
-            e(r.profile_error || r.battle_error),
-          ]),
+          : "") +
+        link(
+          "我的英雄 " + icon("arrow"),
+          { view: "heroes", brawler: "" },
+          "row-action",
         ) +
-        "</details>",
-      "half",
+        link(
+          "奖杯历史 " + icon("arrow"),
+          { view: "trends", metric: "cups" },
+          "row-action",
+        ) +
+        link(
+          "我的训练计划 " + icon("arrow"),
+          { view: "practice" },
+          "row-action",
+        ) +
+        "</div>",
+      "wide",
     ) +
     panel(
-      "指标口径",
-      caption(
-        "胜率分母为有效胜、负、平总数。名次另计。地图和阵容参考个人其他同模式、同队列比赛。版本、对手强度和组队状态缺少可靠标记。",
+      "偏好设置",
+      btn(
+        "appearanceButton",
+        "外观 · " + { light: "浅色", dark: "深色", system: "跟随系统" }[theme],
       ) +
-        "<details><summary>统计可靠性</summary><p>少于 10 场仅展示记录，10–29 场可探索，30–99 场可参考。Wilson 95% 区间采用独立近似，连续游玩与匹配机制会影响不确定性。</p></details>" +
-        "<details><summary>原始归档与来源</summary>" +
-        caption("导出范围为所有已归档时期，默认隐藏其他玩家标签。") +
-        '<a class="btn" download href="/archive.ndjson">下载归档 NDJSON</a>' +
-        table(
-          ["来源", "最近成功", "状态"],
-          h.sources.map((s) => [
-            e(s.source),
-            date(s.success_at),
-            e(s.error || "正常"),
-          ]),
-        ) +
-        "</details>",
-      "half",
-    ) +
-    panel(
-      "实际字段能力",
-      table(
-        ["字段", "有效 / 适用", "覆盖率", "首次有效", "最近有效", "模式"],
-        h.fields.map((f) => [
-          e(f.name),
-          f.n + " / " + f.total,
-          pct(f.total ? (100 * f.n) / f.total : null),
-          date(f.first, true),
-          date(f.last, true),
-          e(f.modes.map(mode).join("、") || "—"),
-        ]),
-      ),
+        caption("最近更新 " + date(D.status.battle_at)) +
+        "<details><summary>关于战绩记录</summary><p>胜率按胜场除以胜、负、平总场数计算。每场有效比赛更新一次窗口。对局来自游戏公开的近期记录。</p><p>游戏美术 © Supercell，图像来自 Brawlify CDN。本应用是独立粉丝作品。</p></details>",
+      "third",
     )
   );
 }
-
 function practice() {
   return (
     panel(
@@ -1517,7 +1702,8 @@ function goalEditor(id) {
       queue: q.queue,
     };
   modal(
-    (id ? "编辑训练目标" : "新建训练目标") + (deviceNotes ? " · 保存于本设备" : ""),
+    (id ? "编辑训练目标" : "新建训练目标") +
+      (deviceNotes ? " · 保存于本设备" : ""),
     '<form id="editor"><div class="formgrid">' +
       field("目标名称", "title", g.title) +
       field("观测指标", "metric", g.metric || "胜率与训练动作执行情况") +
@@ -1570,68 +1756,123 @@ async function detail(id) {
     const raw = b.raw.battle,
       n = b.note || {},
       teams = raw.teams || (raw.players ? [raw.players] : []);
-    const info = [
-      mode(b.mode),
-      b.map,
-      date(b.played_at),
+    const ordered = teams
+      .slice()
+      .sort(
+        (a, b) =>
+          Number(b.some((p) => p.tag === D.tag)) -
+          Number(a.some((p) => p.tag === D.tag)),
+      );
+    const myTeam = ordered.find((t) => t.some((p) => p.tag === D.tag));
+    const outcome =
       results[b.result] ||
-        (b.placement ? "第 " + b.placement + " 名" : "未知赛果"),
-      fmtDuration(b.duration),
-      signed(b.trophy_change) + " 杯",
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    const actual = teams
+      (b.placement ? "第 " + b.placement + " 名" : "赛果未知");
+    const head =
+      '<div class="match-outcome"><strong class="' +
+      (b.result === "victory"
+        ? "positive"
+        : b.result === "defeat"
+          ? "negative"
+          : "") +
+      '">' +
+      e(outcome) +
+      "</strong><span>" +
+      signed(b.trophy_change) +
+      ' 杯</span></div><p class="caption">' +
+      e(mode(b.mode)) +
+      " · " +
+      e(b.map || "地图未知") +
+      " · " +
+      e(date(b.played_at)) +
+      " · " +
+      fmtDuration(b.duration) +
+      "</p>";
+    const actual = ordered
       .map(
         (team, i) =>
-          '<h3 class="compact">' +
-          (teams.length === 2
-            ? team.some((p) => p.tag === D.tag)
+          '<h3 class="squad-label">' +
+          (ordered.length === 2 && myTeam
+            ? team === myTeam
               ? "我方阵容"
               : "对方阵容"
             : "参赛阵容 " + (i + 1)) +
-          "</h3>" +
-          table(
-            [
-              "玩家 / 英雄",
-              "等级",
-              "记录杯数",
-              "击杀 / 阵亡",
-              "伤害",
-              "承伤",
-              "治疗",
-              "模式目标",
-            ],
-            team.map((p) => {
-              const s = p.stats || {},
-                h = p.brawler || {},
+          '</h3><div class="squad">' +
+          team
+            .map((p) => {
+              const h = p.brawler || (p.brawlers || [])[0] || {},
+                s = p.stats || {},
                 obj = s.modeStat;
-              return [
-                e(p.name || "玩家") +
-                  " / " +
-                  e(
-                    h.name ||
-                      (p.brawlers || []).map((x) => x.name).join("、") ||
-                      "—",
-                  ),
-                num(h.power),
-                num(h.trophies),
-                num(s.kills) + " / " + num(s.deaths),
-                num(s.damageDealt),
-                num(s.damageTaken),
-                num(s.healing),
-                obj ? e(obj.type) + " " + num(obj.value) : "—",
-              ];
-            }),
-          ),
+              return (
+                '<div class="squad-player">' +
+                art(h.id, heroName(h.name)) +
+                "<b>" +
+                e(heroName(h.name)) +
+                "</b><small>" +
+                e(p.tag === D.tag ? "我" : myTeam && ordered.length===2 ? (team===myTeam?"队友":"对手") : "参赛玩家") +
+                "</small><small>" +
+                num(s.kills) +
+                " 击杀 · " +
+                num(s.deaths) +
+                " 阵亡</small><details><summary>表现</summary><small>输出 " +
+                num(s.damageDealt) +
+                "<br>承伤 " +
+                num(s.damageTaken) +
+                "<br>治疗 " +
+                num(s.healing) +
+                "<br>目标 " +
+                e(obj?.type || "—") +
+                " " +
+                num(obj?.value) +
+                "</small></details></div>"
+              );
+            })
+            .join("") +
+          "</div>",
       )
       .join("");
+    const compare =
+      ordered.length === 2 && myTeam
+        ? '<h3 class="squad-label">双方表现</h3><div class="team-legend"><span>我方</span><span>对方</span></div>' +
+          [
+            ["damageDealt", "输出伤害"],
+            ["damageTaken", "承受伤害"],
+            ["healing", "治疗"],
+            ["kills", "击杀"],
+          ]
+            .map(([k, label]) => {
+              const vals = ordered.map((t) =>
+                t.every((p) => Number.isFinite(p.stats?.[k]))
+                  ? t.reduce((a, p) => a + p.stats[k], 0)
+                  : null,
+              );
+              const sum = vals[0] + vals[1];
+              return (
+                '<div class="teamstat"><div><b>' +
+                num(vals[0]) +
+                "</b><span>" +
+                label +
+                "</span><b>" +
+                num(vals[1]) +
+                "</b></div>" +
+                (vals.every(Number.isFinite) && sum > 0
+                  ? '<div class="comparebar"><i style="flex:' +
+                    vals[0] +
+                    '"></i><i style="flex:' +
+                    vals[1] +
+                    '"></i></div>'
+                  : "") +
+                "</div>"
+              );
+            })
+            .join("")
+        : "";
     $("dialog-content").innerHTML =
-      caption(e(info)) +
-      (raw.starPlayer
-        ? caption("最佳玩家 " + e(raw.starPlayer.name || "—"))
-        : "") +
+      head +
       actual +
+      compare +
+      (raw.starPlayer
+        ? caption("最佳玩家 · " + e(heroName(raw.starPlayer.brawler?.name)))
+        : "") +
       '<div class="actions">' +
       link("同地图和英雄", {
         view: "battles",
@@ -1650,7 +1891,9 @@ async function detail(id) {
         until: "",
       }) +
       "</div>" +
-      '<h3 class="compact">个人复盘笔记' + (deviceNotes ? " · 保存于本设备" : "") + '</h3><form id="editor"><div class="formgrid">' +
+      '<h3 class="compact">个人复盘笔记' +
+      (deviceNotes ? " · 保存于本设备" : "") +
+      '</h3><form id="editor"><div class="formgrid">' +
       field("标签（如选人、控图）", "tags", n.tags) +
       choices(
         "验证状态",
@@ -1664,10 +1907,7 @@ async function detail(id) {
       textArea("观察与下次验证方法", "text", n.text) +
       field("训练动作执行情况", "action", n.action) +
       field("回放链接", "replay", n.replay, "url") +
-      formEnd(Boolean(b.note && Object.keys(b.note).length)) +
-      "<details><summary>查看原始对局字段（标签已脱敏）</summary><pre>" +
-      e(JSON.stringify(b.raw, null, 2)) +
-      "</pre></details>";
+      formEnd(Boolean(b.note && Object.keys(b.note).length));
     formEvents("note", { battle: id }, Object.keys(n).length > 0);
   } catch (err) {
     $("dialog-content").textContent = err.message;
@@ -1675,166 +1915,263 @@ async function detail(id) {
 }
 function bindCharts() {
   document.querySelectorAll("[data-chart]").forEach((node) => {
+    if (chartObservers.has(node)) return;
     const cfg = charts[+node.dataset.chart],
       rate = cfg.kind === "winrate";
-    const pointInfo = (p) =>
-      date(p.t) +
-      " · " +
-      (rate
-        ? "第 " +
-          p.i +
-          " 局 · " +
-          pct(p.value) +
-          " · " +
-          p.wins +
-          "胜 " +
-          p.losses +
-          "负 " +
-          p.draws +
-          "平 · 窗口从 " +
-          date(p.start) +
-          " · " +
-          scope() +
-          (p.gap ? " · 可能非连续" : "")
-        : num(p.value) + " " + cfg.unit + (p.tier ? " · " + p.tier : ""));
-    const openPoint = (p) => {
+    const card = node.closest("section"),
+      reading = card.querySelector("[data-reading]"),
+      sub = card.querySelector("[data-chart-sub]");
+    let selected = cfg.series.at(-1);
+    const inspect = (p) => {
+      selected = p;
+      if (reading) reading.textContent = num(p.value);
+      node.querySelector(".chart-date").textContent = date(p.t, true);
+      if (sub)
+        sub.textContent = rate
+          ? p.wins +
+            " 胜 · " +
+            p.losses +
+            " 负 · " +
+            p.draws +
+            " 平" +
+            (p.gap ? " · 记录可能间断" : "")
+          : (p.tier ? e(p.tier) + " · " : "") + date(p.t, true);
+    };
+    node.querySelector(".chart-action").onclick = () => {
       if (rate)
         go({
           view: "battles",
           period: "all",
-          since: p.start,
-          until: p.t,
+          since: selected.start,
+          until: selected.t,
           eligible: "1",
           result: "",
           noted: "",
         });
-      else modal("快照详情", caption(e(pointInfo(p))));
+      else
+        modal(
+          "观测记录",
+          table(
+            ["时间", "记录"],
+            cfg.series
+              .slice()
+              .reverse()
+              .map((p) => [date(p.t), num(p.value) + " " + cfg.unit]),
+          ),
+        );
     };
-    disposers.push(
+    chartObservers.set(
+      node,
       chart(node, {
         points: cfg.series,
         kind: cfg.kind,
-        unit: cfg.unit,
         axis: rate ? axis : "time",
-        empty: cfg.empty,
+        unit: cfg.unit,
         formatDate: (t) => date(t, true),
-        explain: pointInfo,
-        openPoint,
-        inspect: () =>
-          modal(
-            rate ? "滚动胜率数据表" : "历史快照",
-            caption("图示观测点 · " + scope()) +
-              table(
-                ["观测时间", "观测值", "窗口 / 段位"],
-                cfg.series.map((p) => [
-                  date(p.t),
-                  rate ? pct(p.value) : num(p.value),
-                  rate
-                    ? link(p.wins + "胜 " + p.losses + "负 " + p.draws + "平", {
-                        view: "battles",
-                        period: "all",
-                        since: p.start,
-                        until: p.t,
-                        eligible: "1",
-                        result: "",
-                        noted: "",
-                      })
-                    : e(p.tier || "—"),
-                ]),
-              ) +
-              exportLink(rate ? "rolling" : "snapshots", "导出全部观测点 CSV"),
-          ),
+        inspect,
       }),
     );
   });
 }
-function render() {
-  disposers.forEach((f) => f());
-  disposers = [];
+function group() {
+  return ["heroes", "maps"].includes(view)
+    ? "trends"
+    : view === "practice"
+      ? "battles"
+      : view;
+}
+function render(quiet = false) {
   charts = [];
+  document.body.dataset.view = view;
+  const tab = group();
   $("title").textContent = titles[view];
   document.title = titles[view] + " · Brawl Journal";
-  $("nav").innerHTML = Object.entries(views)
-    .filter(([v]) => v !== "health")
-    .map(
-      ([v, label]) =>
-        '<a data-go href="' +
-        e(
-          url({
-            view: v,
-            page: "",
-            result: "",
-            noted: "",
-            since: "",
-            until: "",
-            eligible: "",
-          }),
-        ) +
-        '" ' +
-        (view === v ? 'aria-current="page"' : "") +
-        ">" +
-        label +
-        "</a>",
-    )
-    .join("");
-  $("account").innerHTML =
-    '<span class="avatar">' +
-    e((D.profile.name || "J").slice(0, 1)) +
-    "</span><b>" +
-    e(D.profile.name || "个人档案") +
-    "</b> " +
-    e(D.tag);
-  $("sync").textContent = "同步于 " + date(D.status.battle_at, true);
-  $("filters").innerHTML = view === "health" ? "" : filters();
+  if (!quiet)
+    $("nav").innerHTML = tabs
+      .map(
+        ([v, label, key]) =>
+          '<a data-go href="' +
+          e(
+            url({
+              view: v,
+              page: "",
+              since: "",
+              until: "",
+              eligible: "",
+              result: "",
+              noted: "",
+              metric: "",
+            }),
+          ) +
+          '" ' +
+          (tab === v ? 'aria-current="page"' : "") +
+          ">" +
+          icon(key) +
+          "<span>" +
+          label +
+          "</span></a>",
+      )
+      .join("");
+  $("account").textContent = new Intl.DateTimeFormat("zh-CN", {
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+    timeZone: q.tz,
+  }).format(new Date());
+  $("profileShortcut").innerHTML = art(
+    "profile-" + D.profile.icon?.id,
+    D.profile.name || "我的",
+    "avatar-img",
+  );
+  const sub =
+    tab === "trends"
+      ? ["trends", "heroes", "maps"]
+      : tab === "battles"
+        ? ["battles", "practice"]
+        : [];
+  if (!quiet)
+    $("subnav").innerHTML = sub.length
+      ? '<div class="section-tabs">' +
+        sub
+          .map((v) =>
+            link(
+              e(views[v]),
+              {
+                view: v,
+                page: "",
+                metric: "",
+                since: "",
+                until: "",
+                eligible: "",
+                result: "",
+                noted: "",
+              },
+              v === view ? "selected" : "",
+            ),
+          )
+          .join("") +
+        "</div>"
+      : "";
+  if (!quiet) $("filters").innerHTML = filters();
   const stale =
-    !D.status.battle_at ||
-    Date.now() - Date.parse(D.status.battle_at) > 15 * 60000;
-  const err = D.status.latest?.battle_error || D.status.latest?.profile_error;
+    D.status.battle_at &&
+    Date.now() - Date.parse(D.status.battle_at) > 30 * 60000;
   const message =
-    err ||
-    (stale
-      ? "最近同步已超过 15 分钟，可查看数据健康和采集状态。"
-      : D.health.gaps.length
-        ? "近期日志出现无重叠批次，部分窗口可能跨越采集缺口。"
-        : "");
+    D.status.latest?.battle_error || D.status.latest?.profile_error
+      ? "暂时无法更新，当前显示上次记录。"
+      : stale
+        ? "最近更新 " + date(D.status.battle_at, true)
+        : D.health.gaps.length
+          ? "部分日期的对局可能记录不全。"
+          : "";
   $("message").hidden = !message;
   $("message").textContent = message;
-  $("content").innerHTML =
-    '<div class="grid">' +
-    {
-      overview,
-      trends,
-      heroes,
-      maps: mapsView,
-      battles,
-      practice,
-      health: healthView,
-    }[view]() +
-    "</div>";
+  const html = {
+    overview,
+    trends,
+    heroes,
+    maps: mapsView,
+    battles,
+    practice,
+    profile: profileView,
+  }[view]();
+  const next = document.createElement("div");
+  next.className = "grid";
+  next.innerHTML = html;
+  let grid = $("content").firstElementChild;
+  if (!quiet || !grid?.classList.contains("grid")) {
+    grid = document.createElement("div");
+    grid.className = "grid";
+    $("content").replaceChildren(grid);
+  }
+  const old = [...grid.children],
+    fresh = [...next.children];
+  fresh.forEach((card, i) => {
+    const signature =
+      card.outerHTML +
+      JSON.stringify(
+        [...card.querySelectorAll("[data-chart]")].map(
+          (n) => charts[+n.dataset.chart],
+        ),
+      );
+    if (quiet && old[i] && cardSignatures.get(old[i]) === signature) return;
+    cardSignatures.set(card, signature);
+    if (old[i]) old[i].replaceWith(card);
+    else grid.append(card);
+  });
+  old.slice(fresh.length).forEach((el) => el.remove());
+  for (const [node, dispose] of chartObservers) {
+    if (!node.isConnected) {
+      dispose();
+      chartObservers.delete(node);
+    }
+  }
   $("content").setAttribute("aria-busy", "false");
-  if ($("advanced")) $("advanced").setAttribute("aria-expanded",String(advanced));
   bindCharts();
 }
-function errorState(err) {
-  $("message").hidden = false;
-  $("message").textContent = err.message + "。可点击刷新重试。";
-  $("content").setAttribute("aria-busy", "false");
-}
-async function load() {
+async function load(background = false) {
   read();
-  const serial = ++requestId;
+  const route = location.search,
+    serial = ++requestId;
   request?.abort();
   request = new AbortController();
-  $("content").setAttribute("aria-busy", "true");
+  if (!background) $("content").setAttribute("aria-busy", "true");
   try {
-    const res = await requestData("/api/journal" + url(), { signal: request.signal });
-    if (!res.ok) throw Error("读取失败，请检查筛选日期和本机服务");
+    const query = url(view === "profile" ? { view: "heroes" } : {});
+    const [res] = await Promise.all([
+      requestData("/api/journal" + query, { signal: request.signal }),
+      artReady,
+    ]);
+    if (!res.ok) throw Error("暂时无法加载战绩。");
     const val = await res.json();
     if (serial !== requestId) return;
+    const sign = JSON.stringify({
+      ...val,
+      status: {
+        warnings: [
+          val.status.latest?.battle_error,
+          val.status.latest?.profile_error,
+        ],
+        stale: Date.now() - Date.parse(val.status.battle_at) > 30 * 60000,
+      },
+      period_end: undefined,
+      health: { gaps: val.health.gaps },
+    });
+    if (
+      background &&
+      (document.querySelector(
+        "canvas:focus,canvas:active,dialog[open],details[open]",
+      ) ||
+        document.activeElement?.matches("input,textarea,select"))
+    )
+      return;
+    const changed = route !== paintedRoute;
     D = val;
-    render();
+    if (!changed && background && sign === contentSignature) {
+      if ($("message").dataset.networkError) {
+        $("message").hidden = true;
+        delete $("message").dataset.networkError;
+      }
+      return;
+    }
+    contentSignature = sign;
+    paintedRoute = route;
+    render(background && !changed);
+    if (changed) window.scrollTo(0, position.get(route) || 0);
+    if (changed && q.metric && view === "trends")
+      document
+        .querySelector(
+          ".timeline-card." + (q.metric === "elo" ? "elo" : "cups"),
+        )
+        ?.scrollIntoView();
   } catch (err) {
-    if (err.name !== "AbortError") errorState(err);
+    if (err.name !== "AbortError") {
+      $("message").dataset.networkError = "true";
+      $("message").innerHTML =
+        '暂时无法更新战绩。 <button class="textbtn" id="retry">重试</button>';
+      $("message").hidden = false;
+      $("content").setAttribute("aria-busy", "false");
+    }
   }
 }
 document.addEventListener("change", (ev) => {
@@ -1900,6 +2237,9 @@ document.addEventListener("click", (ev) => {
   if (el.dataset.value) {
     const v = el.dataset.value;
     switch (el.parentElement.id) {
+      case "period":
+        go({ period: v, from: "", to: "", page: "" });
+        return;
       case "axis":
         axis = v;
         break;
@@ -1918,12 +2258,17 @@ document.addEventListener("click", (ev) => {
   }
   switch (el.id) {
     case "advanced":
-      advanced = !advanced;
-      $("more").hidden = !advanced;
-      el.setAttribute("aria-expanded",String(advanced));
+      filterSheet();
+      break;
+    case "profileShortcut":
+      go({ view: "profile" });
       break;
     case "clear":
       go({
+        period: "30",
+        queue: "trophy",
+        from: "",
+        to: "",
         brawler: "",
         map: "",
         mode: "",
@@ -1938,22 +2283,19 @@ document.addEventListener("click", (ev) => {
         noted: "",
       });
       break;
+    case "retry":
+      load();
+      break;
     case "newGoal":
       goalEditor();
       break;
     case "close":
       $("drawer").close();
       break;
-    case "refresh":
-      load();
-      break;
-    case "health":
-    case "footerHealth":
-      go({ view: "health" });
-      break;
+    case "appearanceButton":
     case "settings":
       modal(
-        "外观和时区",
+        "外观设置",
         '<form id="appearance"><div class="formgrid">' +
           choices(
             "主题",
@@ -1965,31 +2307,24 @@ document.addEventListener("click", (ev) => {
             ],
             theme,
           ) +
-          field("IANA 时区", "tz", q.tz) +
-          '<button class="btn primary">应用</button><span id="themeErr"></span></div></form>',
+          '</div><button class="btn primary">完成</button></form>',
       );
       $("appearance").onsubmit = (event) => {
         event.preventDefault();
-        const settings = Object.fromEntries(new FormData(event.target));
-        try {
-          new Intl.DateTimeFormat("zh-CN", { timeZone: settings.tz });
-        } catch {
-          $("themeErr").textContent = "请输入有效时区";
-          return;
-        }
-        theme = settings.theme;
+        theme = new FormData(event.target).get("theme");
         localStorage.setItem("journal-theme", theme);
-        localStorage.setItem("journal-zone", settings.tz);
         applyTheme();
-        go({ tz: settings.tz });
+        $("drawer").close();
+        render();
       };
       break;
   }
 });
 $("settings").innerHTML = icon("settings");
-$("refresh").innerHTML = icon("refresh");
-$("health").innerHTML = icon("health");
-window.addEventListener("popstate", load);
+window.addEventListener("popstate", () => {
+  position.set(paintedRoute, scrollY);
+  load();
+});
 load();
 setInterval(() => {
   if (
@@ -1997,5 +2332,5 @@ setInterval(() => {
     !$("drawer").open &&
     !document.activeElement?.matches("input,textarea,select")
   )
-    load();
+    load(true);
 }, 60000);

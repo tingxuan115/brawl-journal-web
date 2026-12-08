@@ -50,7 +50,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=6d5fc51c30da300e",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=a932787a25b0ae81",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
@@ -86,14 +86,3 @@ export async function requestData(address,options={}){
   if(options.signal?.aborted)throw new DOMException("Aborted","AbortError");
   return Response.json(result);
 }
-document.addEventListener("click",async ev=>{
- const a=ev.target.closest("a[download]");if(!a)return;
- const url=new URL(a.href),route=url.pathname.split("/").pop();
- if(!["journal.csv","archive.ndjson"].includes(route))return;
- ev.preventDefault();
- try{
-   const result=await operate(route,Object.fromEntries(url.searchParams));
-   const link=document.createElement("a");link.download=route;link.href=URL.createObjectURL(new Blob([result],{type:"application/octet-stream"}));
-   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
- }catch(err){alert(err.message);}
-});

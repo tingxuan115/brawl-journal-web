@@ -77,20 +77,6 @@ def run_request(request):
             key=obj["battle"]
             row=db.execute("SELECT body FROM journal_notes WHERE battle=?",(key,)).fetchone()
         value={"saved":True,"group":"goals" if goal else "notes","key":str(key),"record":json.loads(row[0]) if row else None}
-    elif route=="journal.csv":
-        mode=q.get("export","battles")
-        rows=journal.journal(path,q,now,mode)
-        fields={"rolling":("t","i","start","value","wins","losses","draws","delta","gap"),
-                "snapshots":("t","cups","elo","tier","season","hero"),"battles":store.BATTLE_FIELDS}[mode]
-        out=io.StringIO(newline="")
-        writer=csv.writer(out)
-        writer.writerow(fields)
-        for row in rows:
-            vals=[row.get(k) for k in fields]
-            writer.writerow(["'"+v if isinstance(v,str) and v.lstrip().startswith(("=","+","-","@")) else v for v in vals])
-        value="\ufeff"+out.getvalue()
-    elif route=="archive.ndjson":
-        value="".join(json.dumps(r,ensure_ascii=False)+"\n" for r in store.iter_archive(path))
     else:
         raise ValueError("未知页面")
     return json.dumps(value,ensure_ascii=False)
