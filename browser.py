@@ -16,7 +16,7 @@ store.initialize(path)
 journal.init(path)
 db = store.connect(path)
 db.execute("BEGIN")
-allowed = {"profiles","battles","polls","source_checks","source_snapshots","journal_notes","journal_goals"}
+allowed = {"profiles","battles","polls","source_checks","source_snapshots"}
 
 
 def import_shard(payload):

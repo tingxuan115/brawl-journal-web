@@ -1,5 +1,5 @@
-import {requestData, deviceNotes} from "./transport.js";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js";
+import {requestData, deviceNotes} from "./transport.js?v=6d5fc51c30da300e";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=6d5fc51c30da300e";
 const $ = (id) => document.getElementById(id);
 const views = {
   overview: "概览",

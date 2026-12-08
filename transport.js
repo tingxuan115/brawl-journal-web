@@ -1,7 +1,7 @@
 export const deviceNotes=true;
 const root="https://raw.githubusercontent.com/tingxuan115/brawl-journal-web/feed/";
 const storageName="brawl-journal-device-records-v1";
-let key,feed,encodedFeed,worker,ready,lastCheck=0,checking,changes={notes:{},goals:{}},sequence=0;
+let key,localReady,privateWriteError,feed,encodedFeed,worker,ready,lastCheck=0,checking,changes={notes:{},goals:{}},sequence=0;
 const pending=new Map();
 const decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const encode=b=>{let s="";for(const x of b)s+=String.fromCharCode(x);return btoa(s);};
@@ -17,40 +17,51 @@ async function refresh(){
   if(checking)return checking;
   if(feed && Date.now()-lastCheck<55000)return;
   checking=(async()=>{
-    const res=await fetch(root+"feed.txt?minute="+Math.floor(Date.now()/60000),{cache:"no-store",referrerPolicy:"no-referrer"});
+    const res=await fetch(root+"public-v2.json?minute="+Math.floor(Date.now()/60000),{cache:"no-store",referrerPolicy:"no-referrer"});
     if(!res.ok)throw Error("无法连接战绩同步源，请重试。");
-    const encrypted=await res.text();lastCheck=Date.now();
-    if(encrypted===encodedFeed)return;
-    let clear;
-    try{clear=await clearText(decode(encrypted));}catch{throw Error("访问码无法解锁此看板，请重新扫描专属二维码。");}
-    const updated=await new Response(new Blob([clear]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
-    if(updated.version!==1)throw Error("数据版本已更新，请刷新网页。");
-    stopWorker();feed=updated;encodedFeed=encrypted;
+    const text=await res.text();
+    if(text!==encodedFeed){
+      const updated=JSON.parse(text);
+      if(updated.version!==2 || !Array.isArray(updated.shards))throw Error("数据版本已更新，请刷新网页。");
+      stopWorker();feed=updated;encodedFeed=text;
+    }
+    lastCheck=Date.now();
   })();
   try{await checking;}finally{checking=null;}
 }
-export async function unlock(code){
-  if(!/^[A-Za-z0-9_-]{43}$/.test(code))throw Error("请使用电脑端手机访问页中的看板访问码。");
-  key=await crypto.subtle.importKey("raw",decode(code.replaceAll("-","+").replaceAll("_","/")),"AES-GCM",false,["encrypt","decrypt"]);
-  await refresh();
+async function loadDeviceNotes(){
+  // Existing devices retain their own notes without a sign-in step.
   const stored=localStorage.getItem(storageName);
+  const deviceKey="brawl-journal-device-key-v1";
+  let code=localStorage.getItem(deviceKey);
+  if(!code && stored){
+    const legacy=localStorage.getItem("brawl-journal-access-v1");
+    if(legacy)code=legacy.replaceAll("-","+").replaceAll("_","/");
+    else throw Error("此设备的旧笔记密钥不可用，无法修改笔记。");
+  }
+  if(!code)code=encode(crypto.getRandomValues(new Uint8Array(32)));
+  key=await crypto.subtle.importKey("raw",decode(code),"AES-GCM",false,["encrypt","decrypt"]);
   if(stored)changes=JSON.parse(new TextDecoder().decode(await clearText(decode(stored))));
+  localStorage.setItem(deviceKey,code);
+  localStorage.removeItem("brawl-journal-access-v1");
 }
 function rpc(payload){
   return new Promise((resolve,reject)=>{const id=++sequence;pending.set(id,{resolve,reject});worker.postMessage({id,...payload});});
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=6d5fc51c30da300e",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
-    ready=rpc({init:{feed,root,key,changes}}).catch(err=>{stopWorker();throw err;});
+    ready=rpc({init:{feed,root,changes}}).catch(err=>{stopWorker();throw err;});
   }
   return ready;
 }
 async function operate(route,query,body){
-  await refresh();
+  localReady ??= loadDeviceNotes().catch(()=>{privateWriteError="此浏览器暂时无法保存私人记录。";});
+  await Promise.all([refresh(),localReady]);
+  if(route==="api/annotation" && privateWriteError)throw Error(privateWriteError);
   const defaultQuery=Object.keys(query).every(k=>["view","queue","period","window","tz","page"].includes(k));
   const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Shanghai"});
   if(route==="api/journal" && defaultQuery && (query.view||"overview")==="overview" &&
