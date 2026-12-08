@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Brawl Journal · 竞技概览</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./pages.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="shell bar">
+        <a class="brand" href="?view=overview"
+          ><img src="./favicon.svg" alt="" />Brawl Journal</a
+        >
+        <nav id="nav" aria-label="看板页面"></nav>
+        <div class="tools">
+          <button id="settings" aria-label="外观和时区"></button
+          ><button id="health" aria-label="数据健康"></button>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <div class="mast">
+        <div>
+          <div class="account" id="account">个人战绩</div>
+          <h1 id="title">竞技概览</h1>
+        </div>
+        <div class="fresh">
+          <span class="dot"></span
+          ><span id="sync" role="status">正在读取本机档案</span
+          ><button id="refresh" aria-label="刷新看板"></button>
+        </div>
+      </div>
+      <section id="filters" aria-label="筛选条件"></section>
+      <p id="message" class="notice" role="status" hidden></p>
+      <div id="content" aria-busy="true"></div>
+      <footer>
+        <span>Brawl Journal</span><span>数据来自 Supercell 官方 API</span
+        ><button id="footerHealth">采集状态与指标口径 ↗</button>
+      </footer>
+    </main>
+    <dialog id="drawer">
+      <div class="dialog-head">
+        <h2 id="dialog-title"></h2>
+        <button id="close" aria-label="关闭">×</button>
+      </div>
+      <div id="dialog-content"></div>
+    </dialog>
+  </body>
+</html>
