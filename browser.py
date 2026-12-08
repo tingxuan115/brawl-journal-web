@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+import secrets
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -66,6 +67,11 @@ def run_request(request):
         goal=obj["type"]=="goal"
         if goal:
             key=int(obj.get("id") or db.execute("SELECT MAX(id) FROM journal_goals").fetchone()[0])
+            if not obj.get("id"):
+                device_key=2**42+secrets.randbelow(2**42)
+                with db:
+                    db.execute("UPDATE journal_goals SET id=? WHERE id=?",(device_key,key))
+                key=device_key
             row=db.execute("SELECT body FROM journal_goals WHERE id=?",(key,)).fetchone()
         else:
             key=obj["battle"]

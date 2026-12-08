@@ -1056,3 +1056,4 @@ footer span:first-child {
  .shell{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
  header{padding-top:env(safe-area-inset-top)}.bar{height:50px}.mast{padding:10px 0}.mainplot canvas{height:220px}dialog{max-height:90dvh}
 }
+@media (max-width:600px){.control select{min-height:44px}}
