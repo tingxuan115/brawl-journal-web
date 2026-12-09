@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=8626f9b8b390ebdf";
-import { requestData, deviceNotes } from "./transport.js?v=8626f9b8b390ebdf";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=8626f9b8b390ebdf";
+import { teamPage, matchRanking, caseName } from "./team.js?v=1766f67b64dd2121";
+import { requestData, deviceNotes } from "./transport.js?v=1766f67b64dd2121";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=1766f67b64dd2121";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=8626f9b8b390ebdf";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=8626f9b8b390ebdf";
+} from "./combat.js?v=1766f67b64dd2121";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=1766f67b64dd2121";
 const $ = (id) => document.getElementById(id);
 import {
   pages as views,
@@ -18,7 +18,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=8626f9b8b390ebdf";
+} from "./routes.js?v=1766f67b64dd2121";
 const titles = { ...views };
 const tabs = [
   ["overview", "概览", "home"],
@@ -1607,74 +1607,220 @@ function browseRow(title, subtitle, params, key) {
     "browse-row",
   );
 }
+function miniCurve(points, unit, percent = false) {
+  if (!points.length) return "";
+  const first = points[0],
+    last = points.at(-1);
+  const start = Date.parse(first.t),
+    span = Date.parse(last.t) - start;
+  const values = points.map((p) => p.value);
+  const low = percent ? 0 : Math.min(...values);
+  const high = percent ? 100 : Math.max(...values);
+  const xy = points.map((p) => [
+    span ? 3 + (94 * (Date.parse(p.t) - start)) / span : 50,
+    high === low ? 15 : 26 - (22 * (p.value - low)) / (high - low),
+  ]);
+  const line = xy
+    .map(
+      ([x, y], i) =>
+        (!i || points[i].move ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1),
+    )
+    .join(" ");
+  const dots = xy
+    .map(([x, y], i) => {
+      const isolated =
+        (!i || points[i].move) && (i === xy.length - 1 || points[i + 1].move);
+      return isolated || i === xy.length - 1
+        ? '<circle cx="' + x + '" cy="' + y + '" r="2.1"/>'
+        : "";
+    })
+    .join("");
+  const description =
+    date(first.t, true) +
+    " 至 " +
+    date(last.t, true) +
+    "，" +
+    num(first.value) +
+    unit +
+    " 至 " +
+    num(last.value) +
+    unit;
+  return (
+    '<svg class="tile-curve" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="' +
+    e(description) +
+    '">' +
+    (percent ? '<path class="curve-guide" d="M2 15H98"/>' : "") +
+    '<path class="curve-line" d="' +
+    line +
+    '"/>' +
+    dots +
+    "</svg>"
+  );
+}
+
+function analysisTile({
+  title,
+  params,
+  symbol,
+  tone = "",
+  value,
+  unit = "",
+  note,
+  curve = "",
+  portrait = "",
+}) {
+  const head =
+    '<span class="hub-tile-title">' +
+    icon(symbol) +
+    "<b>" +
+    e(title) +
+    "</b></span>";
+  const reading =
+    '<span class="hub-reading"><strong>' +
+    e(value) +
+    "</strong>" +
+    (unit ? "<small>" + e(unit) + "</small>" : "") +
+    "</span>";
+  return link(
+    head +
+      reading +
+      curve +
+      '<span class="hub-tile-foot">' +
+      (portrait || "") +
+      e(note) +
+      "</span>",
+    params,
+    "hub-tile " + tone,
+  );
+}
+function analysisSection(title, tiles, note = "") {
+  return (
+    '<section class="analysis-section full"><div class="analysis-heading"><h2>' +
+    e(title) +
+    "</h2>" +
+    (note ? "<small>" + e(note) + "</small>" : "") +
+    '</div><div class="analysis-tiles">' +
+    tiles.map(analysisTile).join("") +
+    "</div></section>"
+  );
+}
 function analysisHome() {
   const p = D.profile,
-    r = D.roll;
+    s = D.summary,
+    a = D.analysis_tiles || {};
+  const win = a.win?.points || [],
+    cups = a.cups || [],
+    elo = a.elo || [];
+  const window = win.length ? a.win.window : null,
+    winValue = window ? win.at(-1).value : s.rate;
+  const last = D.snap.at(-1),
+    first = D.snap[0],
+    count = D.insights?.length ?? 0;
+  const trophyDelta =
+    D.snap.length > 1 && last.cups != null && first.cups != null
+      ? last.cups - first.cups
+      : null;
+  const period = q.period === "all" ? "全部历史" : "近 " + q.period + " 天";
+  const trends = analysisSection(
+    "竞技趋势",
+    [
+      {
+        title: "胜率趋势",
+        params: { view: "trends", metric: "winrate", window: window || 100 },
+        symbol: "trend",
+        tone: "metric-win",
+        value: winValue == null ? "—" : num(winValue),
+        unit: winValue == null ? "" : "%",
+        curve: miniCurve(win, "%", true),
+        note: window
+          ? "近 " + window + " 局滚动"
+          : s.n
+            ? "本期 " + s.n + " 场"
+            : "暂无有效赛果",
+      },
+      {
+        title: "奖杯趋势",
+        params: { view: "trends", metric: "cups" },
+        symbol: "trophy",
+        tone: "metric-cups",
+        value: num(p.trophies),
+        curve: miniCurve(cups, " 杯"),
+        note:
+          trophyDelta != null
+            ? "本期 " + signed(trophyDelta) + " 杯"
+            : cups.length === 1
+              ? "首个观测点"
+              : "当前总杯",
+      },
+      {
+        title: "排位趋势",
+        params: { view: "trends", metric: "elo" },
+        symbol: "ranked",
+        tone: "metric-elo",
+        value: num(p.rankedElo),
+        curve: miniCurve(elo, " 分"),
+        note: tier(p.rankedRankName),
+      },
+    ],
+    period,
+  );
   return (
-    panel(
-      "竞技趋势",
-      browseRow(
-        "胜率趋势",
-        r.last
-          ? pct(r.last.value) + " · 最近 100 场"
-          : "百局趋势已记录 " + r.total + " 场",
-        { view: "trends", metric: "winrate" },
-        "trend",
-      ) +
-        browseRow(
-          "奖杯趋势",
-          num(p.trophies) + " 杯",
-          { view: "trends", metric: "cups" },
-          "trophy",
-        ) +
-        browseRow(
-          "排位趋势",
-          num(p.rankedElo) + " 分 · " + tier(p.rankedRankName),
-          { view: "trends", metric: "elo" },
-          "ranked",
-        ),
-      "half browse-group",
-    ) +
-    panel(
-      "游戏理解",
-      browseRow(
-        "竞技洞察",
-        "从近期记录发现值得复盘的变化",
-        { view: "insights" },
-        "trend",
-      ) +
-        browseRow(
-          "英雄表现",
-          "英雄池、出战频率与个人表现",
-          { view: "heroes" },
-          "pool",
-        ) +
-        browseRow(
-          "地图与模式",
-          "比较地图上的选人和胜负",
-          { view: "maps" },
-          "analysis",
-        ) +
-        browseRow(
-          "阵容分析",
-          "共同出战和面对过的英雄",
-          { view: "matchups" },
-          "person",
-        ) +
-        browseRow(
-          "团队贡献",
-          "队内名次、乱斗明星与双方对照",
-          { view: "team" },
-          "star",
-        ) +
-        browseRow(
-          "竞技状态",
-          "对战时段、连续胜负与杯变",
-          { view: "state" },
-          "time",
-        ),
-      "half browse-group",
-    )
+    trends +
+    analysisSection("游戏理解", [
+      {
+        title: "竞技洞察",
+        params: { view: "insights" },
+        symbol: "trend",
+        value: num(count),
+        unit: "条",
+        note: count ? "可回看的线索" : "待积累样本",
+      },
+      {
+        title: "英雄表现",
+        params: { view: "heroes" },
+        symbol: "pool",
+        value: num(a.heroes),
+        unit: "位",
+        note: a.top_hero ? heroName(a.top_hero) : "期间使用",
+        portrait: a.top_hero_id
+          ? art(a.top_hero_id, "", "tile-mini-portrait")
+          : "",
+      },
+      {
+        title: "地图与模式",
+        params: { view: "maps" },
+        symbol: "analysis",
+        value: num(a.maps),
+        unit: "张图",
+        note: a.modes == null ? "个人地图记录" : num(a.modes) + " 种模式",
+      },
+      {
+        title: "阵容分析",
+        params: { view: "matchups" },
+        symbol: "person",
+        value: num(a.enemy_heroes),
+        unit: "位",
+        note: "遇到的敌方英雄",
+      },
+      {
+        title: "团队贡献",
+        params: { view: "team" },
+        symbol: "star",
+        value: a.star_games ? num(a.stars) : "—",
+        unit: "次",
+        note: a.star_games
+          ? "明星 / " + num(a.star_games) + " 场"
+          : "暂无明星记录",
+      },
+      {
+        title: "竞技状态",
+        params: { view: "state" },
+        symbol: "time",
+        value: s.duration_n ? num(Math.round(s.duration / 60)) : "—",
+        unit: "分钟",
+        note: "实战 · " + num(s.duration_n) + " 场",
+      },
+    ])
   );
 }
 function trends() {
@@ -2645,6 +2791,7 @@ function saveSummary(data) {
     "milestones",
     "snap",
     "collection_size",
+    "analysis_tiles",
     "insights",
   ];
   const projection = Object.fromEntries(fields.map((k) => [k, data[k]]));
