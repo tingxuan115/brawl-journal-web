@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=3c94b499d7e1589e";
-import { requestData, deviceNotes } from "./transport.js?v=3c94b499d7e1589e";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=3c94b499d7e1589e";
+import { teamPage, matchRanking, caseName } from "./team.js?v=d6b26ac4b9cb289e";
+import { requestData, deviceNotes } from "./transport.js?v=d6b26ac4b9cb289e";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=d6b26ac4b9cb289e";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=3c94b499d7e1589e";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=3c94b499d7e1589e";
+} from "./combat.js?v=d6b26ac4b9cb289e";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=d6b26ac4b9cb289e";
 const $ = (id) => document.getElementById(id);
 import {
   pages as views,
@@ -18,7 +18,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=3c94b499d7e1589e";
+} from "./routes.js?v=d6b26ac4b9cb289e";
 const titles = { ...views };
 const tabs = [
   ["overview", "概览", "home"],
@@ -89,12 +89,18 @@ function heroName(name) {
   );
 }
 function art(key, label, cls = "portrait") {
-  return media.has(String(key))
+  const original = key + ".png";
+  const file = media.has(original)
+    ? original
+    : media.has(String(key))
+      ? key + ".webp"
+      : null;
+  return file
     ? '<img class="' +
         cls +
         '" src="./media/' +
-        encodeURIComponent(key) +
-        '.webp" alt="' +
+        encodeURIComponent(file) +
+        '" alt="' +
         e(label || "") +
         '" loading="lazy" draggable="false">'
     : '<span aria-hidden="true" class="' +
@@ -151,6 +157,15 @@ const labels = {
 };
 const localZone =
   Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Shanghai";
+const beijingDay = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Shanghai",
+});
+const beijingDateLabel = new Intl.DateTimeFormat("zh-CN", {
+  month: "long",
+  day: "numeric",
+  weekday: "long",
+  timeZone: "Asia/Shanghai",
+});
 let q,
   D,
   view,
@@ -735,10 +750,14 @@ function recent(rows) {
     "</div>"
   );
 }
+function todayCupsLabel() {
+  const daily = D?.today_cups;
+  const change =
+    daily?.day === beijingDay.format(new Date()) ? daily.change : null;
+  return Number.isFinite(change) ? "今日 " + signed(change) + " 杯" : "今日 —";
+}
 function growthPair() {
-  const p = D.profile,
-    first = D.snap[0],
-    last = D.snap.at(-1);
+  const p = D.profile;
   return (
     '<div class="growth-pair"><a class="growth-tile scorecard" data-go href="' +
     e(url({ view: "trends", metric: "cups" })) +
@@ -746,10 +765,8 @@ function growthPair() {
     icon("trophy") +
     '<b>总奖杯</b></div><strong class="large">' +
     num(p.trophies) +
-    "</strong><small>" +
-    (D.snap.length > 1
-      ? "期间 " + signed(last.cups - first.cups) + " 杯"
-      : "历史最高 " + num(p.highestTrophies)) +
+    '</strong><small class="today-cups" title="按北京时间，以零点时可用的最近一份总杯快照为基准">' +
+    todayCupsLabel() +
     '</small><span class="chev">›</span></a>' +
     '<a class="growth-tile" data-go href="' +
     e(url({ view: "trends", metric: "elo" })) +
@@ -759,8 +776,9 @@ function growthPair() {
     num(p.rankedElo) +
     "</strong><small>" +
     e(tier(p.rankedRankName)) +
-    " · 赛季 " +
-    num(p.rankedSeasonId) +
+    (p.rankedSeasonId != null
+      ? ' · <span class="rank-season">赛季 ' + num(p.rankedSeasonId) + "</span>"
+      : "") +
     '</small><span class="chev">›</span></a></div>'
   );
 }
@@ -2163,7 +2181,7 @@ function insightCard(item) {
       break;
     case "maps":
       label = "地图表现";
-      title = role + "在两张常玩地图上表现不同";
+      title = role + " 的两张常玩地图胜率不同";
       reading = num(item.difference) + " 个百分点";
       description =
         game +
@@ -2679,12 +2697,7 @@ function shellChrome() {
   );
   $("account").hidden = view !== "overview";
   if (view === "overview")
-    $("account").textContent = new Intl.DateTimeFormat("zh-CN", {
-      month: "long",
-      day: "numeric",
-      weekday: "long",
-      timeZone: q.tz,
-    }).format(new Date());
+    $("account").textContent = beijingDateLabel.format(new Date());
   $("profileShortcut").hidden = view !== "overview";
   $("backSection").hidden = !child;
   if (child) {
@@ -2698,10 +2711,9 @@ function render(quiet = false) {
   charts = [];
   if (!quiet) shellChrome();
   if (view === "overview")
-    $("profileShortcut").innerHTML = art(
-      "profile-" + D.profile.icon?.id,
-      D.profile.name || "我的",
-      "avatar-img",
+    setMarkup(
+      $("profileShortcut"),
+      art("profile-" + D.profile.icon?.id, "", "avatar-img"),
     );
   if (!quiet) setMarkup($("filters"), filters());
   const stale =
@@ -2810,6 +2822,7 @@ function saveSummary(data) {
     "snap",
     "collection_size",
     "analysis_tiles",
+    "today_cups",
     "insights",
   ];
   const projection = Object.fromEntries(fields.map((k) => [k, data[k]]));
@@ -3162,6 +3175,14 @@ window.addEventListener("popstate", () => {
 });
 load();
 setInterval(() => {
+  if (!document.hidden && view === "overview") {
+    const account = $("account");
+    const dateLabel = beijingDateLabel.format(new Date());
+    if (account.textContent !== dateLabel) account.textContent = dateLabel;
+    const note = document.querySelector(".today-cups");
+    const label = todayCupsLabel();
+    if (note && note.textContent !== label) note.textContent = label;
+  }
   if (
     !document.hidden &&
     !$("drawer").open &&
