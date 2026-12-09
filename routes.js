@@ -5,17 +5,27 @@ export const pages = {
   heroes: "英雄表现",
   maps: "地图与模式",
   matchups: "阵容分析",
+  team: "团队贡献",
   state: "竞技状态",
   battles: "日志",
-  practice: "训练计划",
+  insights: "竞技洞察",
   profile: "我的",
 };
 export function section(view) {
   if (
-    ["analysis", "trends", "heroes", "maps", "matchups", "state"].includes(view)
+    [
+      "analysis",
+      "trends",
+      "heroes",
+      "maps",
+      "matchups",
+      "team",
+      "insights",
+      "state",
+    ].includes(view)
   )
     return "analysis";
-  return view === "practice" ? "battles" : view;
+  return view;
 }
 export const localKeys = [
   "mode",
@@ -27,33 +37,42 @@ export const localKeys = [
   "lineup",
   "result",
   "noted",
+  "favorite",
   "since",
   "until",
   "eligible",
   "session",
   "context",
   "session_page",
+  "team_case",
   "page",
 ];
 export function cleanRoute(values) {
   const q = { ...values };
+  if (q.view === "practice") q.view = "insights";
   q.view = Object.hasOwn(pages, q.view) ? q.view : "overview";
-  if (["overview", "analysis", "profile"].includes(q.view)) {
+  if (["overview", "analysis", "insights", "profile"].includes(q.view)) {
     for (const k of Object.keys(q))
       if (!["view", "period", "tz"].includes(k)) delete q[k];
     if (q.view === "profile") delete q.period;
     else if (!["7", "30", "90", "all"].includes(q.period)) delete q.period;
   } else {
     if (q.view !== "trends") delete q.metric;
+    if (q.view !== "team") {
+      delete q.team_window;
+      delete q.team_result;
+    }
     if (q.view !== "heroes" || !q.brawler) delete q.compare_mode;
     if (q.view !== "battles")
       for (const k of [
         "session",
         "session_page",
+        "team_case",
         "context",
         "until",
         "since",
         "noted",
+        "favorite",
         "eligible",
         "result",
       ])

@@ -2,7 +2,6 @@
 import csv
 import io
 import json
-import secrets
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,11 +41,11 @@ def overlay_changes(changes):
                 db.execute("DELETE FROM journal_notes WHERE battle=?",(key,))
             else:
                 db.execute("INSERT OR REPLACE INTO journal_notes VALUES (?,?)",(key,json.dumps(note)))
-        for key,goal in changes.get("goals",{}).items():
-            if goal is None:
-                db.execute("DELETE FROM journal_goals WHERE id=?",(int(key),))
+        for key,active in changes.get("favorites",{}).items():
+            if active:
+                db.execute("INSERT OR IGNORE INTO journal_bookmarks VALUES (?)",(key,))
             else:
-                db.execute("INSERT OR REPLACE INTO journal_goals VALUES (?,?)",(int(key),json.dumps(goal)))
+                db.execute("DELETE FROM journal_bookmarks WHERE battle=?",(key,))
 
 
 def run_request(request):
@@ -61,22 +60,16 @@ def run_request(request):
             raise ValueError("对局不存在")
         note=db.execute("SELECT body FROM journal_notes WHERE battle=?",(q["id"],)).fetchone()
         value["note"]=json.loads(note[0]) if note else {}
+        value["favorite"]=bool(db.execute("SELECT 1 FROM journal_bookmarks WHERE battle=?",(q["id"],)).fetchone())
     elif route=="api/annotation":
         obj=req["body"]
         journal.annotation(path,obj)
-        goal=obj["type"]=="goal"
-        if goal:
-            key=int(obj.get("id") or db.execute("SELECT MAX(id) FROM journal_goals").fetchone()[0])
-            if not obj.get("id"):
-                device_key=2**42+secrets.randbelow(2**42)
-                with db:
-                    db.execute("UPDATE journal_goals SET id=? WHERE id=?",(device_key,key))
-                key=device_key
-            row=db.execute("SELECT body FROM journal_goals WHERE id=?",(key,)).fetchone()
+        key=obj["battle"]
+        if obj["type"]=="favorite":
+            value={"saved":True,"group":"favorites","key":key,"record":not obj.get("delete",False)}
         else:
-            key=obj["battle"]
             row=db.execute("SELECT body FROM journal_notes WHERE battle=?",(key,)).fetchone()
-        value={"saved":True,"group":"goals" if goal else "notes","key":str(key),"record":json.loads(row[0]) if row else None}
+            value={"saved":True,"group":"notes","key":key,"record":json.loads(row[0]) if row else None}
     else:
         raise ValueError("未知页面")
     return json.dumps(value,ensure_ascii=False)

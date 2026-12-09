@@ -1,7 +1,7 @@
 export const deviceNotes=true;
 const root="https://raw.githubusercontent.com/tingxuan115/brawl-journal-web/feed/";
 const storageName="brawl-journal-device-records-v1";
-let key,localReady,privateWriteError,feed,encodedFeed,worker,ready,lastCheck=0,checking,changes={notes:{},goals:{}},sequence=0;
+let key,localReady,privateWriteError,feed,encodedFeed,worker,ready,lastCheck=0,checking,changes={notes:{},favorites:{}},sequence=0;
 const pending=new Map();
 const decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const encode=b=>{let s="";for(const x of b)s+=String.fromCharCode(x);return btoa(s);};
@@ -52,7 +52,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=d797262016f0e21a",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=8626f9b8b390ebdf",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
@@ -74,6 +74,7 @@ async function operate(route,query,body){
   await start();
   const result=await rpc({request:{route,query,body}});
   if(route==="api/annotation"){
+    changes[result.group]??={};
     changes[result.group][result.key]=result.record;
     const iv=crypto.getRandomValues(new Uint8Array(12));
     const data=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(changes))));

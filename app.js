@@ -1,13 +1,14 @@
-import { requestData, deviceNotes } from "./transport.js?v=d797262016f0e21a";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=d797262016f0e21a";
+import { teamPage, matchRanking, caseName } from "./team.js?v=8626f9b8b390ebdf";
+import { requestData, deviceNotes } from "./transport.js?v=8626f9b8b390ebdf";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=8626f9b8b390ebdf";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=d797262016f0e21a";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=d797262016f0e21a";
+} from "./combat.js?v=8626f9b8b390ebdf";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=8626f9b8b390ebdf";
 const $ = (id) => document.getElementById(id);
 import {
   pages as views,
@@ -17,7 +18,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=d797262016f0e21a";
+} from "./routes.js?v=8626f9b8b390ebdf";
 const titles = { ...views };
 const tabs = [
   ["overview", "概览", "home"],
@@ -42,6 +43,7 @@ function positionKey(search) {
   return params.toString();
 }
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+let teamTrend = "first_loss";
 let paintedRoute = "",
   contentSignature = "",
   failedTarget = "";
@@ -434,8 +436,8 @@ function filterSheet() {
   };
 }
 function filters() {
-  if (["profile", "analysis", "practice", "battles"].includes(view)) return "";
-  if (view === "overview")
+  if (["profile", "analysis", "battles"].includes(view)) return "";
+  if (view === "overview" || view === "insights")
     return (
       '<div class="browse-tools home-period">' +
       seg(
@@ -733,74 +735,6 @@ function recent(rows) {
     "</div>"
   );
 }
-function focus() {
-  const map = D.maps.find((g) => g.n >= 30 && g.ref_n >= 30 && g.delta <= -10);
-  if (map)
-    return (
-      '<div class="insight"><b>' +
-      e(map.map) +
-      " 值得复看</b><p>在这张图的 " +
-      map.n +
-      " 场里，胜率比自己同模式的其他对局低 " +
-      num(Math.abs(map.delta)) +
-      " 个百分点。对照胜局与败局，看看你的选人和目标处理。</p>" +
-      link("回看这张地图 ›", {
-        view: "battles",
-        mode: map.mode,
-        map: map.map,
-      }) +
-      "</div>"
-    );
-  const pair = D.review_pair;
-  if (pair) {
-    const query = {
-      view: "battles",
-      brawler: pair.brawler,
-      mode: pair.mode,
-      map: pair.map,
-      noted: "",
-      eligible: "",
-      since: "",
-      until: "",
-      page: "",
-    };
-    return (
-      '<div class="insight"><b>' +
-      e(hero(pair.brawler)) +
-      "在 " +
-      e(pair.map) +
-      " 的表现</b><p>同地图、同英雄共 " +
-      pair.n +
-      ' 场。挑一场胜局和一场败局，对照双方阵容和你的阵亡次数。</p><div class="review-links">' +
-      link("看 " + pair.w + " 场胜局 ›", { ...query, result: "victory" }) +
-      link("看 " + pair.l + " 场败局 ›", { ...query, result: "defeat" }) +
-      "</div></div>"
-    );
-  }
-  const g = D.hero_stats.find((s) => s.games > 0 && s.brawler);
-  if (!g) return blank("打过的对局会在这里留下记录");
-  const pool = D.hero_stats
-    .filter((s) => s.brawler)
-    .reduce((n, s) => n + s.games, 0);
-  return (
-    '<div class="insight"><b>近期，你最常选择' +
-    e(hero(g.brawler)) +
-    "</b><p>" +
-    pool +
-    " 场已记录选人里有 " +
-    g.games +
-    " 场使用这位英雄。" +
-    (g.n
-      ? g.w + " 胜、" + g.l + " 负" + (g.d ? "、" + g.d + " 平" : "") + "。"
-      : "") +
-    "</p>" +
-    link("回看" + e(hero(g.brawler)) + "的对局 ›", {
-      view: "battles",
-      brawler: g.brawler,
-    }) +
-    "</div>"
-  );
-}
 function growthPair() {
   const p = D.profile,
     first = D.snap[0],
@@ -902,16 +836,35 @@ function sessionResults(s) {
 function sessionLink(s) {
   return { view: "battles", session: s.id, session_page: "", page: "" };
 }
+function sessionAvatar(s) {
+  const list = (s.heroes || []).filter((h) => h.id).slice(0, 4);
+  if (!list.length)
+    return (
+      '<span class="browse-symbol" aria-label="暂无英雄记录">' +
+      icon("pool") +
+      "</span>"
+    );
+  const names = list
+    .map((h) => heroName(h.name) + (h.games ? " " + h.games + " 场" : ""))
+    .join("、");
+  return (
+    '<span class="session-mosaic mosaic-' +
+    list.length +
+    '" role="img" aria-label="' +
+    e(names) +
+    '" title="' +
+    e(names) +
+    '">' +
+    list.map((h) => art(h.id, "")).join("") +
+    "</span>"
+  );
+}
 function overview() {
   const s = D.sessions?.[0];
   const recent = s
     ? link(
-        '<span class="session-art">' +
-          (s.heroes || [])
-            .slice(0, 2)
-            .map((h) => art(h.id, heroName(h.name)))
-            .join("") +
-          '</span><span class="row-body"><b>' +
+        sessionAvatar(s) +
+          '<span class="row-body"><b>' +
           e(sessionsHeading(s)) +
           "</b><small>" +
           e(date(s.start, true)) +
@@ -933,6 +886,15 @@ function overview() {
     '<div class="growth-side full">' +
     growthPair() +
     "</div>" +
+    (D.insights?.length
+      ? panel(
+          "竞技洞察",
+          insightCard(D.insights[0]),
+          "full insights-preview",
+          "",
+          link("全部洞察 ›", { view: "insights" }),
+        )
+      : "") +
     panel(
       "最近一次游戏",
       recent,
@@ -1676,11 +1638,17 @@ function analysisHome() {
     panel(
       "游戏理解",
       browseRow(
-        "英雄表现",
-        "英雄池、出战频率与个人表现",
-        { view: "heroes" },
-        "pool",
+        "竞技洞察",
+        "从近期记录发现值得复盘的变化",
+        { view: "insights" },
+        "trend",
       ) +
+        browseRow(
+          "英雄表现",
+          "英雄池、出战频率与个人表现",
+          { view: "heroes" },
+          "pool",
+        ) +
         browseRow(
           "地图与模式",
           "比较地图上的选人和胜负",
@@ -1692,6 +1660,12 @@ function analysisHome() {
           "共同出战和面对过的英雄",
           { view: "matchups" },
           "person",
+        ) +
+        browseRow(
+          "团队贡献",
+          "队内名次、乱斗明星与双方对照",
+          { view: "team" },
+          "star",
         ) +
         browseRow(
           "竞技状态",
@@ -1710,6 +1684,7 @@ function trends() {
 }
 function filterContext() {
   const parts = [
+    q.team_case && caseName(q.team_case),
     q.brawler && hero(q.brawler),
     q.mode && mode(q.mode),
     q.map,
@@ -1719,6 +1694,7 @@ function filterContext() {
     q.power && "等级 " + q.power,
     q.result && results[q.result],
     q.noted && "有笔记",
+    q.favorite && "已收藏",
     q.eligible && "有效胜负平",
     (q.since || q.until) &&
       [q.since && date(q.since, true), q.until && date(q.until, true)]
@@ -1805,9 +1781,13 @@ function battles() {
   const tools =
     '<div class="log-tools"><span>' +
     num(D.found) +
-    ' 场已记录对局</span><button id="advanced" class="filter-trigger">' +
+    ' 场已记录对局</span><div class="log-actions"><button id="onlyFavorites" class="filter-trigger" aria-pressed="' +
+    Boolean(q.favorite) +
+    '">' +
+    icon("star") +
+    '收藏</button><button id="advanced" class="filter-trigger">' +
     icon("filter") +
-    "筛选</button></div>";
+    "筛选</button></div></div>";
   if (q.session) {
     const s = D.selected_session;
     if (!s)
@@ -1868,9 +1848,7 @@ function battles() {
               '<article class="session-card"><details ' +
               (i === 0 ? "open" : "") +
               "><summary>" +
-              (s.brawler && !q.brawler
-                ? art(s.brawler, hero(s.brawler))
-                : '<span class="browse-symbol">' + icon("time") + "</span>") +
+              sessionAvatar(s) +
               '<span class="row-body"><b>' +
               e(sessionTime(s)) +
               "</b><small>" +
@@ -1968,99 +1946,140 @@ function profileView() {
         "外观 · " + { light: "浅色", dark: "深色", system: "跟随系统" }[theme],
       ) +
         caption("战绩更新于 " + date(D.status.battle_at)) +
-        "<details><summary>关于 Brawl Journal</summary><p>使用 Supercell 公开的近期记录。胜率按胜场除以有效胜、负、平总数计算。游戏美术 © Supercell，素材来自 Brawlify CDN。</p></details>",
+        "<details><summary>关于 Brawl Journal</summary><p>使用 Supercell 公开的近期记录。胜率按胜场除以有效胜、负、平总数计算。本应用为独立粉丝作品，未经 Supercell 背书。游戏美术 © Supercell，素材来自 Brawlify CDN。</p></details>",
       "full",
     )
   );
 }
-function practice() {
+function insightCard(item) {
+  const role = heroName(item.brawler_name),
+    game = mode(item.mode);
+  let label, title, reading, description;
+  switch (item.kind) {
+    case "survival":
+      label = "表现变化";
+      title =
+        role +
+        "的场均阵亡" +
+        (item.after < item.before ? "减少" : "增加") +
+        "了";
+      reading = num(item.before) + " → " + num(item.after);
+      description =
+        game +
+        " · 此前 50 场与最近 50 场相比，场均阵亡变化 " +
+        signed(item.relative) +
+        "%。";
+      break;
+    case "contribution":
+      label = "团队贡献";
+      title =
+        item.rank === 1
+          ? "这些败局里，你仍多次排在队内第一"
+          : "败局中，你最常排在队内第" + ["", "一", "二", "三"][item.rank];
+      reading = item.hits + " / " + item.n + " 场";
+      description =
+        "最近 " +
+        item.n +
+        " 场可评分败局中，有 " +
+        item.hits +
+        " 场的社区估算分排在队内第 " +
+        item.rank +
+        "。";
+      break;
+    case "star_loss":
+      label = "团队贡献";
+      title = "这些败局里，你获得了乱斗明星";
+      reading = item.hits + " / " + item.n + " 场";
+      description =
+        "最近 " +
+        item.n +
+        " 场明星归属明确的败局中，你有 " +
+        item.hits +
+        " 场获评乱斗明星。可回看该局的阵容与目标表现。";
+      break;
+    case "maps":
+      label = "地图表现";
+      title = role + "在两张常玩地图上表现不同";
+      reading = num(item.difference) + " 个百分点";
+      description =
+        game +
+        " · " +
+        item.maps
+          .map(
+            (m, i) =>
+              m + " " + pct(item.rates[i]) + "（" + item.counts[i] + " 场）",
+          )
+          .join("，") +
+        "。";
+      break;
+    case "survival_split":
+      label = "胜负对照";
+      title = role + "的阵亡次数在胜负局中有差异";
+      reading = num(item.win_deaths) + " / " + num(item.loss_deaths);
+      description =
+        game +
+        " · " +
+        item.w +
+        " 场胜局与 " +
+        item.l +
+        " 场败局的场均阵亡。可各选一场复看进退时机。";
+      break;
+    default:
+      return "";
+  }
+  let spark = "";
+  if (item.points?.length) {
+    const low = Math.min(...item.points),
+      high = Math.max(...item.points);
+    const ps = item.points
+      .map(
+        (n, i) =>
+          2 +
+          (i * 76) / (item.points.length - 1) +
+          "," +
+          (high === low ? 14 : 24 - (20 * (n - low)) / (high - low)),
+      )
+      .join(" ");
+    spark =
+      '<svg class="spark" viewBox="0 0 80 28" role="img" aria-label="每十场的场均阵亡"><polyline points="' +
+      ps +
+      '"/></svg>';
+  }
   return (
-    panel(
-      "本周复盘",
-      stattiles([
-        ["近 7 天已记录", D.week.games + " 场"],
-        ["胜 / 负 / 平", wld(D.week)],
-        ["本周使用英雄", D.week.heroes],
-        ["对战时长", fmtDuration(D.week.duration)],
-      ]) +
-        caption(
-          "按当前筛选条件及本地自然日统计，最近 7 天截至所选结束日期。此前独立 7 天已归档 " +
-            D.week.prior.games +
-            " 场，胜率 " +
-            pct(D.week.prior.rate) +
-            "（n=" +
-            D.week.prior.n +
-            "），使用 " +
-            D.week.prior_heroes +
-            " 位英雄。",
-        ),
+    '<article class="insight-story"><small class="insight-category">' +
+    icon(
+      item.kind === "contribution"
+        ? "person"
+        : item.kind === "maps"
+          ? "analysis"
+          : "trend",
     ) +
-    panel("可验证的训练观察", focus()) +
-    panel(
-      "我的训练目标",
-      D.goals.length
-        ? D.goals
-            .map(
-              (g) =>
-                '<div class="focus"><div><h3>' +
-                e(g.title) +
-                "</h3>" +
-                caption(
-                  e(g.hypothesis) + " · " + e(g.from) + " 至 " + e(g.to),
-                ) +
-                "<p>" +
-                num(g.count) +
-                " / " +
-                g.target +
-                " 场 · " +
-                g.reviews +
-                " 场有复盘笔记 · " +
-                e(g.state || "进行中") +
-                '</p><progress max="' +
-                g.target +
-                '" value="' +
-                g.count +
-                '"></progress>' +
-                caption(
-                  "训练期间 " +
-                    pct(g.during.rate) +
-                    "（n=" +
-                    g.during.n +
-                    "），此前相同筛选的独立样本 " +
-                    pct(g.before.rate) +
-                    "（n=" +
-                    g.before.n +
-                    "）。",
-                ) +
-                link("查看关联对局", {
-                  view: "battles",
-                  period: "custom",
-                  from: g.from,
-                  to: g.to,
-                  brawler: g.brawler,
-                  map: g.map,
-                  mode: g.mode,
-                  queue: g.queue,
-                  allies: "",
-                  enemies: "",
-                  lineup: "",
-                  power: "",
-                  result: "",
-                  since: "",
-                  until: "",
-                }) +
-                '</div><button class="textbtn goal" data-id="' +
-                g.id +
-                '">编辑</button></div>',
-            )
-            .join("")
-        : blank(
-            "还没有训练目标。可以写下一个假设，选择地图和英雄，再回看对应比赛。",
-          ),
-      "full",
-      "book",
-      btn("newGoal", "＋ 新建目标"),
-    )
+    e(label) +
+    "</small><h3>" +
+    e(title) +
+    "</h3><p>" +
+    e(description) +
+    '</p><div class="insight-reading"><b>' +
+    e(reading) +
+    "</b>" +
+    spark +
+    "</div><small>" +
+    e(date(item.from, true)) +
+    " — " +
+    e(date(item.to, true)) +
+    '</small><div class="combat-links">' +
+    item.evidence.map((ev) => link(e(ev.label) + " ›", ev.query)).join("") +
+    "</div></article>"
+  );
+}
+function insightPage() {
+  const items = D.insights || [];
+  return (
+    '<section class="full insights-feed">' +
+    (items.length
+      ? items.map(insightCard).join("")
+      : blank("当前记录还不足以形成可比较的观察，新比赛会自动计入。")) +
+    '<details><summary>这些观察如何产生</summary><p class="caption">表现变化比较同英雄、同模式、同队列的两组 50 场。地图各需至少 15 场，团队观察至少 12 场可评分败局。差异是复盘线索，版本、对手和阵容都可能影响结果。</p></details></section>'
   );
 }
 function field(label, key, value = "", type = "text") {
@@ -2131,60 +2150,6 @@ function formEnd(removable) {
       : "") +
     '<span id="formerr" role="status"></span></div></form>'
   );
-}
-function goalEditor(id) {
-  const day = new Date().toLocaleDateString("sv-SE", { timeZone: q.tz }),
-    g = D.goals.find((v) => v.id === id) || {
-      from: day,
-      to: day,
-      target: 20,
-      mode: q.mode,
-      map: q.map,
-      brawler: q.brawler,
-      queue: q.queue,
-    };
-  modal(
-    (id ? "编辑训练目标" : "新建训练目标") +
-      (deviceNotes ? " · 保存于本设备" : ""),
-    '<form id="editor"><div class="formgrid">' +
-      field("目标名称", "title", g.title) +
-      field("观测指标", "metric", g.metric || "胜率与训练动作执行情况") +
-      textArea("待验证的假设", "hypothesis", g.hypothesis) +
-      field("开始日期", "from", g.from, "date") +
-      field("结束日期", "to", g.to, "date") +
-      choices("队列", "queue", Object.entries(queues), g.queue) +
-      choices(
-        "模式",
-        "mode",
-        [["", "全部"], ...D.options.mode.map((k) => [k, mode(k)])],
-        g.mode,
-      ) +
-      choices(
-        "地图",
-        "map",
-        [["", "全部"], ...D.options.map.map((k) => [k, k])],
-        g.map,
-      ) +
-      choices(
-        "英雄",
-        "brawler",
-        [["", "全部"], ...Object.entries(D.names)],
-        g.brawler,
-      ) +
-      field("样本目标（场）", "target", g.target, "number") +
-      choices(
-        "状态",
-        "state",
-        [
-          ["进行中", "进行中"],
-          ["已完成", "已完成"],
-        ],
-        g.state,
-      ) +
-      textArea("训练笔记", "notes", g.notes) +
-      formEnd(Boolean(id)),
-  );
-  formEvents("goal", { id }, Boolean(id));
 }
 let detailId = 0;
 async function detail(id) {
@@ -2318,7 +2283,15 @@ async function detail(id) {
         : "";
     $("dialog-content").innerHTML =
       head +
+      '<button id="bookmarkMatch" type="button" class="bookmark" aria-pressed="' +
+      Boolean(b.favorite) +
+      '">' +
+      icon("star") +
+      "<span>" +
+      (b.favorite ? "已收藏" : "收藏这场对局") +
+      '</span></button><span id="bookmarkStatus" class="caption" role="status"></span>' +
       actual +
+      matchRanking(b.team_ranking) +
       compare +
       (raw.starPlayer
         ? caption("最佳玩家 · " + e(heroName(raw.starPlayer.brawler?.name)))
@@ -2341,23 +2314,51 @@ async function detail(id) {
         until: "",
       }) +
       "</div>" +
-      '<h3 class="compact">个人复盘笔记' +
-      (deviceNotes ? " · 保存于本设备" : "") +
-      '</h3><form id="editor"><div class="formgrid">' +
-      field("标签（如选人、控图）", "tags", n.tags) +
-      choices(
-        "验证状态",
-        "state",
-        [
-          ["待验证", "待验证"],
-          ["已验证", "已验证"],
-        ],
-        n.state,
-      ) +
-      textArea("观察与下次验证方法", "text", n.text) +
-      field("训练动作执行情况", "action", n.action) +
+      '<details class="note-editor"><summary>' +
+      (Object.keys(n).length ? "查看个人笔记" : "添加复盘笔记") +
+      "</summary>" +
+      caption(deviceNotes ? "仅保存在当前浏览器" : "保存在本机") +
+      '<form id="editor"><div class="formgrid">' +
+      textArea("这局想记下什么", "text", n.text) +
+      field("标签", "tags", n.tags) +
       field("回放链接", "replay", n.replay, "url") +
-      formEnd(Boolean(b.note && Object.keys(b.note).length));
+      formEnd(Boolean(Object.keys(n).length)) +
+      "</details>";
+    $("bookmarkMatch").onclick = async (ev) => {
+      const button = ev.currentTarget;
+      button.disabled = true;
+      try {
+        const result = await requestData("/api/annotation", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "favorite",
+            battle: id,
+            delete: Boolean(b.favorite),
+          }),
+        });
+        if (!result.ok) throw Error("请重试");
+        b.favorite = !b.favorite;
+        button.setAttribute("aria-pressed", String(b.favorite));
+        button.querySelector("span").textContent = b.favorite
+          ? "已收藏"
+          : "收藏这场对局";
+        if (serial === detailId && $("bookmarkStatus"))
+          $("bookmarkStatus").textContent = b.favorite
+            ? "已保存在本设备"
+            : "已取消收藏";
+        if (q.favorite) {
+          if ($("drawer").open)
+            $("drawer").addEventListener("close", () => load(), { once: true });
+          else load();
+        }
+      } catch {
+        if (serial === detailId && $("bookmarkStatus"))
+          $("bookmarkStatus").textContent = "保存失败，请重试。";
+      } finally {
+        button.disabled = false;
+      }
+    };
     formEvents("note", { battle: id }, Object.keys(n).length > 0);
   } catch (err) {
     $("dialog-content").textContent = err.message;
@@ -2377,15 +2378,17 @@ function bindCharts() {
       if (reading) reading.textContent = num(p.value);
       node.querySelector(".chart-date").textContent = date(p.t, true);
       if (sub)
-        sub.textContent = rate
-          ? p.wins +
-            " 胜 · " +
-            p.losses +
-            " 负 · " +
-            p.draws +
-            " 平" +
-            (p.gap ? " · 记录可能间断" : "")
-          : (p.tier ? e(p.tier) + " · " : "") + date(p.t, true);
+        sub.textContent = p.team_case
+          ? p.hit + " / " + p.n + " 场" + (p.gap ? " · 记录可能间断" : "")
+          : rate
+            ? p.wins +
+              " 胜 · " +
+              p.losses +
+              " 负 · " +
+              p.draws +
+              " 平" +
+              (p.gap ? " · 记录可能间断" : "")
+            : (p.tier ? e(p.tier) + " · " : "") + date(p.t, true);
     };
     node.querySelector(".chart-action").onclick = () => {
       if (rate)
@@ -2395,7 +2398,8 @@ function bindCharts() {
           since: selected.start,
           until: selected.t,
           eligible: "1",
-          result: "",
+          team_case: selected.team_case || "",
+          result: selected.team_result || "",
           noted: "",
         });
       else
@@ -2523,25 +2527,7 @@ function shellChrome() {
     $("backSection").href = topLink(tab);
     $("backSection").textContent = "‹ " + views[tab];
   }
-  setMarkup(
-    $("subnav"),
-    tab === "battles" && !q.session
-      ? '<div class="section-tabs">' +
-          ["battles", "practice"]
-            .map(
-              (v) =>
-                '<a data-go href="' +
-                e(v === "battles" ? topLink(v) : href({ view: v })) +
-                '" class="' +
-                (v === view ? "selected" : "") +
-                '">' +
-                (v === "battles" ? "游戏活动" : "训练计划") +
-                "</a>",
-            )
-            .join("") +
-          "</div>"
-      : "",
-  );
+  setMarkup($("subnav"), "");
 }
 function render(quiet = false) {
   if (!D) return;
@@ -2573,12 +2559,23 @@ function render(quiet = false) {
     overview,
     analysis: analysisHome,
     matchups,
+    team: () =>
+      teamPage(D.team, {
+        panel,
+        link,
+        mode,
+        date,
+        plot: plotHTML,
+        metric: teamTrend,
+        window: q.team_window,
+        outcome: q.team_result,
+      }),
     state: () => activityView() + trendExtras(),
     trends,
     heroes,
     maps: mapsView,
     battles,
-    practice,
+    insights: insightPage,
     profile: profileView,
   }[view]();
   const next = document.createElement("div");
@@ -2648,6 +2645,7 @@ function saveSummary(data) {
     "milestones",
     "snap",
     "collection_size",
+    "insights",
   ];
   const projection = Object.fromEntries(fields.map((k) => [k, data[k]]));
   projection.noted = [];
@@ -2704,7 +2702,12 @@ async function load(background = false) {
   }
   try {
     const dataView =
-      { analysis: "overview", matchups: "maps", state: "trends" }[view] || view;
+      {
+        analysis: "overview",
+        insights: "overview",
+        matchups: "maps",
+        state: "trends",
+      }[view] || view;
     const params = new URLSearchParams({ ...q, view: dataView });
     params.delete("metric");
     params.delete("context");
@@ -2816,6 +2819,7 @@ document.addEventListener("change", (ev) => {
     return;
   }
   const handlers = {
+    teamTrend: () => (teamTrend = el.value),
     heroscope: () => (heroScope = el.value),
     herosort: () => (sortHero = el.value),
     mapsort: () => (mapSort = el.value),
@@ -2849,7 +2853,6 @@ document.addEventListener("click", (ev) => {
     return;
   }
   if (el.classList.contains("match")) return detail(el.dataset.id);
-  if (el.classList.contains("goal")) return goalEditor(+el.dataset.id);
   if (el.classList.contains("arrange-heroes")) {
     arrangingHeroes = !arrangingHeroes;
     if (arrangingHeroes) pinOrder = new Set(pins);
@@ -2897,6 +2900,9 @@ document.addEventListener("click", (ev) => {
       case "activity":
         activity = v;
         break;
+      case "teamResult":
+        go({ team_result: v });
+        return;
       case "cadence":
         cadence = v;
         break;
@@ -2905,6 +2911,14 @@ document.addEventListener("click", (ev) => {
     return;
   }
   switch (el.id) {
+    case "onlyFavorites":
+      go({
+        favorite: q.favorite ? "" : "1",
+        session: "",
+        page: "",
+        session_page: "",
+      });
+      return;
     case "advanced":
       filterSheet();
       break;
@@ -2917,6 +2931,7 @@ document.addEventListener("click", (ev) => {
     case "clear":
       go({
         context: "",
+        team_case: "",
         session: "",
         session_page: "",
         period: "30",
@@ -2943,9 +2958,6 @@ document.addEventListener("click", (ev) => {
         failedTarget = "";
         navigate(target);
       } else load();
-      break;
-    case "newGoal":
-      goalEditor();
       break;
     case "close":
       $("drawer").close();
