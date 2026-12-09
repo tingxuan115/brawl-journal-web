@@ -1,5 +1,5 @@
-import { requestData, deviceNotes } from "./transport.js?v=015dedd20d0ac97a";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=015dedd20d0ac97a";
+import { requestData, deviceNotes } from "./transport.js?v=02d636848ede4f26";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=02d636848ede4f26";
 const $ = (id) => document.getElementById(id);
 import {
   pages as views,
@@ -8,7 +8,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=015dedd20d0ac97a";
+} from "./routes.js?v=02d636848ede4f26";
 const titles = { ...views };
 const tabs = [
   ["overview", "概览", "home"],
@@ -18,6 +18,13 @@ const tabs = [
 ];
 const mainRoutes = new Map();
 const position = new Map();
+function positionKey(search){
+ const values=cleanRoute(Object.fromEntries(new URLSearchParams(search)));
+ const params=new URLSearchParams({...{queue:"trophy",window:"100",period:values.view==="profile"?"all":"30"},...values,tz:localZone});
+ params.sort();
+ return params.toString();
+}
+if("scrollRestoration" in history)history.scrollRestoration="manual";
 let paintedRoute = "",
   contentSignature = "";
 const chartObservers = new Map(),
@@ -187,7 +194,7 @@ function go(update) {
       result: "",
       noted: "",
     });
-  position.set(location.search, scrollY);
+  position.set(positionKey(location.search), scrollY);
   history.pushState({}, "", url(changes));
   if ($("drawer").open) $("drawer").close();
   load();
@@ -208,7 +215,7 @@ document.addEventListener("click", (ev) => {
   const a = ev.target.closest("a[data-go]");
   if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
   ev.preventDefault();
-  position.set(location.search, scrollY);
+  position.set(positionKey(location.search), scrollY);
   history.pushState({}, "", a.href);
   if ($("drawer").open) $("drawer").close();
   load();
@@ -2644,7 +2651,7 @@ async function load(background = false) {
         ],
         { duration: 180, easing: "ease-out" },
       );
-    if (changed) window.scrollTo(0, position.get(route) || 0);
+    if (changed) window.scrollTo(0, position.get(positionKey(route)) || 0);
   } catch (err) {
     if (err.name !== "AbortError") {
       if (serial !== requestId) return;
@@ -2815,7 +2822,7 @@ document.addEventListener("click", (ev) => {
 });
 $("settings").innerHTML = icon("settings");
 window.addEventListener("popstate", () => {
-  position.set(paintedRoute, scrollY);
+  position.set(positionKey(paintedRoute), scrollY);
   load();
 });
 load();

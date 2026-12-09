@@ -1,9 +1,9 @@
 // Version and shell files are set together by the Pages build.
 const prefix =
   "brawl-journal-shell:" + new URL(self.registration.scope).pathname + ":";
-const cacheName = prefix + "015dedd20d0ac97a";
-const assets = ["./pages.js?v=015dedd20d0ac97a", "./app.js?v=015dedd20d0ac97a", "./transport.js?v=015dedd20d0ac97a", "./routes.js?v=015dedd20d0ac97a", "./charts.js?v=015dedd20d0ac97a", "./style.css?v=015dedd20d0ac97a", "./consumer.css?v=015dedd20d0ac97a", "./favicon.svg", "./manifest.webmanifest", "./media/catalog.json", "./media/app-192.png"];
-const shell = new URL("./index.html?v=015dedd20d0ac97a", self.registration.scope).href;
+const cacheName = prefix + "02d636848ede4f26";
+const assets = ["./pages.js?v=02d636848ede4f26", "./app.js?v=02d636848ede4f26", "./transport.js?v=02d636848ede4f26", "./routes.js?v=02d636848ede4f26", "./charts.js?v=02d636848ede4f26", "./style.css?v=02d636848ede4f26", "./consumer.css?v=02d636848ede4f26", "./favicon.svg", "./manifest.webmanifest", "./media/catalog.json", "./media/app-192.png"];
+const shell = new URL("./index.html?v=02d636848ede4f26", self.registration.scope).href;
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {

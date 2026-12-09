@@ -29,6 +29,8 @@ async function refresh(){
   })();
   try{await checking;}finally{checking=null;}
 }
+// Start the public feed while the browser prepares the interface modules.
+export function prepareOverview(){return refresh();}
 async function loadDeviceNotes(){
   // Existing devices retain their own notes without a sign-in step.
   const stored=localStorage.getItem(storageName);
@@ -50,7 +52,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=015dedd20d0ac97a",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=02d636848ede4f26",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
