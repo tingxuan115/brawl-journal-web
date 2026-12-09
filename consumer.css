@@ -65,6 +65,17 @@ img {
   line-height: 1.08;
   letter-spacing: -0.05em;
 }
+.mast-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+#overviewUpdated {
+  color: var(--secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
 .account {
   font-size: 13px;
   font-weight: 550;
@@ -286,11 +297,9 @@ h2,
 .row-action .icon {
   width: 16px;
 }
-.growth-side {
-  display: block;
-}
 .growth-pair {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--gap);
 }
 .growth-tile {
@@ -313,8 +322,15 @@ h2,
 .growth-tile small {
   display: block;
 }
-.growth-tile .rank-season {
+.growth-tile .play-unit {
+  color: var(--secondary);
+  font-size: 0.46em;
+  font-weight: 550;
+  letter-spacing: 0;
   white-space: nowrap;
+}
+.today-play .metric-title .icon {
+  color: var(--accent);
 }
 @media (max-width: 360px) {
   .growth-pair .growth-tile {
@@ -325,22 +341,6 @@ h2,
   position: absolute;
   right: var(--inset);
   top: var(--inset);
-}
-.insight b {
-  font-size: 18px;
-  display: block;
-}
-.insight p {
-  font-size: 14px;
-  color: var(--secondary);
-  margin: 7px 0;
-  max-width: 60ch;
-}
-.focus-panel {
-  border-left: 4px solid var(--winrate);
-}
-.focus-panel .cardhead {
-  margin-bottom: 10px;
 }
 .timeline-reading strong {
   font-size: 34px;
@@ -801,7 +801,6 @@ td:first-child {
     grid-column: 1;
   }
   .growth-pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
   .panel,
@@ -989,21 +988,6 @@ td:first-child {
 .section-tabs {
   overflow-x: auto;
 }
-@media (min-width: 781px) {
-  body[data-view="overview"] #content > .grid {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    grid-template-areas: "main metrics" "activity activity";
-  }
-  body[data-view="overview"] .home-performance {
-    grid-area: main;
-  }
-  body[data-view="overview"] .growth-side {
-    grid-area: metrics;
-  }
-  body[data-view="overview"] .recent-session {
-    grid-area: activity;
-  }
-}
 @media (max-width: 780px) {
   .grid .more-rows summary {
     min-height: 44px;
@@ -1155,13 +1139,20 @@ td:first-child {
   font-weight: 670;
 }
 .home-performance .feature-value {
-  margin: 12px 0 4px;
-}
-.home-performance .feature-sub {
-  font-weight: 400;
+  margin: 8px 0 0;
 }
 .home-performance .metric-title {
   color: var(--ink);
+}
+.home-trend-link {
+  min-height: 44px;
+  font-size: var(--section-type);
+}
+.home-trend-link .chev {
+  margin-left: auto;
+}
+.home-performance .compact-plot canvas {
+  height: 138px;
 }
 .home-performance .metric-title .icon {
   color: var(--winrate);
@@ -1399,7 +1390,7 @@ td:first-child {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-top: 12px;
+  margin-bottom: 12px;
 }
 .boot-pair i {
   height: 95px;
@@ -1447,7 +1438,14 @@ body[data-phase="loading"] #profileShortcut {
 }
 @media (max-width: 780px) {
   .home-performance {
-    padding: 20px;
+    padding: 12px 18px 14px;
+  }
+  .home-performance .compact-plot canvas {
+    height: clamp(112px, 17svh, 134px);
+  }
+  body[data-view="overview"] .mast {
+    padding-top: calc(17px + env(safe-area-inset-top));
+    padding-bottom: 14px;
   }
   .growth-tile .large {
     font-size: 30px;
@@ -2344,58 +2342,11 @@ main.shell {
   }
 }
 
-.insights-feed {
-  display: grid;
-  gap: 14px;
-}
-.insights-feed > .insight-story {
-  background: var(--surface);
-  border-radius: var(--radius);
-  padding: 20px;
-}
-.insight-story h3 {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.4;
-  margin: 6px 0;
-}
-.insight-story p {
-  color: var(--secondary);
-  font-size: 14px;
-  line-height: 1.55;
-  margin: 5px 0;
-}
-.insight-category,
-.insight-reading,
 .log-actions,
 .bookmark {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-}
-.insight-category {
-  color: var(--winrate);
-  font-size: 13px;
-  font-weight: 550;
-}
-.insight-category .icon {
-  width: 15px;
-  height: 15px;
-}
-.insight-reading {
-  display: flex;
-  justify-content: space-between;
-  margin: 10px 0 4px;
-}
-.insight-reading b {
-  font-size: clamp(24px, 3.2vw, 34px);
-  line-height: 1.2;
-  letter-spacing: -0.035em;
-}
-.insight-story > small:last-of-type {
-  display: block;
-  font-size: 11px;
-  color: var(--secondary);
 }
 .bookmark {
   border: 1px solid var(--line);
@@ -2426,27 +2377,6 @@ main.shell {
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
-.insights-feed > details {
-  padding: 0 4px;
-}
-.insights-feed > details p {
-  margin-top: 8px;
-}
-@media (min-width: 781px) {
-  body[data-view="overview"] #content > .grid:has(.insights-preview) {
-    grid-template-areas: "main metrics" "activity insight";
-  }
-  body[data-view="overview"] .insights-preview {
-    grid-area: insight;
-  }
-  .insights-feed {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .insights-feed > details {
-    grid-column: 1/-1;
-  }
-}
-
 /* One square is the grid unit; the trophy widget spans two columns and one row. */
 body[data-view="analysis"] main.shell {
   max-width: 1000px;

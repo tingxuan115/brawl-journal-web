@@ -8,7 +8,6 @@ export const pages = {
   team: "团队贡献",
   state: "竞技状态",
   battles: "日志",
-  insights: "竞技洞察",
   profile: "我的",
 };
 export function section(view) {
@@ -20,7 +19,6 @@ export function section(view) {
       "maps",
       "matchups",
       "team",
-      "insights",
       "state",
     ].includes(view)
   )
@@ -49,9 +47,9 @@ export const localKeys = [
 ];
 export function cleanRoute(values) {
   const q = { ...values };
-  if (q.view === "practice") q.view = "insights";
+  if (q.view === "practice" || q.view === "insights") q.view = "analysis";
   q.view = Object.hasOwn(pages, q.view) ? q.view : "overview";
-  if (["overview", "analysis", "insights", "profile"].includes(q.view)) {
+  if (["overview", "analysis", "profile"].includes(q.view)) {
     for (const k of Object.keys(q))
       if (!["view", "period", "tz"].includes(k)) delete q[k];
     if (q.view === "profile") delete q.period;

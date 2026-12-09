@@ -1,5 +1,5 @@
-import { esc as e, num, pct } from "./charts.js?v=d6b26ac4b9cb289e";
-import { choiceField } from "./choices.js?v=d6b26ac4b9cb289e";
+import { esc as e, num, pct } from "./charts.js?v=90edaa8f0c6a442d";
+import { choiceField } from "./choices.js?v=90edaa8f0c6a442d";
 
 const rankNames = { 1: "第一", 2: "第二", 3: "第三", tie: "并列" };
 const seriesNames = {
@@ -360,7 +360,7 @@ export function teamPage(
             "winrate",
             "%",
             "",
-            true,
+            { big: true },
           )
         : '<p class="quiet-empty">' +
           (t.historical < 100

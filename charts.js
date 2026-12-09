@@ -62,7 +62,7 @@ export function table(heads, rows, empty = "当前条件下暂无记录") {
         "</tbody></table></div>"
     : '<div class="blank">' + esc(empty) + "</div>";
 }
-export function chart(node, { points, kind, axis, formatDate, unit, inspect }) {
+export function chart(node, { points, kind, formatDate, unit, inspect }) {
   const canvas = node.querySelector("canvas"),
     ctx = canvas.getContext("2d"),
     rate = kind === "winrate";
@@ -87,7 +87,7 @@ export function chart(node, { points, kind, axis, formatDate, unit, inspect }) {
     const pad = Math.max(2, Math.ceil((max - min) * 0.14)),
       lo = rate ? 0 : Math.max(0, min - pad),
       hi = rate ? 100 : max + pad;
-    ctx.font = "11px system-ui";
+    ctx.font = "11px " + tokens.fontFamily;
     const left = Math.max(38, ctx.measureText(num(hi)).width + 10),
       right = w - 9,
       top = 10,
@@ -110,7 +110,7 @@ export function chart(node, { points, kind, axis, formatDate, unit, inspect }) {
         y + 3,
       );
     }
-    const xs = points.map((p) => (axis === "index" ? p.i : Date.parse(p.t))),
+    const xs = points.map((p) => (rate ? p.i : Date.parse(p.t))),
       span = xs.at(-1) - xs[0];
     coords = points.map((p, i) => [
       span
@@ -118,9 +118,9 @@ export function chart(node, { points, kind, axis, formatDate, unit, inspect }) {
         : (left + right) / 2,
       bottom - ((bottom - top) * (p.value - lo)) / (hi - lo),
     ]);
-    const ticks = span ? (w < 500 ? 3 : 5) : 1;
-    const dayLabel =
-      axis !== "index" && span >= Math.max(1, ticks - 1) * 86400000;
+    const maxTicks = w < 500 ? 3 : 5;
+    const ticks = span ? (rate ? Math.min(maxTicks, span + 1) : maxTicks) : 1;
+    const dayLabel = !rate && span >= Math.max(1, ticks - 1) * 86400000;
     ctx.fillStyle = color("muted");
     for (let i = 0; i < ticks; i++) {
       const f = ticks === 1 ? 0.5 : i / (ticks - 1),
@@ -135,8 +135,8 @@ export function chart(node, { points, kind, axis, formatDate, unit, inspect }) {
               ? "right"
               : "center";
       ctx.fillText(
-        axis === "index"
-          ? "第 " + Math.round(v) + " 局"
+        rate
+          ? "第 " + num(Math.round(v)) + " 局"
           : dayLabel
             ? formatDate(v).slice(0, 5)
             : formatDate(v).slice(-5),
@@ -223,7 +223,10 @@ export function chart(node, { points, kind, axis, formatDate, unit, inspect }) {
   };
   canvas.setAttribute(
     "aria-label",
-    unit + "趋势，横向滑动或使用左右方向键查看各点",
+    unit +
+      "趋势" +
+      (rate ? "，横轴为对局序号" : "") +
+      "，横向滑动或使用左右方向键查看各点",
   );
   draw();
   const observer = new ResizeObserver(draw);

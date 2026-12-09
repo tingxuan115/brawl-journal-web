@@ -13,10 +13,10 @@
     <meta name="referrer" content="no-referrer" />
     <title>Brawl Journal · 竞技概览</title>
     <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./style.css?v=d6b26ac4b9cb289e" />
-    <link rel="stylesheet" href="./consumer.css?v=d6b26ac4b9cb289e" />
-    <script type="module" src="./pages.js?v=d6b26ac4b9cb289e"></script>
-  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin><link rel="modulepreload" href="./app.js?v=d6b26ac4b9cb289e"><link rel="modulepreload" href="./transport.js?v=d6b26ac4b9cb289e"><link rel="modulepreload" href="./routes.js?v=d6b26ac4b9cb289e"></head>
+    <link rel="stylesheet" href="./style.css?v=90edaa8f0c6a442d" />
+    <link rel="stylesheet" href="./consumer.css?v=90edaa8f0c6a442d" />
+    <script type="module" src="./pages.js?v=90edaa8f0c6a442d"></script>
+  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin><link rel="modulepreload" href="./app.js?v=90edaa8f0c6a442d"><link rel="modulepreload" href="./transport.js?v=90edaa8f0c6a442d"><link rel="modulepreload" href="./routes.js?v=90edaa8f0c6a442d"></head>
   <body data-phase="loading">
     <header>
       <div class="shell bar">
@@ -54,7 +54,10 @@
         <div>
           <a id="backSection" data-go hidden></a>
           <div class="account" id="account"></div>
-          <h1 id="title">概览</h1>
+          <div class="mast-title">
+            <h1 id="title">概览</h1>
+            <time id="overviewUpdated" hidden></time>
+          </div>
         </div>
         <button
           id="profileShortcut"
@@ -70,6 +73,10 @@
         <div class="boot-period" aria-hidden="true">
           <i></i><i></i><i></i><i></i>
         </div>
+        <div class="boot-pair" aria-hidden="true">
+          <div>总奖杯<i class="skeleton"></i></div>
+          <div>今日游玩<i class="skeleton"></i></div>
+        </div>
         <section class="boot-card" role="status" aria-label="正在加载战绩">
           <div class="boot-brand">
             <img src="./favicon.svg" alt="" /><span>Brawl Journal</span>
@@ -78,10 +85,6 @@
           <div class="skeleton value-line"></div>
           <div class="skeleton strip-line"></div>
         </section>
-        <div class="boot-pair" aria-hidden="true">
-          <div>总奖杯<i class="skeleton"></i></div>
-          <div>排位积分<i class="skeleton"></i></div>
-        </div>
         <div class="boot-session" aria-hidden="true">
           <span>最近一次游戏</span>
           <div class="skeleton body-line"></div>
@@ -91,6 +94,10 @@
         ><div class="boot-period" aria-hidden="true">
           <i></i><i></i><i></i><i></i>
         </div>
+        <div class="boot-pair" aria-hidden="true">
+          <div>总奖杯<i class="skeleton"></i></div>
+          <div>今日游玩<i class="skeleton"></i></div>
+        </div>
         <section class="boot-card" role="status" aria-label="正在加载战绩">
           <div class="boot-brand">
             <img src="./favicon.svg" alt="" /><span>Brawl Journal</span>
@@ -99,10 +106,6 @@
           <div class="skeleton value-line"></div>
           <div class="skeleton strip-line"></div>
         </section>
-        <div class="boot-pair" aria-hidden="true">
-          <div>总奖杯<i class="skeleton"></i></div>
-          <div>排位积分<i class="skeleton"></i></div>
-        </div>
         <div class="boot-session" aria-hidden="true">
           <span>最近一次游戏</span>
           <div class="skeleton body-line"></div></div

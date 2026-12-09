@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=d6b26ac4b9cb289e";
-import { requestData, deviceNotes } from "./transport.js?v=d6b26ac4b9cb289e";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=d6b26ac4b9cb289e";
+import { teamPage, matchRanking, caseName } from "./team.js?v=90edaa8f0c6a442d";
+import { requestData, deviceNotes } from "./transport.js?v=90edaa8f0c6a442d";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=90edaa8f0c6a442d";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=d6b26ac4b9cb289e";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=d6b26ac4b9cb289e";
+} from "./combat.js?v=90edaa8f0c6a442d";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=90edaa8f0c6a442d";
 const $ = (id) => document.getElementById(id);
 import {
   pages as views,
@@ -18,7 +18,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=d6b26ac4b9cb289e";
+} from "./routes.js?v=90edaa8f0c6a442d";
 const titles = { ...views };
 const tabs = [
   ["overview", "概览", "home"],
@@ -179,7 +179,6 @@ let q,
   mapSort = "games",
   minN = 0,
   heatType = "map",
-  axis = "time",
   activity = "games",
   cadence = "day";
 let requestId = 0;
@@ -452,7 +451,7 @@ function filterSheet() {
 }
 function filters() {
   if (["profile", "analysis", "battles"].includes(view)) return "";
-  if (view === "overview" || view === "insights")
+  if (view === "overview")
     return (
       '<div class="browse-tools home-period">' +
       seg(
@@ -517,20 +516,37 @@ function seg(id, values, value) {
     "</div>"
   );
 }
-function plotHTML(series, kind, unit, empty = "", big = false) {
+function pointLabel(point, kind, unit) {
+  if (kind === "winrate") return "第 " + num(point.i) + " 局";
+  return [date(point.t, true), num(point.value) + " " + unit, point.tier]
+    .filter(Boolean)
+    .join(" · ");
+}
+function plotHTML(
+  series,
+  kind,
+  unit,
+  empty = "",
+  { big = false, compact = false } = {},
+) {
   if (!series.length) return '<p class="quiet-empty">' + e(empty) + "</p>";
   const index = charts.length;
-  charts.push({ series, kind, unit, empty });
+  charts.push({ series, kind, unit, empty, compact });
+  const readout = compact
+    ? '<span class="chart-date sr-only" aria-live="polite"></span>'
+    : '<div class="chart-readout"><span class="chart-date" aria-live="polite">' +
+      e(pointLabel(series.at(-1), kind, unit)) +
+      '</span><button class="chart-action">' +
+      (kind === "winrate" ? "查看这些对局" : "查看记录") +
+      " ›</button></div>";
   return (
     '<div data-chart="' +
     index +
     '"><div class="plot ' +
-    (big ? "mainplot" : "") +
-    '"><canvas role="img" tabindex="0"></canvas></div><div class="chart-readout"><span class="chart-date" aria-live="polite">' +
-    e(date(series.at(-1).t, true)) +
-    '</span><button class="chart-action">' +
-    (kind === "winrate" ? "查看这些对局" : "查看记录") +
-    " ›</button></div></div>"
+    (compact ? "compact-plot" : big ? "mainplot" : "") +
+    '"><canvas role="img" tabindex="0"></canvas></div>' +
+    readout +
+    "</div>"
   );
 }
 function trendCard() {
@@ -588,7 +604,7 @@ function trendCard() {
     )
     .join("");
   const history = last
-    ? plotHTML(r.points, "winrate", "%", "此时段暂无完整趋势", true)
+    ? plotHTML(r.points, "winrate", "%", "此时段暂无完整趋势", { big: true })
     : observed.length
       ? link(
           '<span class="form-line">' +
@@ -638,7 +654,6 @@ function trendCard() {
       [20, 50, 100, 200].map((n) => [n, n + " 局"]),
       q.window,
     ) +
-    seg("axis", { time: "时间", index: "场次" }, axis) +
     "</div></details>";
   return (
     '<section class="feature-card full">' +
@@ -656,7 +671,7 @@ function trendCard() {
     "</section>"
   );
 }
-function timeline(key, title, kind, unit) {
+function timeline(key, title, kind, unit, current) {
   const pts = D.snap
     .filter((x) => Number.isFinite(x[key]))
     .map((x) => ({
@@ -665,24 +680,20 @@ function timeline(key, title, kind, unit) {
       season: key === "elo" ? x.season : undefined,
       tier: key === "elo" ? tier(x.tier) : null,
     }));
-  const first = pts[0],
-    last = pts.at(-1),
-    flat = pts.length > 1 && pts.every((p) => p.value === first.value);
-  const note = !last
-    ? "当前时段暂无观测"
-    : pts.length === 1
-      ? "此时段已有一次记录"
-      : flat
-        ? "所选时段" + (key === "elo" ? "积分" : "杯数") + "未变化"
-        : "期间变化 " + signed(last.value - first.value) + " " + unit;
-  const plot = plotHTML(pts, kind, unit, "暂无历史记录");
+  const flat = pts.length > 1 && pts.every((p) => p.value === pts[0].value);
+  const daily = todayChangeLabel(key, unit);
+  const note =
+    key === "elo" && D.profile.rankedRankName
+      ? daily + " · " + tier(D.profile.rankedRankName)
+      : daily;
+  const plot = plotHTML(pts, kind, unit, "所选时段暂无快照");
   return panel(
     title,
-    '<div class="timeline-reading"><strong data-reading>' +
-      num(last?.value) +
+    '<div class="timeline-reading"><strong>' +
+      num(current) +
       "</strong><span>" +
       unit +
-      '</span></div><p class="caption" data-chart-sub>' +
+      '</span></div><p class="caption today-change" title="与北京时间零点时可用的最近快照比较">' +
       e(note) +
       "</p>" +
       (flat
@@ -750,36 +761,45 @@ function recent(rows) {
     "</div>"
   );
 }
-function todayCupsLabel() {
-  const daily = D?.today_cups;
-  const change =
-    daily?.day === beijingDay.format(new Date()) ? daily.change : null;
-  return Number.isFinite(change) ? "今日 " + signed(change) + " 杯" : "今日 —";
+function todayData(metric) {
+  const daily = D?.["today_" + metric];
+  return daily?.day === beijingDay.format(new Date()) ? daily : null;
+}
+function todayChangeLabel(metric, unit) {
+  const change = todayData(metric)?.change;
+  return Number.isFinite(change)
+    ? "今日 " + signed(change) + " " + unit
+    : "今日 —";
 }
 function growthPair() {
-  const p = D.profile;
+  const play = todayData("play");
+  const seconds = play?.seconds;
+  const short = seconds > 0 && seconds < 60;
+  const duration =
+    seconds == null ? null : short ? seconds : Math.floor(seconds / 60);
+  const unit = seconds == null ? "" : short ? "秒" : "分钟";
   return (
-    '<div class="growth-pair"><a class="growth-tile scorecard" data-go href="' +
+    '<div class="growth-pair full"><a class="growth-tile scorecard" data-go href="' +
     e(url({ view: "trends", metric: "cups" })) +
     '"><div class="metric-title trophy">' +
     icon("trophy") +
     '<b>总奖杯</b></div><strong class="large">' +
-    num(p.trophies) +
-    '</strong><small class="today-cups" title="按北京时间，以零点时可用的最近一份总杯快照为基准">' +
-    todayCupsLabel() +
+    num(D.profile.trophies) +
+    '</strong><small class="today-change" title="与北京时间零点时可用的最近快照比较">' +
+    todayChangeLabel("cups", "杯") +
     '</small><span class="chev">›</span></a>' +
-    '<a class="growth-tile" data-go href="' +
-    e(url({ view: "trends", metric: "elo" })) +
-    '"><div class="metric-title ranked">' +
-    icon("ranked") +
-    '<b>排位积分</b></div><strong class="large">' +
-    num(p.rankedElo) +
+    '<div class="growth-tile today-play" title="' +
+    (play?.timed < play?.games
+      ? "按北京时间统计，时长来自 " + num(play.timed) + " 局有时长记录的对局"
+      : "按北京时间统计已记录对局及比赛时长") +
+    '"><div class="metric-title">' +
+    icon("time") +
+    '<b>今日游玩</b></div><strong class="large">' +
+    num(duration) +
+    (unit ? ' <span class="play-unit">' + unit + "</span>" : "") +
     "</strong><small>" +
-    e(tier(p.rankedRankName)) +
-    (p.rankedSeasonId != null
-      ? ' · <span class="rank-season">赛季 ' + num(p.rankedSeasonId) + "</span>"
-      : "") +
-    '</small><span class="chev">›</span></a></div>'
+    num(play?.games) +
+    " 局</small></div></div>"
   );
 }
 function homePerformance() {
@@ -788,43 +808,27 @@ function homePerformance() {
     last = r.last && r.points.length ? r.last : null;
   const value = last ? last.value : s.rate;
   const label = last ? "最近 100 局胜率" : "近期胜率";
-  const counts = last
-    ? { n: 100, w: last.wins, l: last.losses, d: last.draws }
-    : s;
-  const change = last?.delta != null ? " · 较前百局 " + delta(last.delta) : "";
   const progress = Math.min(100, r.total);
   const spark = last
-    ? plotHTML(r.points, "winrate", "%", "", false)
+    ? plotHTML(r.points, "winrate", "%", "", { compact: true })
     : '<div class="window-progress"><div><span>百局趋势进度</span><span>' +
       progress +
       ' / 100</span></div><progress aria-label="百局趋势进度" max="100" value="' +
       progress +
       '"></progress></div>';
   return (
-    '<section class="home-performance full"><div class="metric-title">' +
-    icon("trend") +
-    "<h2>" +
-    label +
-    '</h2></div><div class="feature-value"><strong data-reading>' +
+    '<section class="home-performance full"><h2>' +
+    link(
+      icon("trend") + label + '<span class="chev" aria-hidden="true">›</span>',
+      { view: "trends", metric: "winrate", window: 100 },
+      "metric-title home-trend-link",
+    ) +
+    '</h2><div class="feature-value"><strong data-reading>' +
     num(value) +
     "</strong>" +
     (value != null ? "<span>%</span>" : "") +
-    '</div><p class="feature-sub" data-chart-sub>' +
-    counts.n +
-    " 场奖杯对局 · " +
-    counts.w +
-    " 胜 " +
-    counts.l +
-    " 负" +
-    (counts.d ? " " + counts.d + " 平" : "") +
-    e(change) +
-    "</p>" +
+    "</div>" +
     spark +
-    link(
-      "查看胜率趋势 " + icon("arrow"),
-      { view: "trends", metric: "winrate", window: 100 },
-      "row-action",
-    ) +
     "</section>"
   );
 }
@@ -900,19 +904,8 @@ function overview() {
       )
     : caption("这个时段还没有记录");
   return (
-    homePerformance() +
-    '<div class="growth-side full">' +
     growthPair() +
-    "</div>" +
-    (D.insights?.length
-      ? panel(
-          "竞技洞察",
-          insightCard(D.insights[0]),
-          "full insights-preview",
-          "",
-          link("全部洞察 ›", { view: "insights" }),
-        )
-      : "") +
+    homePerformance() +
     panel(
       "最近一次游戏",
       recent,
@@ -1227,7 +1220,7 @@ function heroes() {
       ]) +
       '<div class="grid">' +
       trendCard() +
-      timeline("hero", "英雄奖杯", "trophy", "杯") +
+      timeline("hero", "英雄奖杯", "trophy", "杯", b.trophies) +
       "</div></details></section>";
     return (
       overview +
@@ -1629,14 +1622,18 @@ function miniCurve(points, unit, percent = false, wide = false) {
   if (!points.length) return "";
   const first = points[0],
     last = points.at(-1);
-  const start = Date.parse(first.t),
-    span = Date.parse(last.t) - start;
+  const matchNumbers = percent && points.every((p) => Number.isFinite(p.i));
+  const xs = points.map((p, index) =>
+    percent ? (matchNumbers ? p.i : index) : Date.parse(p.t),
+  );
+  const start = xs[0],
+    span = xs.at(-1) - start;
   const values = points.map((p) => p.value);
   const low = percent ? 0 : Math.min(...values);
   const high = percent ? 100 : Math.max(...values);
   const width = wide ? 320 : 100;
-  const xy = points.map((p) => [
-    span ? 3 + ((width - 6) * (Date.parse(p.t) - start)) / span : width / 2,
+  const xy = points.map((p, index) => [
+    span ? 3 + ((width - 6) * (xs[index] - start)) / span : width / 2,
     high === low ? 15 : 26 - (22 * (p.value - low)) / (high - low),
   ]);
   const line = xy
@@ -1654,16 +1651,13 @@ function miniCurve(points, unit, percent = false, wide = false) {
         : "";
     })
     .join("");
+  const range = percent
+    ? matchNumbers
+      ? pointLabel(first, "winrate") + " 至 " + pointLabel(last, "winrate")
+      : "按对局顺序"
+    : date(first.t, true) + " 至 " + date(last.t, true);
   const description =
-    date(first.t, true) +
-    " 至 " +
-    date(last.t, true) +
-    "，" +
-    num(first.value) +
-    unit +
-    " 至 " +
-    num(last.value) +
-    unit;
+    range + "，" + num(first.value) + unit + " 至 " + num(last.value) + unit;
   return (
     '<svg class="tile-curve" viewBox="0 0 ' +
     width +
@@ -1744,13 +1738,6 @@ function analysisHome() {
     elo = a.elo || [];
   const window = win.length ? a.win.window : null,
     winValue = window ? win.at(-1).value : s.rate;
-  const last = D.snap.at(-1),
-    first = D.snap[0],
-    count = D.insights?.length ?? 0;
-  const trophyDelta =
-    D.snap.length > 1 && last.cups != null && first.cups != null
-      ? last.cups - first.cups
-      : null;
   const period = q.period === "all" ? "全部历史" : "近 " + q.period + " 天";
   const trends = analysisSection(
     "竞技趋势",
@@ -1767,12 +1754,7 @@ function analysisHome() {
           cups.length > 1
             ? [cups[0].t, cups.at(-1).t]
             : cups.map((point) => point.t),
-        note:
-          trophyDelta != null
-            ? "本期 " + signed(trophyDelta) + " 杯"
-            : cups.length === 1
-              ? "首个观测点"
-              : "当前总杯",
+        note: todayChangeLabel("cups", "杯"),
       },
       {
         title: "胜率趋势",
@@ -1785,7 +1767,7 @@ function analysisHome() {
         note: window
           ? "近 " + window + " 局滚动"
           : s.n
-            ? "本期 " + s.n + " 场"
+            ? "样本 " + s.n + " 场"
             : "暂无有效赛果",
       },
       {
@@ -1794,8 +1776,9 @@ function analysisHome() {
         symbol: "ranked",
         tone: "metric-elo",
         value: num(p.rankedElo),
+        unit: "分",
         curve: miniCurve(elo, " 分"),
-        note: tier(p.rankedRankName),
+        note: todayChangeLabel("elo", "分"),
       },
     ],
     period,
@@ -1803,14 +1786,6 @@ function analysisHome() {
   return (
     trends +
     analysisSection("游戏理解", [
-      {
-        title: "竞技洞察",
-        params: { view: "insights" },
-        symbol: "trend",
-        value: num(count),
-        unit: "条",
-        note: count ? "可回看的线索" : "待积累样本",
-      },
       {
         title: "英雄表现",
         params: { view: "heroes" },
@@ -1860,8 +1835,10 @@ function analysisHome() {
   );
 }
 function trends() {
-  if (q.metric === "cups") return timeline("cups", "总奖杯", "trophy", "杯");
-  if (q.metric === "elo") return timeline("elo", "排位积分", "ranked", "分");
+  if (q.metric === "cups")
+    return timeline("cups", "总奖杯", "trophy", "杯", D.profile.trophies);
+  if (q.metric === "elo")
+    return timeline("elo", "排位积分", "ranked", "分", D.profile.rankedElo);
   return trendCard();
 }
 function filterContext() {
@@ -2131,137 +2108,6 @@ function profileView() {
         "<details><summary>关于 Brawl Journal</summary><p>使用 Supercell 公开的近期记录。胜率按胜场除以有效胜、负、平总数计算。本应用为独立粉丝作品，未经 Supercell 背书。游戏美术 © Supercell，素材来自 Brawlify CDN。</p></details>",
       "full",
     )
-  );
-}
-function insightCard(item) {
-  const role = heroName(item.brawler_name),
-    game = mode(item.mode);
-  let label, title, reading, description;
-  switch (item.kind) {
-    case "survival":
-      label = "表现变化";
-      title =
-        role +
-        "的场均阵亡" +
-        (item.after < item.before ? "减少" : "增加") +
-        "了";
-      reading = num(item.before) + " → " + num(item.after);
-      description =
-        game +
-        " · 此前 50 场与最近 50 场相比，场均阵亡变化 " +
-        signed(item.relative) +
-        "%。";
-      break;
-    case "contribution":
-      label = "团队贡献";
-      title =
-        item.rank === 1
-          ? "这些败局里，你仍多次排在队内第一"
-          : "败局中，你最常排在队内第" + ["", "一", "二", "三"][item.rank];
-      reading = item.hits + " / " + item.n + " 场";
-      description =
-        "最近 " +
-        item.n +
-        " 场可评分败局中，有 " +
-        item.hits +
-        " 场的社区估算分排在队内第 " +
-        item.rank +
-        "。";
-      break;
-    case "star_loss":
-      label = "团队贡献";
-      title = "这些败局里，你获得了乱斗明星";
-      reading = item.hits + " / " + item.n + " 场";
-      description =
-        "最近 " +
-        item.n +
-        " 场明星归属明确的败局中，你有 " +
-        item.hits +
-        " 场获评乱斗明星。可回看该局的阵容与目标表现。";
-      break;
-    case "maps":
-      label = "地图表现";
-      title = role + " 的两张常玩地图胜率不同";
-      reading = num(item.difference) + " 个百分点";
-      description =
-        game +
-        " · " +
-        item.maps
-          .map(
-            (m, i) =>
-              m + " " + pct(item.rates[i]) + "（" + item.counts[i] + " 场）",
-          )
-          .join("，") +
-        "。";
-      break;
-    case "survival_split":
-      label = "胜负对照";
-      title = role + "的阵亡次数在胜负局中有差异";
-      reading = num(item.win_deaths) + " / " + num(item.loss_deaths);
-      description =
-        game +
-        " · " +
-        item.w +
-        " 场胜局与 " +
-        item.l +
-        " 场败局的场均阵亡。可各选一场复看进退时机。";
-      break;
-    default:
-      return "";
-  }
-  let spark = "";
-  if (item.points?.length) {
-    const low = Math.min(...item.points),
-      high = Math.max(...item.points);
-    const ps = item.points
-      .map(
-        (n, i) =>
-          2 +
-          (i * 76) / (item.points.length - 1) +
-          "," +
-          (high === low ? 14 : 24 - (20 * (n - low)) / (high - low)),
-      )
-      .join(" ");
-    spark =
-      '<svg class="spark" viewBox="0 0 80 28" role="img" aria-label="每十场的场均阵亡"><polyline points="' +
-      ps +
-      '"/></svg>';
-  }
-  return (
-    '<article class="insight-story"><small class="insight-category">' +
-    icon(
-      item.kind === "contribution"
-        ? "person"
-        : item.kind === "maps"
-          ? "analysis"
-          : "trend",
-    ) +
-    e(label) +
-    "</small><h3>" +
-    e(title) +
-    "</h3><p>" +
-    e(description) +
-    '</p><div class="insight-reading"><b>' +
-    e(reading) +
-    "</b>" +
-    spark +
-    "</div><small>" +
-    e(date(item.from, true)) +
-    " — " +
-    e(date(item.to, true)) +
-    '</small><div class="combat-links">' +
-    item.evidence.map((ev) => link(e(ev.label) + " ›", ev.query)).join("") +
-    "</div></article>"
-  );
-}
-function insightPage() {
-  const items = D.insights || [];
-  return (
-    '<section class="full insights-feed">' +
-    (items.length
-      ? items.map(insightCard).join("")
-      : blank("当前记录还不足以形成可比较的观察，新比赛会自动计入。")) +
-    '<details><summary>这些观察如何产生</summary><p class="caption">表现变化比较同英雄、同模式、同队列的两组 50 场。地图各需至少 15 场，团队观察至少 12 场可评分败局。差异是复盘线索，版本、对手和阵容都可能影响结果。</p></details></section>'
   );
 }
 function field(label, key, value = "", type = "text") {
@@ -2558,50 +2404,53 @@ function bindCharts() {
     const inspect = (p) => {
       selected = p;
       if (reading) reading.textContent = num(p.value);
-      node.querySelector(".chart-date").textContent = date(p.t, true);
-      if (sub)
+      const readout = node.querySelector(".chart-date");
+      const position = pointLabel(p, cfg.kind, cfg.unit);
+      readout.textContent = cfg.compact
+        ? position + " · 胜率 " + num(p.value) + "%"
+        : position;
+      if (sub && rate)
         sub.textContent = p.team_case
           ? p.hit + " / " + p.n + " 场" + (p.gap ? " · 记录可能间断" : "")
-          : rate
-            ? p.wins +
-              " 胜 · " +
-              p.losses +
-              " 负 · " +
-              p.draws +
-              " 平" +
-              (p.gap ? " · 记录可能间断" : "")
-            : (p.tier ? e(p.tier) + " · " : "") + date(p.t, true);
+          : p.wins +
+            " 胜 · " +
+            p.losses +
+            " 负 · " +
+            p.draws +
+            " 平" +
+            (p.gap ? " · 记录可能间断" : "");
     };
-    node.querySelector(".chart-action").onclick = () => {
-      if (rate)
-        go({
-          view: "battles",
-          period: "all",
-          since: selected.start,
-          until: selected.t,
-          eligible: "1",
-          team_case: selected.team_case || "",
-          result: selected.team_result || "",
-          noted: "",
-        });
-      else
-        modal(
-          "观测记录",
-          table(
-            ["时间", "记录"],
-            cfg.series
-              .slice()
-              .reverse()
-              .map((p) => [date(p.t), num(p.value) + " " + cfg.unit]),
-          ),
-        );
-    };
+    const action = node.querySelector(".chart-action");
+    if (action)
+      action.onclick = () => {
+        if (rate)
+          go({
+            view: "battles",
+            period: "all",
+            since: selected.start,
+            until: selected.t,
+            eligible: "1",
+            team_case: selected.team_case || "",
+            result: selected.team_result || "",
+            noted: "",
+          });
+        else
+          modal(
+            "观测记录",
+            table(
+              ["时间", "记录"],
+              cfg.series
+                .slice()
+                .reverse()
+                .map((p) => [date(p.t), num(p.value) + " " + cfg.unit]),
+            ),
+          );
+      };
     chartObservers.set(
       node,
       chart(node, {
         points: cfg.series,
         kind: cfg.kind,
-        axis: rate ? axis : "time",
         unit: cfg.unit,
         formatDate: (t) => date(t, true),
         inspect,
@@ -2698,6 +2547,7 @@ function shellChrome() {
   $("account").hidden = view !== "overview";
   if (view === "overview")
     $("account").textContent = beijingDateLabel.format(new Date());
+  else $("overviewUpdated").hidden = true;
   $("profileShortcut").hidden = view !== "overview";
   $("backSection").hidden = !child;
   if (child) {
@@ -2706,15 +2556,25 @@ function shellChrome() {
   }
   setMarkup($("subnav"), "");
 }
+let renderedDay;
 function render(quiet = false) {
   if (!D) return;
+  renderedDay = beijingDay.format(new Date());
   charts = [];
   if (!quiet) shellChrome();
-  if (view === "overview")
+  if (view === "overview") {
     setMarkup(
       $("profileShortcut"),
       art("profile-" + D.profile.icon?.id, "", "avatar-img"),
     );
+    const updated = $("overviewUpdated");
+    const stamp = D.status.battle_at;
+    updated.hidden = !stamp;
+    if (stamp) {
+      updated.dateTime = stamp;
+      updated.textContent = "最近更新 " + date(stamp, true);
+    }
+  }
   if (!quiet) setMarkup($("filters"), filters());
   const stale =
     D.status.battle_at &&
@@ -2722,7 +2582,7 @@ function render(quiet = false) {
   const message =
     D.status.latest?.battle_error || D.status.latest?.profile_error
       ? "暂时无法更新，当前显示上次记录。"
-      : stale
+      : stale && view !== "overview"
         ? "最近更新 " + date(D.status.battle_at, true)
         : D.health.gaps.length
           ? "部分日期的对局可能记录不全。"
@@ -2751,7 +2611,6 @@ function render(quiet = false) {
     heroes,
     maps: mapsView,
     battles,
-    insights: insightPage,
     profile: profileView,
   }[view]();
   const next = document.createElement("div");
@@ -2823,7 +2682,8 @@ function saveSummary(data) {
     "collection_size",
     "analysis_tiles",
     "today_cups",
-    "insights",
+    "today_elo",
+    "today_play",
   ];
   const projection = Object.fromEntries(fields.map((k) => [k, data[k]]));
   projection.noted = [];
@@ -2872,6 +2732,7 @@ async function load(background = false) {
         render();
       } else {
         D = null;
+        $("overviewUpdated").hidden = true;
         $("content").innerHTML = $("bootTemplate").innerHTML;
         document.body.dataset.phase = "loading";
       }
@@ -2882,7 +2743,6 @@ async function load(background = false) {
     const dataView =
       {
         analysis: "overview",
-        insights: "overview",
         matchups: "maps",
         state: "trends",
       }[view] || view;
@@ -2903,6 +2763,7 @@ async function load(background = false) {
           val.status.latest?.profile_error,
         ],
         stale: Date.now() - Date.parse(val.status.battle_at) > 30 * 60000,
+        updated: view === "overview" ? val.status.battle_at : undefined,
       },
       period_end: undefined,
       health: { gaps: val.health.gaps },
@@ -3069,9 +2930,6 @@ document.addEventListener("click", (ev) => {
       case "combatUnit":
         combatUnits.set(q.brawler, v);
         break;
-      case "axis":
-        axis = v;
-        break;
       case "heatType":
         heatType = v;
         break;
@@ -3175,18 +3033,20 @@ window.addEventListener("popstate", () => {
 });
 load();
 setInterval(() => {
-  if (!document.hidden && view === "overview") {
-    const account = $("account");
-    const dateLabel = beijingDateLabel.format(new Date());
-    if (account.textContent !== dateLabel) account.textContent = dateLabel;
-    const note = document.querySelector(".today-cups");
-    const label = todayCupsLabel();
-    if (note && note.textContent !== label) note.textContent = label;
-  }
   if (
     !document.hidden &&
     !$("drawer").open &&
     !document.activeElement?.matches("input,textarea,select")
-  )
+  ) {
+    if (
+      D &&
+      paintedRoute === location.search &&
+      renderedDay !== beijingDay.format(new Date())
+    ) {
+      if (view === "overview")
+        $("account").textContent = beijingDateLabel.format(new Date());
+      render(true);
+    }
     load(true);
+  }
 }, 60000);
