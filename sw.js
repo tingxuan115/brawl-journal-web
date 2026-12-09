@@ -1,9 +1,9 @@
 // Version and shell files are set together by the Pages build.
 const prefix =
   "brawl-journal-shell:" + new URL(self.registration.scope).pathname + ":";
-const cacheName = prefix + "1766f67b64dd2121";
-const assets = ["./pages.js?v=1766f67b64dd2121", "./app.js?v=1766f67b64dd2121", "./transport.js?v=1766f67b64dd2121", "./routes.js?v=1766f67b64dd2121", "./charts.js?v=1766f67b64dd2121", "./choices.js?v=1766f67b64dd2121", "./combat.js?v=1766f67b64dd2121", "./team.js?v=1766f67b64dd2121", "./style.css?v=1766f67b64dd2121", "./consumer.css?v=1766f67b64dd2121", "./favicon.svg", "./manifest.webmanifest", "./media/catalog.json", "./media/app-192.png"];
-const shell = new URL("./index.html?v=1766f67b64dd2121", self.registration.scope).href;
+const cacheName = prefix + "3c94b499d7e1589e";
+const assets = ["./pages.js?v=3c94b499d7e1589e", "./app.js?v=3c94b499d7e1589e", "./transport.js?v=3c94b499d7e1589e", "./routes.js?v=3c94b499d7e1589e", "./charts.js?v=3c94b499d7e1589e", "./choices.js?v=3c94b499d7e1589e", "./combat.js?v=3c94b499d7e1589e", "./team.js?v=3c94b499d7e1589e", "./style.css?v=3c94b499d7e1589e", "./consumer.css?v=3c94b499d7e1589e", "./favicon.svg", "./manifest.webmanifest", "./media/catalog.json", "./media/app-192.png"];
+const shell = new URL("./index.html?v=3c94b499d7e1589e", self.registration.scope).href;
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {

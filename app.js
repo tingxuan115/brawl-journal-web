@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=1766f67b64dd2121";
-import { requestData, deviceNotes } from "./transport.js?v=1766f67b64dd2121";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=1766f67b64dd2121";
+import { teamPage, matchRanking, caseName } from "./team.js?v=3c94b499d7e1589e";
+import { requestData, deviceNotes } from "./transport.js?v=3c94b499d7e1589e";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=3c94b499d7e1589e";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=1766f67b64dd2121";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=1766f67b64dd2121";
+} from "./combat.js?v=3c94b499d7e1589e";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=3c94b499d7e1589e";
 const $ = (id) => document.getElementById(id);
 import {
   pages as views,
@@ -18,7 +18,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=1766f67b64dd2121";
+} from "./routes.js?v=3c94b499d7e1589e";
 const titles = { ...views };
 const tabs = [
   ["overview", "概览", "home"],
@@ -1607,7 +1607,7 @@ function browseRow(title, subtitle, params, key) {
     "browse-row",
   );
 }
-function miniCurve(points, unit, percent = false) {
+function miniCurve(points, unit, percent = false, wide = false) {
   if (!points.length) return "";
   const first = points[0],
     last = points.at(-1);
@@ -1616,8 +1616,9 @@ function miniCurve(points, unit, percent = false) {
   const values = points.map((p) => p.value);
   const low = percent ? 0 : Math.min(...values);
   const high = percent ? 100 : Math.max(...values);
+  const width = wide ? 320 : 100;
   const xy = points.map((p) => [
-    span ? 3 + (94 * (Date.parse(p.t) - start)) / span : 50,
+    span ? 3 + ((width - 6) * (Date.parse(p.t) - start)) / span : width / 2,
     high === low ? 15 : 26 - (22 * (p.value - low)) / (high - low),
   ]);
   const line = xy
@@ -1631,7 +1632,7 @@ function miniCurve(points, unit, percent = false) {
       const isolated =
         (!i || points[i].move) && (i === xy.length - 1 || points[i + 1].move);
       return isolated || i === xy.length - 1
-        ? '<circle cx="' + x + '" cy="' + y + '" r="2.1"/>'
+        ? '<path class="curve-dot" d="M' + x + " " + y + 'h0.001"/>'
         : "";
     })
     .join("");
@@ -1646,7 +1647,9 @@ function miniCurve(points, unit, percent = false) {
     num(last.value) +
     unit;
   return (
-    '<svg class="tile-curve" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="' +
+    '<svg class="tile-curve" viewBox="0 0 ' +
+    width +
+    ' 30" preserveAspectRatio="none" role="img" aria-label="' +
     e(description) +
     '">' +
     (percent ? '<path class="curve-guide" d="M2 15H98"/>' : "") +
@@ -1668,6 +1671,7 @@ function analysisTile({
   note,
   curve = "",
   portrait = "",
+  range = [],
 }) {
   const head =
     '<span class="hub-tile-title">' +
@@ -1681,17 +1685,26 @@ function analysisTile({
     "</strong>" +
     (unit ? "<small>" + e(unit) + "</small>" : "") +
     "</span>";
-  return link(
-    head +
-      reading +
-      curve +
-      '<span class="hub-tile-foot">' +
-      (portrait || "") +
-      e(note) +
-      "</span>",
-    params,
-    "hub-tile " + tone,
-  );
+  const foot = '<span class="hub-tile-foot">' + portrait + e(note) + "</span>";
+  if (tone === "metric-cups") {
+    const timestamps = range.map(
+      (t) => '<time datetime="' + e(t) + '">' + e(date(t, true)) + "</time>",
+    );
+    return link(
+      head +
+        '<span class="trophy-summary">' +
+        reading +
+        foot +
+        "</span>" +
+        curve +
+        (timestamps.length
+          ? '<span class="trophy-range">' + timestamps.join("") + "</span>"
+          : ""),
+      params,
+      "hub-tile metric-cups",
+    );
+  }
+  return link(head + reading + curve + foot, params, "hub-tile " + tone);
 }
 function analysisSection(title, tiles, note = "") {
   return (
@@ -1725,6 +1738,25 @@ function analysisHome() {
     "竞技趋势",
     [
       {
+        title: "奖杯趋势",
+        params: { view: "trends", metric: "cups" },
+        symbol: "trophy",
+        tone: "metric-cups",
+        value: num(p.trophies),
+        curve: miniCurve(cups, " 杯", false, true),
+        unit: "杯",
+        range:
+          cups.length > 1
+            ? [cups[0].t, cups.at(-1).t]
+            : cups.map((point) => point.t),
+        note:
+          trophyDelta != null
+            ? "本期 " + signed(trophyDelta) + " 杯"
+            : cups.length === 1
+              ? "首个观测点"
+              : "当前总杯",
+      },
+      {
         title: "胜率趋势",
         params: { view: "trends", metric: "winrate", window: window || 100 },
         symbol: "trend",
@@ -1737,20 +1769,6 @@ function analysisHome() {
           : s.n
             ? "本期 " + s.n + " 场"
             : "暂无有效赛果",
-      },
-      {
-        title: "奖杯趋势",
-        params: { view: "trends", metric: "cups" },
-        symbol: "trophy",
-        tone: "metric-cups",
-        value: num(p.trophies),
-        curve: miniCurve(cups, " 杯"),
-        note:
-          trophyDelta != null
-            ? "本期 " + signed(trophyDelta) + " 杯"
-            : cups.length === 1
-              ? "首个观测点"
-              : "当前总杯",
       },
       {
         title: "排位趋势",
