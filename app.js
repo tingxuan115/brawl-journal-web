@@ -1,14 +1,23 @@
-import { requestData, deviceNotes } from "./transport.js?v=02d636848ede4f26";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=02d636848ede4f26";
+import { requestData, deviceNotes } from "./transport.js?v=d797262016f0e21a";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=d797262016f0e21a";
+import {
+  combatSummary,
+  comparisonsCard,
+  exactCombat,
+  historyDetail,
+  roleNames,
+} from "./combat.js?v=d797262016f0e21a";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=d797262016f0e21a";
 const $ = (id) => document.getElementById(id);
 import {
   pages as views,
   section,
   cleanRoute,
+  screenKey,
   drill,
   href,
   localKeys,
-} from "./routes.js?v=02d636848ede4f26";
+} from "./routes.js?v=d797262016f0e21a";
 const titles = { ...views };
 const tabs = [
   ["overview", "概览", "home"],
@@ -18,15 +27,24 @@ const tabs = [
 ];
 const mainRoutes = new Map();
 const position = new Map();
-function positionKey(search){
- const values=cleanRoute(Object.fromEntries(new URLSearchParams(search)));
- const params=new URLSearchParams({...{queue:"trophy",window:"100",period:values.view==="profile"?"all":"30"},...values,tz:localZone});
- params.sort();
- return params.toString();
+function positionKey(search) {
+  const values = cleanRoute(Object.fromEntries(new URLSearchParams(search)));
+  const params = new URLSearchParams({
+    ...{
+      queue: "trophy",
+      window: "100",
+      period: values.view === "profile" ? "all" : "30",
+    },
+    ...values,
+    tz: localZone,
+  });
+  params.sort();
+  return params.toString();
 }
-if("scrollRestoration" in history)history.scrollRestoration="manual";
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 let paintedRoute = "",
-  contentSignature = "";
+  contentSignature = "",
+  failedTarget = "";
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
@@ -58,7 +76,15 @@ const cnNames = {
   EMZ: "艾魅",
 };
 function heroName(name) {
-  return cnNames[name] || name || "未知英雄";
+  return (
+    cnNames[name] ||
+    (name &&
+      name.replace(
+        /\b[A-Z]{3,}\b/g,
+        (word) => word[0] + word.slice(1).toLowerCase(),
+      )) ||
+    "未知英雄"
+  );
 }
 function art(key, label, cls = "portrait") {
   return media.has(String(key))
@@ -129,6 +155,8 @@ let q,
   request,
   charts = [],
   heroSearch = "",
+  arrangingHeroes = false,
+  pinOrder = new Set(),
   heroScope = "owned",
   sortHero = "games",
   mapSort = "games",
@@ -184,6 +212,16 @@ function topLink(v) {
     href({ view: v, period: v === "profile" ? undefined : "30", tz: localZone })
   );
 }
+function navigate(target) {
+  const search = new URL(target, location.href).search;
+  if ($("drawer").open) $("drawer").close();
+  if (positionKey(search) === positionKey(location.search)) return;
+  const different = screenKey(search) !== screenKey(location.search);
+  position.set(positionKey(location.search), scrollY);
+  history.pushState({}, "", search);
+  load();
+  if (different) window.scrollTo(0, 0);
+}
 function go(update) {
   const changes = { page: "", ...update };
   if (update.view && update.view !== "battles")
@@ -194,11 +232,7 @@ function go(update) {
       result: "",
       noted: "",
     });
-  position.set(positionKey(location.search), scrollY);
-  history.pushState({}, "", url(changes));
-  if ($("drawer").open) $("drawer").close();
-  load();
-  window.scrollTo(0, 0);
+  navigate(url(changes));
 }
 function link(text, params, cls = "textbtn") {
   return (
@@ -215,11 +249,7 @@ document.addEventListener("click", (ev) => {
   const a = ev.target.closest("a[data-go]");
   if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
   ev.preventDefault();
-  position.set(positionKey(location.search), scrollY);
-  history.pushState({}, "", a.href);
-  if ($("drawer").open) $("drawer").close();
-  load();
-  window.scrollTo(0, 0);
+  navigate(a.href);
 });
 function date(t, short = false) {
   if (!t) return "—";
@@ -246,43 +276,17 @@ const delta = (v) => (v == null ? "—" : signed(v) + " 个百分点");
 const fmtDuration = (s) =>
   s == null ? "—" : Math.floor(s / 60) + "分 " + (s % 60) + "秒";
 
-function options(items, selected) {
-  return items
-    .map(
-      ([v, k]) =>
-        '<option value="' +
-        e(v) +
-        '"' +
-        (String(v) === String(selected) ? " selected" : "") +
-        ">" +
-        e(k) +
-        "</option>",
-    )
-    .join("");
-}
 function select(key, items, choice = q[key], prefix = "") {
-  return (
-    '<label class="control">' +
-    prefix +
-    '<select aria-label="' +
-    e(labels[key] || key) +
-    '" data-filter="' +
-    key +
-    '">' +
-    options(items, choice) +
-    "</select></label>"
-  );
+  const label =
+    { window: "胜率窗口", top: "名次范围" }[key] || labels[key] || key;
+  return choiceField(label, items, choice, {
+    filter: key,
+    compact: true,
+    prefix,
+  });
 }
 function subSelect(id, items, selected, label) {
-  return (
-    "<label>" +
-    label +
-    ' <select id="' +
-    id +
-    '">' +
-    options(items, selected) +
-    "</select></label>"
-  );
+  return choiceField(label, items, selected, { id });
 }
 function panel(title, body, cls = "full", key = "", action = "") {
   return (
@@ -345,13 +349,7 @@ function scope() {
 }
 function filterSheet() {
   const field = (label, key, items) =>
-    "<label>" +
-    label +
-    '<select name="' +
-    key +
-    '">' +
-    options(items, q[key] || "") +
-    "</select></label>";
+    choiceField(label, items, q[key] || "", { name: key });
   const heroes = [
     ["", "全部英雄"],
     ...Object.entries(D.names).map(([k, v]) => [k, heroName(v)]),
@@ -395,21 +393,15 @@ function filterSheet() {
       field("友方英雄", "allies", heroes) +
       '<div class="span range-dates">' +
       ["from", "to"]
-        .map(
-          (k, i) =>
-            "<label>" +
-            ["开始日期", "结束日期"][i] +
-            '<input name="' +
-            k +
-            '" type="date" value="' +
-            e(
-              q[k] ||
-                new Date().toLocaleDateString("sv-SE", { timeZone: q.tz }),
-            ) +
-            '"></label>',
+        .map((k, i) =>
+          dateField(
+            i ? "结束日期" : "开始日期",
+            k,
+            q[k] || new Date().toLocaleDateString("sv-SE", { timeZone: q.tz }),
+          ),
         )
         .join("") +
-      '</div></div><div class="actions"><button class="btn primary">应用筛选</button><button type="button" id="clear" class="btn">重置</button></div></form>',
+      '</div></div><div class="actions"><button class="btn primary">应用筛选</button><button type="button" id="clear" class="btn">重置</button></div><p id="rangeError" role="alert" class="field-error"></p></form>',
   );
   const form = $("sheetFilters"),
     dates = form.querySelector(".range-dates");
@@ -425,9 +417,8 @@ function filterSheet() {
       vals.period === "custom" &&
       (!vals.from || !vals.to || vals.from > vals.to)
     ) {
-      form.elements.to.setCustomValidity("请检查起止日期");
-      form.elements.to.reportValidity();
-      form.elements.to.oninput = () => form.elements.to.setCustomValidity("");
+      $("rangeError").textContent = "开始日期应早于或等于结束日期。";
+      form.elements.to.nextElementSibling.focus();
       return;
     }
     if (vals.period !== "custom") Object.assign(vals, { from: "", to: "" });
@@ -912,8 +903,7 @@ function sessionLink(s) {
   return { view: "battles", session: s.id, session_page: "", page: "" };
 }
 function overview() {
-  const milestone = (D.milestones || []).find((m) => m.kind === "crossing"),
-    s = D.sessions?.[0];
+  const s = D.sessions?.[0];
   const recent = s
     ? link(
         '<span class="session-art">' +
@@ -943,21 +933,6 @@ function overview() {
     '<div class="growth-side full">' +
     growthPair() +
     "</div>" +
-    (milestone
-      ? '<section class="home-milestone full">' +
-        link(
-          '<span class="milestone-icon">' +
-            icon("trophy") +
-            '</span><span class="row-body"><small>最近里程碑</small><b>突破 ' +
-            num(milestone.cups) +
-            " 杯</b><small>" +
-            e(date(milestone.t, true)) +
-            ' · 首次观测</small></span><span class="chev">›</span>',
-          { view: "profile" },
-          "session-entry",
-        ) +
-        "</section>"
-      : "") +
     panel(
       "最近一次游戏",
       recent,
@@ -1093,9 +1068,6 @@ function heroRows() {
       : heroScope === "used"
         ? [...used.keys()]
         : [...owned.keys()];
-  const total = D.hero_stats
-    .filter((g) => g.brawler)
-    .reduce((n, s) => n + s.games, 0);
   const value = (id) =>
     sortHero === "games"
       ? used.get(id)?.games || 0
@@ -1104,46 +1076,103 @@ function heroRows() {
         : (owned.get(id)?.trophies ?? -1);
   const list = ids
     .filter(
-      (id) => id && hero(id).toLowerCase().includes(heroSearch.toLowerCase()),
+      (id) =>
+        id &&
+        (hero(id) + " " + (D.names[id] || ""))
+          .toLocaleLowerCase()
+          .includes(heroSearch.trim().toLocaleLowerCase()),
     )
     .sort(
       (a, b) =>
-        Number(pins.has(b)) - Number(pins.has(a)) || value(b) - value(a),
+        Number((arrangingHeroes ? pinOrder : pins).has(b)) -
+          Number((arrangingHeroes ? pinOrder : pins).has(a)) ||
+        value(b) - value(a),
     );
+  if (!list.length) return blank("没有找到符合条件的英雄");
   return (
     '<div class="hero-gallery">' +
     list
       .map((id) => {
-        const b = owned.get(id) || {},
-          s = used.get(id);
+        const b = owned.get(id),
+          s = used.get(id),
+          pinned = pins.has(id),
+          name = hero(id);
+        const record = s ? num(s.games) + " 场" : "0 场";
+        const score = s ? pct(s.rate) : "—";
+        const facts =
+          e(name) +
+          "，" +
+          num(b?.trophies) +
+          " 杯，" +
+          record +
+          "，胜率 " +
+          score;
+        const contents =
+          '<span class="tile-image">' +
+          art(id, name) +
+          (arrangingHeroes || pinned
+            ? '<span class="tile-pin ' +
+              (pinned ? "is-pinned" : "") +
+              '">' +
+              icon("star") +
+              "</span>"
+            : "") +
+          "</span>" +
+          '<span class="tile-name">' +
+          e(name) +
+          '</span><span class="tile-cups">' +
+          icon("trophy") +
+          num(b?.trophies) +
+          "</span>" +
+          '<span class="tile-record"><span>' +
+          record +
+          "</span><span>" +
+          score +
+          "</span></span>";
+        if (arrangingHeroes)
+          return (
+            '<button type="button" class="hero-tile hero-pin-toggle" data-id="' +
+            e(id) +
+            '" aria-label="固定 ' +
+            facts +
+            '" aria-pressed="' +
+            pinned +
+            '">' +
+            contents +
+            "</button>"
+          );
         return (
-          '<div class="hero-slot">' +
-          link(
-            art(id, hero(id)) +
-              "<span><b>" +
-              e(hero(id)) +
-              "</b><small>" +
-              num(b.trophies) +
-              " 杯</small><small>" +
-              (s ? s.games + " 场 · " + pct(s.rate) : "本期尚未出战") +
-              "</small></span>",
-            { view: "heroes", brawler: id },
-            "hero-tile",
-          ) +
-          '<button class="pin" data-id="' +
-          e(id) +
-          '" aria-label="固定' +
-          e(hero(id)) +
-          '" aria-pressed="' +
-          pins.has(id) +
+          '<a class="hero-tile" data-go aria-label="' +
+          facts +
+          '" href="' +
+          e(url({ view: "heroes", brawler: id, page: "" })) +
           '">' +
-          icon("star") +
-          "</button></div>"
+          contents +
+          "</a>"
         );
       })
       .join("") +
     "</div>"
   );
+}
+let roles = {},
+  roleRequest;
+const combatUnits = new Map();
+function loadRoles() {
+  roleRequest ??= fetch("./media/roles.json")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (!data?.roles) return;
+      roles = data.roles;
+      if (
+        view === "heroes" &&
+        q.brawler &&
+        D &&
+        !document.querySelector("dialog[open]")
+      )
+        render(true);
+    })
+    .catch(() => {});
 }
 function equipment() {
   const groups = {
@@ -1173,81 +1202,91 @@ function equipment() {
 }
 function heroes() {
   if (q.brawler) {
+    loadRoles();
     const b = D.owned.find((h) => String(h.id) === q.brawler) || {},
-      s = D.summary;
-    return (
-      panel(
-        art(q.brawler, hero(q.brawler)) + " " + e(hero(q.brawler)),
-        stattiles([
-          ["当前 / 最高杯", num(b.trophies) + " / " + num(b.highestTrophies)],
-          ["等级 / 威望", num(b.power) + " / " + num(b.prestigeLevel)],
-          [
-            "当前 / 最长连胜",
-            num(b.currentWinStreak) + " / " + num(b.maxWinStreak),
-          ],
-          ["样本胜率", pct(s.rate) + " · " + s.n + " 场"],
-        ]),
-        "full",
-        "pool",
-        link("返回英雄池", { view: "heroes", brawler: "" }),
+      s = D.summary,
+      c = D.combat,
+      role = roles[q.brawler];
+    const unit =
+      combatUnits.get(q.brawler) ||
+      (role === "Marksman" ? "per_minute" : "mean");
+    const identity =
+      '<div class="fighter-identity">' +
+      art(q.brawler, hero(q.brawler)) +
+      "<div><h2>" +
+      e(hero(q.brawler)) +
+      "</h2><p>" +
+      e(
+        [roleNames[role], queues[q.queue], q.mode && mode(q.mode)]
+          .filter(Boolean)
+          .join(" · "),
       ) +
+      "</p></div>" +
+      link(
+        "英雄池 ›",
+        { view: "heroes", brawler: "", compare_mode: "" },
+        "textbtn",
+      ) +
+      "</div>";
+    const overview =
+      '<section class="panel full fighter-head">' +
+      identity +
+      stattiles([
+        ["胜率 · " + s.n + " 场", pct(s.rate)],
+        ["当前奖杯", num(b.trophies)],
+        ["期间使用占比", pct(c?.pick_share)],
+      ]) +
+      '<details class="fighter-trends"><summary>竞技趋势与英雄档案</summary>' +
+      stattiles([
+        ["最高奖杯", num(b.highestTrophies)],
+        ["等级 / 威望", num(b.power) + " / " + num(b.prestigeLevel)],
+        [
+          "当前 / 最长连胜",
+          num(b.currentWinStreak) + " / " + num(b.maxWinStreak),
+        ],
+      ]) +
+      '<div class="grid">' +
       trendCard() +
-      timeline("hero", "英雄奖杯时间轴", "trophy", "杯") +
+      timeline("hero", "英雄奖杯", "trophy", "杯") +
+      "</div></details></section>";
+    return (
+      overview +
+      (c
+        ? combatSummary(c, unit, role, mode) +
+          comparisonsCard(c, role, mode, link, q.mode)
+        : "") +
       panel(
-        "个人战后数据",
-        table(
-          ["项目", "合计", "有效场数", "每场", "每分钟"],
-          [
-            ["kills", "击杀"],
-            ["deaths", "阵亡"],
-            ["damage_dealt", "输出伤害"],
-            ["damage_taken", "承受伤害"],
-            ["healing", "治疗"],
-          ].map(([k, v]) => [
-            v,
-            num(s[k]),
-            s[k + "_n"],
-            num(s[k + "_n"] ? s[k] / s[k + "_n"] : null),
-            num(D.per_minute?.[k]),
-          ]),
-        ) +
-          "<details><summary>模式目标与英雄装备</summary>" +
-          table(
-            ["模式", "目标", "场数", "每场"],
-            (D.objectives || []).map((x) => [
-              e(mode(x.mode)),
-              e(x.metric),
-              x.n,
-              num(x.average),
-            ]),
-          ) +
-          equipment() +
-          "</details>",
+        "地图与阵容",
+        comparisonTable(D.maps, "map", "地图") +
+          browseRow(
+            "查看对手与队友",
+            "沿用当前英雄和地图条件",
+            { view: "matchups" },
+            "person",
+          ),
         "half",
       ) +
-      panel("地图与模式适配", comparisonTable(D.maps, "map", "地图")) +
       panel(
-        "阵容表现",
-        browseRow(
-          "查看英雄搭配与对手",
-          "沿用当前英雄与地图条件",
-          { view: "matchups" },
-          "person",
-        ),
+        "装备与记录",
+        "<details><summary>已拥有的装备</summary>" +
+          equipment() +
+          "</details>" +
+          (c ? exactCombat(c.sample) : ""),
+        "half",
       ) +
       panel(
-        "近期对局与复盘",
-        recent(D.battles.slice(0, 8)),
+        "近期对局",
+        recent(D.battles.slice(0, 5)),
         "full",
         "",
-        link("查看败局", { view: "battles", result: "defeat" }),
+        link("查看全部 ›", { view: "battles" }),
       )
     );
   }
   return (
     panel(
       "我的英雄",
-      '<div class="toolbar"><input id="herosearch" type="search" aria-label="搜索英雄" placeholder="搜索英雄" value="' +
+      '<div class="toolbar hero-toolbar"><input id="herosearch" type="search" aria-label="搜索英雄" placeholder="搜索英雄" value="' +
         e(heroSearch) +
         '">' +
         subSelect(
@@ -1273,6 +1312,13 @@ function heroes() {
         '</div><div id="herorows">' +
         heroRows() +
         "</div>",
+      "full hero-collection",
+      "",
+      '<button class="textbtn arrange-heroes" aria-pressed="' +
+        arrangingHeroes +
+        '">' +
+        (arrangingHeroes ? "完成" : "固定英雄") +
+        "</button>",
     ) + panel("英雄使用分布", usage(), "full", "pool")
   );
 }
@@ -2018,6 +2064,7 @@ function practice() {
   );
 }
 function field(label, key, value = "", type = "text") {
+  if (type === "date") return dateField(label, key, value);
   return (
     "<label>" +
     label +
@@ -2031,15 +2078,7 @@ function field(label, key, value = "", type = "text") {
   );
 }
 function choices(label, key, items, value) {
-  return (
-    "<label>" +
-    label +
-    '<select name="' +
-    key +
-    '">' +
-    options(items, value) +
-    "</select></label>"
-  );
+  return choiceField(label, items, value, { name: key });
 }
 function textArea(label, key, value = "") {
   return (
@@ -2075,7 +2114,7 @@ function formEvents(type, extra, removable) {
   };
   if (removable)
     $("removeEntry").onclick = async () => {
-      if (confirm("确认删除这条个人记录？")) {
+      if (await confirmRemoval($("removeEntry"))) {
         try {
           await save({ type, ...extra, delete: true });
         } catch (err) {
@@ -2395,6 +2434,57 @@ function screenTitle() {
       ? "这次游戏"
       : titles[view];
 }
+// Keep stable nodes (especially focused controls and the chart container) on a filter change.
+function reconcile(old, next) {
+  if (
+    !old ||
+    old.nodeType !== next.nodeType ||
+    old.nodeName !== next.nodeName
+  ) {
+    old?.replaceWith(next);
+    return;
+  }
+  if (old.nodeType !== Node.ELEMENT_NODE) {
+    if (old.nodeValue !== next.nodeValue) old.nodeValue = next.nodeValue;
+    return;
+  }
+  if (
+    old.hasAttribute("data-chart") ||
+    old.dataset.id !== next.dataset.id ||
+    old.dataset.session !== next.dataset.session
+  ) {
+    old.replaceWith(next);
+    return;
+  }
+  for (const attr of [...old.attributes]) {
+    if (
+      !next.hasAttribute(attr.name) &&
+      !(old.tagName === "DETAILS" && attr.name === "open")
+    )
+      old.removeAttribute(attr.name);
+  }
+  for (const { name, value } of next.attributes) {
+    if (old.tagName === "DETAILS" && name === "open") continue;
+    if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+  }
+  const selectedValue = old.tagName === "SELECT" ? next.value : null;
+  reconcileChildren(old, next);
+  if (selectedValue !== null) old.value = selectedValue;
+}
+function reconcileChildren(parent, next) {
+  const old = [...parent.childNodes],
+    fresh = [...next.childNodes];
+  fresh.forEach((node, i) => {
+    if (old[i]) reconcile(old[i], node);
+    else parent.append(node);
+  });
+  old.slice(fresh.length).forEach((node) => node.remove());
+}
+function setMarkup(el, markup) {
+  const next = document.createElement("template");
+  next.innerHTML = markup;
+  reconcileChildren(el, next.content);
+}
 function shellChrome() {
   const tab = group(),
     child = tab !== view || (view === "battles" && q.session);
@@ -2402,20 +2492,23 @@ function shellChrome() {
   document.body.dataset.depth = child ? "detail" : "root";
   $("title").textContent = screenTitle();
   document.title = screenTitle() + " · Brawl Journal";
-  $("nav").innerHTML = tabs
-    .map(
-      ([v, label, key]) =>
-        '<a data-go href="' +
-        e(topLink(v)) +
-        '" ' +
-        (tab === v ? 'aria-current="page"' : "") +
-        ">" +
-        icon(key) +
-        "<span>" +
-        label +
-        "</span></a>",
-    )
-    .join("");
+  setMarkup(
+    $("nav"),
+    tabs
+      .map(
+        ([v, label, key]) =>
+          '<a data-go href="' +
+          e(topLink(v)) +
+          '" ' +
+          (tab === v ? 'aria-current="page"' : "") +
+          ">" +
+          icon(key) +
+          "<span>" +
+          label +
+          "</span></a>",
+      )
+      .join(""),
+  );
   $("account").hidden = view !== "overview";
   if (view === "overview")
     $("account").textContent = new Intl.DateTimeFormat("zh-CN", {
@@ -2430,23 +2523,25 @@ function shellChrome() {
     $("backSection").href = topLink(tab);
     $("backSection").textContent = "‹ " + views[tab];
   }
-  $("subnav").innerHTML =
+  setMarkup(
+    $("subnav"),
     tab === "battles" && !q.session
       ? '<div class="section-tabs">' +
-        ["battles", "practice"]
-          .map(
-            (v) =>
-              '<a data-go href="' +
-              e(v === "battles" ? topLink(v) : href({ view: v })) +
-              '" class="' +
-              (v === view ? "selected" : "") +
-              '">' +
-              (v === "battles" ? "游戏活动" : "训练计划") +
-              "</a>",
-          )
-          .join("") +
-        "</div>"
-      : "";
+          ["battles", "practice"]
+            .map(
+              (v) =>
+                '<a data-go href="' +
+                e(v === "battles" ? topLink(v) : href({ view: v })) +
+                '" class="' +
+                (v === view ? "selected" : "") +
+                '">' +
+                (v === "battles" ? "游戏活动" : "训练计划") +
+                "</a>",
+            )
+            .join("") +
+          "</div>"
+      : "",
+  );
 }
 function render(quiet = false) {
   if (!D) return;
@@ -2458,7 +2553,7 @@ function render(quiet = false) {
       D.profile.name || "我的",
       "avatar-img",
     );
-  if (!quiet) $("filters").innerHTML = filters();
+  if (!quiet) setMarkup($("filters"), filters());
   const stale =
     D.status.battle_at &&
     Date.now() - Date.parse(D.status.battle_at) > 30 * 60000;
@@ -2507,7 +2602,10 @@ function render(quiet = false) {
       );
     if (quiet && old[i] && cardSignatures.get(old[i]) === signature) return;
     cardSignatures.set(card, signature);
-    if (old[i]) old[i].replaceWith(card);
+    if (old[i] && quiet) {
+      reconcile(old[i], card);
+      if (old[i].isConnected) cardSignatures.set(old[i], signature);
+    } else if (old[i]) old[i].replaceWith(card);
     else grid.append(card);
   });
   old.slice(fresh.length).forEach((el) => el.remove());
@@ -2566,26 +2664,36 @@ function saveSummary(data) {
   } catch {}
 }
 async function load(background = false) {
+  if (background && $("content").getAttribute("aria-busy") === "true") return;
   read();
   const route = location.search,
     serial = ++requestId;
   request?.abort();
   request = new AbortController();
+  const sameScreen = Boolean(D) && screenKey(paintedRoute) === screenKey(route);
+  const switching =
+    sameScreen && positionKey(route) !== positionKey(paintedRoute);
+  let preview = false;
   if (!background) {
-    const moving = paintedRoute !== route || !D;
+    failedTarget = "";
     shellChrome();
-    if (moving) {
+    if (sameScreen) {
+      setMarkup($("filters"), filters());
+      if (switching) {
+        $("filters").dataset.pending = "true";
+        $("switchStatus").textContent = "正在更新筛选结果";
+      }
+    } else {
       $("filters").replaceChildren();
       $("message").hidden = true;
       const saved = readSummary();
       if (saved) {
+        preview = true;
         document.body.dataset.phase = "ready";
         document.body.classList.add("has-opened");
         D = saved.data;
         paintedRoute = route;
         render();
-        $("message").textContent = "上次记录 · " + date(saved.time, true);
-        $("message").hidden = false;
       } else {
         D = null;
         $("content").innerHTML = $("bootTemplate").innerHTML;
@@ -2642,8 +2750,8 @@ async function load(background = false) {
     delete $("message").dataset.networkError;
     contentSignature = sign;
     paintedRoute = route;
-    render(background && !changed);
-    if (changed && !systemMotion.matches)
+    render(sameScreen || preview || (background && !changed));
+    if (changed && !sameScreen && !preview && !systemMotion.matches)
       $("content").animate(
         [
           { opacity: 0.55, transform: "translateY(3px)" },
@@ -2651,10 +2759,30 @@ async function load(background = false) {
         ],
         { duration: 180, easing: "ease-out" },
       );
-    if (changed) window.scrollTo(0, position.get(positionKey(route)) || 0);
+    if (changed && !sameScreen)
+      window.scrollTo(0, position.get(positionKey(route)) || 0);
   } catch (err) {
     if (err.name !== "AbortError") {
       if (serial !== requestId) return;
+      if (switching) {
+        const cached = readSummary();
+        if (cached) {
+          D = cached.data;
+          paintedRoute = route;
+          contentSignature = "";
+          render(true);
+        } else {
+          failedTarget = route;
+          history.replaceState(
+            history.state,
+            "",
+            location.pathname + paintedRoute,
+          );
+          read();
+          shellChrome();
+          setMarkup($("filters"), filters());
+        }
+      }
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
@@ -2665,6 +2793,12 @@ async function load(background = false) {
         '暂时无法更新战绩。 <button class="textbtn" id="retry">重试</button>';
       $("message").hidden = false;
       $("content").setAttribute("aria-busy", "false");
+    }
+  } finally {
+    if (serial === requestId) {
+      delete $("filters").dataset.pending;
+      $("switchStatus").textContent = "";
+      if (!background) $("content").setAttribute("aria-busy", "false");
     }
   }
 }
@@ -2689,7 +2823,7 @@ document.addEventListener("change", (ev) => {
   };
   if (handlers[el.id]) {
     handlers[el.id]();
-    render();
+    render(true);
   }
 });
 document.addEventListener("input", (ev) => {
@@ -2707,13 +2841,30 @@ document.addEventListener("submit", (ev) => {
 document.addEventListener("click", (ev) => {
   const el = ev.target.closest("button");
   if (!el) return;
+  if (el.dataset.historyField) {
+    modal(
+      "历史表现变化",
+      historyDetail(D.combat, el.dataset.historyField, date),
+    );
+    return;
+  }
   if (el.classList.contains("match")) return detail(el.dataset.id);
   if (el.classList.contains("goal")) return goalEditor(+el.dataset.id);
-  if (el.classList.contains("pin")) {
+  if (el.classList.contains("arrange-heroes")) {
+    arrangingHeroes = !arrangingHeroes;
+    if (arrangingHeroes) pinOrder = new Set(pins);
+    el.textContent = arrangingHeroes ? "完成" : "固定英雄";
+    el.setAttribute("aria-pressed", String(arrangingHeroes));
+    $("herorows").innerHTML = heroRows();
+    return;
+  }
+  if (el.classList.contains("hero-pin-toggle")) {
     const id = el.dataset.id;
-    pins.has(id) ? pins.delete(id) : pins.add(id);
+    if (pins.has(id)) pins.delete(id);
+    else pins.add(id);
     localStorage.setItem("journal-pins", JSON.stringify([...pins]));
-    render();
+    el.setAttribute("aria-pressed", String(pins.has(id)));
+    el.querySelector(".tile-pin").classList.toggle("is-pinned", pins.has(id));
     return;
   }
   if (el.classList.contains("day")) {
@@ -2734,6 +2885,9 @@ document.addEventListener("click", (ev) => {
       case "period":
         go({ period: v, from: "", to: "", page: "" });
         return;
+      case "combatUnit":
+        combatUnits.set(q.brawler, v);
+        break;
       case "axis":
         axis = v;
         break;
@@ -2747,7 +2901,7 @@ document.addEventListener("click", (ev) => {
         cadence = v;
         break;
     }
-    render();
+    render(true);
     return;
   }
   switch (el.id) {
@@ -2784,7 +2938,11 @@ document.addEventListener("click", (ev) => {
       });
       break;
     case "retry":
-      load();
+      if (failedTarget) {
+        const target = failedTarget;
+        failedTarget = "";
+        navigate(target);
+      } else load();
       break;
     case "newGoal":
       goalEditor();

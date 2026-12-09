@@ -45,6 +45,7 @@ export function cleanRoute(values) {
     else if (!["7", "30", "90", "all"].includes(q.period)) delete q.period;
   } else {
     if (q.view !== "trends") delete q.metric;
+    if (q.view !== "heroes" || !q.brawler) delete q.compare_mode;
     if (q.view !== "battles")
       for (const k of [
         "session",
@@ -64,6 +65,15 @@ export function cleanRoute(values) {
     ),
   );
 }
+// Period, queue, sort, page and other filters update the current screen in place.
+export function screenKey(search) {
+  const q = cleanRoute(Object.fromEntries(new URLSearchParams(search)));
+  if (q.view === "trends") return "trends/" + (q.metric || "winrate");
+  if (q.view === "heroes") return "heroes/" + (q.brawler || "collection");
+  if (q.view === "battles") return "battles/" + (q.session || "journal");
+  return q.view;
+}
+
 export function href(values) {
   return "?" + new URLSearchParams(cleanRoute(values));
 }

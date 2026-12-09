@@ -462,38 +462,150 @@ h2,
   color: var(--secondary);
   font-size: 12px;
 }
-.hero-slot {
-  position: relative;
-  background: var(--subtle);
-  border-radius: 15px;
-  padding: 12px;
+/* Four-column portrait album. The art defines its own silhouette. */
+.hero-collection.panel {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
-.hero-tile {
-  align-items: flex-start;
-  flex-direction: column;
-  gap: 8px;
+.hero-collection .cardhead {
+  margin: 0 0 12px;
 }
-.hero-tile .portrait {
-  height: 60px;
-  width: 60px;
+.hero-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(99px, 1fr));
+  gap: 18px 12px;
+  padding: 15px;
   background: var(--surface);
+  border-radius: 18px;
 }
-.hero-tile b {
-  font-size: 15px;
+.hero-gallery .hero-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  text-align: start;
+  color: var(--text);
+  background: transparent;
 }
-.pin {
+.tile-image {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  align-self: center;
+  background: transparent;
+}
+.hero-gallery .portrait {
+  display: block;
   position: absolute;
-  right: 4px;
-  top: 4px;
-  height: 40px;
-  width: 40px;
-  color: var(--neutral);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  border-radius: 19%;
+  overflow: hidden;
 }
-.pin[aria-pressed="true"] {
+.tile-name {
+  margin: 7px 0 3px;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.tile-cups {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  line-height: 1.4;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.tile-cups .icon {
+  width: 12px;
+  height: 12px;
   color: var(--trophy);
 }
-.pin[aria-pressed="true"] svg {
+.tile-record {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 5px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+  white-space: normal;
+}
+.tile-record span {
+  white-space: nowrap;
+}
+.tile-pin {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.tile-pin .icon {
+  width: 12px;
+  height: 12px;
+}
+.tile-pin.is-pinned {
+  color: var(--trophy);
+}
+.tile-pin.is-pinned svg {
   fill: currentColor;
+}
+.hero-pin-toggle[aria-pressed="true"] .portrait {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.hero-toolbar {
+  align-items: end;
+  gap: 8px;
+}
+.hero-toolbar input {
+  min-height: 42px;
+  flex: 1 1 160px;
+}
+@media (hover: hover) {
+  .hero-tile:hover .tile-name {
+    color: var(--accent);
+  }
+}
+@media (max-width: 600px) {
+  .hero-gallery {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 15px 9px;
+    padding: 12px 10px;
+  }
+  .hero-gallery .tile-name {
+    font-size: 12px;
+  }
+  .hero-toolbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .hero-toolbar input {
+    grid-column: 1/-1;
+    width: 100%;
+  }
 }
 .map-gallery {
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
@@ -803,16 +915,8 @@ td:first-child {
   .growth-tile .metric-title {
     font-size: 13px;
   }
-  .hero-gallery,
   .frequent {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .hero-slot {
-    padding: 13px;
-  }
-  .hero-gallery .portrait {
-    width: 54px;
-    height: 54px;
   }
   .map-gallery {
     grid-template-columns: 1fr;
@@ -876,7 +980,7 @@ td:first-child {
 @media (min-width: 781px) {
   body[data-view="overview"] #content > .grid {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    grid-template-areas: "main metrics" "activity milestone";
+    grid-template-areas: "main metrics" "activity activity";
   }
   body[data-view="overview"] .home-performance {
     grid-area: main;
@@ -886,9 +990,6 @@ td:first-child {
   }
   body[data-view="overview"] .recent-session {
     grid-area: activity;
-  }
-  body[data-view="overview"] .home-milestone {
-    grid-area: milestone;
   }
 }
 @media (max-width: 780px) {
@@ -1100,19 +1201,13 @@ td:first-child {
 .window-progress progress::-moz-progress-bar {
   background: var(--winrate);
 }
-.home-milestone {
-  align-self: start;
-}
 .session-entry,
 .browse-row {
   min-height: 58px;
   padding: 9px 0;
   text-decoration: none;
 }
-.home-milestone .session-entry {
-  padding: 14px 4px;
-}
-.milestone-icon,
+
 .browse-symbol {
   display: grid;
   place-items: center;
@@ -1122,10 +1217,6 @@ td:first-child {
   background: var(--subtle);
   color: var(--secondary);
   flex: none;
-}
-.milestone-icon {
-  color: var(--trophy);
-  background: var(--warm);
 }
 .session-entry .row-body small,
 .browse-row small,
@@ -1350,9 +1441,7 @@ body[data-phase="loading"] #profileShortcut {
     font-size: 30px;
     font-weight: 640;
   }
-  .home-milestone .session-entry {
-    padding: 8px 2px;
-  }
+
   body:before {
     content: "";
     position: fixed;
@@ -1456,4 +1545,550 @@ body[data-phase="loading"] #profileShortcut {
 [data-depth="detail"] .boot-pair,
 [data-depth="detail"] .boot-session {
   display: none;
+}
+
+/* Shared form surfaces for inline filters, editors and preference sheets. */
+.choice-field {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 5px;
+  vertical-align: middle;
+}
+.field-label {
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.choice-trigger,
+.formgrid :is(input:not([hidden]), textarea),
+.choice-search,
+#herosearch {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--subtle);
+  color: var(--text);
+}
+.choice-trigger {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 14px;
+}
+.choice-trigger [data-choice-text] {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.choice-trigger .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--secondary);
+}
+.choice-chevron {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-right: 1.5px solid var(--secondary);
+  border-bottom: 1.5px solid var(--secondary);
+  transform: translateY(-2px) rotate(45deg);
+}
+.choice-trigger[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--violet-bg);
+}
+.formgrid :is(input:not([hidden]), textarea),
+.choice-search,
+#herosearch {
+  padding: 10px 12px;
+  min-height: 42px;
+}
+.formgrid :is(input, textarea):focus-visible,
+.choice-search:focus-visible,
+#herosearch:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--violet-bg);
+  outline-offset: 1px;
+}
+input[type="number"] {
+  appearance: textfield;
+}
+input::-webkit-inner-spin-button {
+  appearance: none;
+}
+input[type="search"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+#choiceSheet {
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  box-shadow: 0 12px 40px #14142120;
+  max-height: min(78dvh, 590px);
+  width: min(360px, calc(100vw - 24px));
+  border-radius: 16px;
+}
+#choiceSheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+#choiceSheet::backdrop {
+  background: rgb(15 16 24 / 0.22);
+}
+.choice-head {
+  padding: 12px 14px 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.choice-head h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+#choiceClose {
+  width: 38px;
+  height: 38px;
+  color: var(--secondary);
+  background: var(--subtle);
+  border-radius: 100%;
+  font-size: 22px;
+  line-height: 1;
+}
+#choiceBody {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.choice-search {
+  margin: 12px 12px 4px;
+  font-size: 16px;
+}
+.choice-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  min-height: 0;
+  position: relative;
+}
+.choice-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  text-align: left;
+  padding: 9px 12px;
+  background: transparent;
+  color: var(--text);
+}
+.choice-list button[aria-selected="true"] {
+  color: var(--accent);
+  background: var(--violet-bg);
+  font-weight: 600;
+}
+.choice-list button:focus-visible {
+  outline-offset: -2px;
+}
+.checkmark {
+  font-size: 16px;
+}
+.choice-description {
+  margin: 0;
+  padding: 16px;
+  color: var(--secondary);
+}
+.choice-confirm {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+.choice-confirm .danger {
+  color: var(--negative);
+  border-color: var(--negative);
+}
+.calendar-nav,
+.calendar-week,
+.calendar-days {
+  display: grid;
+  align-items: center;
+  margin: 8px 12px 0;
+  text-align: center;
+}
+.calendar-nav {
+  grid-template-columns: 44px 1fr 44px;
+}
+.calendar-nav button,
+.calendar-today {
+  min-height: 44px;
+  color: var(--accent);
+}
+.calendar-nav button {
+  font-size: 23px;
+}
+.calendar-week,
+.calendar-days {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.calendar-week {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.calendar-days button {
+  min-height: 40px;
+  border-radius: 9px;
+}
+.calendar-days button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--surface);
+}
+.calendar-days button[aria-current="date"]:not([aria-pressed="true"]) {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.calendar-today {
+  align-self: center;
+  margin: 4px;
+}
+#filters .browse-tools {
+  position: relative;
+}
+#filters[data-pending="true"] .browse-tools:after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 32px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+#period button:active {
+  transform: none;
+}
+.field-error {
+  color: var(--negative);
+  font-size: 13px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (min-width: 781px) {
+  #choiceSheet {
+    position: fixed;
+    inset: var(--popup-top, 15vh) auto auto var(--popup-left, 40vw);
+    margin: 0;
+  }
+}
+@media (max-width: 780px) {
+  #choiceSheet {
+    width: 100%;
+    max-width: 100%;
+    max-height: 78dvh;
+    inset: auto 0 0;
+    margin: 0;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 20px 20px 0 0;
+  }
+  #choiceSheet:before {
+    content: "";
+    display: block;
+    flex: none;
+    width: 34px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+    margin: 8px auto 0;
+  }
+  .choice-head {
+    padding-top: 4px;
+  }
+  .choice-trigger,
+  .choice-list button,
+  .calendar-days button {
+    min-height: 44px;
+  }
+  .formgrid :is(input:not([hidden]), textarea),
+  .choice-search,
+  #herosearch {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #filters[data-pending="true"] .browse-tools:after {
+    animation: pending-filter 0.2s 0.25s both;
+  }
+  @keyframes pending-filter {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+.fighter-identity,
+.combat-row,
+.compare-head,
+.duel-legend,
+.duel-row > div:first-child,
+.history-metric,
+.combat-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fighter-identity {
+  justify-content: flex-start;
+  margin-bottom: 18px;
+}
+.fighter-identity .portrait {
+  width: 64px;
+  height: 64px;
+  border-radius: 15px;
+  background: transparent;
+}
+.fighter-identity p,
+.combat-row small,
+.history-metric small {
+  font-size: 12px;
+  color: var(--secondary);
+  margin: 3px 0 0;
+}
+.fighter-identity a {
+  margin-left: auto;
+}
+.fighter-head .statgrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.fighter-trends,
+.exact-stats,
+.combat-division,
+.objectives {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.fighter-trends > .grid {
+  margin-top: 12px;
+}
+.fighter-trends .feature-card,
+.fighter-trends .timeline-card {
+  box-shadow: none;
+}
+.combat-card .cardhead,
+.combat-compare .cardhead {
+  margin-bottom: 5px;
+}
+.combat-card .seg button {
+  padding: 5px 10px;
+  min-height: 38px;
+}
+.combat-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.1fr;
+  gap: 8px;
+  margin: 18px 0 12px;
+  align-items: start;
+}
+.combat-pair small,
+.combat-pair strong,
+.combat-row small,
+.history-metric small {
+  display: block;
+}
+.combat-pair strong {
+  font-size: clamp(25px, 4vw, 36px);
+  line-height: 1.25;
+  font-weight: 620;
+  letter-spacing: -0.04em;
+}
+.combat-pair .kd {
+  border-left: 1px solid var(--line);
+  padding-left: 14px;
+}
+.combat-pair .kd strong {
+  color: var(--winrate);
+}
+.combat-pair .kd small:last-child {
+  font-size: 10px;
+}
+.combat-row {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.combat-row > strong,
+.combat-row > b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.objectives .combat-row {
+  border: 0;
+}
+.objectives h3,
+.combat-compare h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 8px 0;
+}
+.compare-mode {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.combat-compare .choice-field {
+  max-width: 50%;
+}
+.combat-compare .choice-trigger {
+  min-height: 38px;
+}
+.history-progress,
+.combat-clue {
+  margin: 8px 0;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.history-progress b {
+  font-weight: 600;
+  color: var(--text);
+}
+.compare-head,
+.duel-legend {
+  font-size: 12px;
+  color: var(--secondary);
+  margin: 10px 0;
+}
+.duel-legend b {
+  font-weight: 550;
+}
+.duel-legend b:first-child {
+  color: var(--winrate);
+}
+.history-metric {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.history-metric > span:first-child {
+  flex: 1;
+}
+.history-metric > span:last-child {
+  min-width: 50px;
+  text-align: right;
+}
+.spark {
+  width: 74px;
+  height: 28px;
+  flex: none;
+}
+.spark polyline {
+  fill: none;
+  stroke: var(--winrate);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.duel-row {
+  margin: 12px 0;
+}
+.duel-row > div:first-child {
+  font-size: 13px;
+}
+.duel-row b {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+}
+.duel-row b:last-child {
+  text-align: right;
+}
+.duel-track {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin: 4px 0;
+}
+.duel-track span {
+  display: flex;
+  background: var(--subtle);
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.duel-track span:first-child {
+  justify-content: flex-end;
+}
+.duel-track i {
+  background: var(--neutral);
+  height: 100%;
+}
+.duel-track span:first-child i {
+  background: var(--winrate);
+}
+.duel-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.combat-links {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.combat-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.combat-clue {
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+}
+
+button.history-metric {
+  width: 100%;
+  text-align: left;
+  border-radius: 0;
+}
+.history-plot {
+  padding: 18px 12px;
+  background: var(--subtle);
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.history-plot .spark {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.history-plot .spark polyline {
+  vector-effect: non-scaling-stroke;
 }
