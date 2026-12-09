@@ -819,162 +819,10 @@ footer span:first-child {
   color: var(--winrate);
   font-weight: 600;
 }
-@media (max-width: 1000px) {
-  .bar {
-    gap: 18px;
-  }
-  nav {
-    gap: 12px;
-  }
-  .wide {
-    grid-column: span 7;
-  }
-  .side {
-    grid-column: span 5;
-  }
-  .panel {
-    padding: 18px;
-  }
-  .brand {
-    font-size: 18px;
-  }
-}
-@media (max-width: 780px) {
-  .bar {
-    height: auto;
-    min-height: 62px;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0;
-    padding-top: 10px;
-  }
-  .bar nav {
-    grid-column: 1/-1;
-    grid-row: 2;
-    overflow: auto;
-    max-width: 100%;
-    gap: 18px;
-  }
-  nav a {
-    min-height: 44px;
-  }
-  .bar .tools {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .mast {
-    padding: 20px 0 14px;
-    align-items: flex-start;
-  }
-  .fresh {
-    font-size: 11px;
-    gap: 5px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 160px;
-  }
-  .mast h1 {
-    font-size: 29px;
-  }
-  .grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .full,
-  .wide,
-  .side,
-  .half,
-  .third,
-  .sectiontitle {
-    grid-column: 1;
-  }
-  .side {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto;
-    gap: 10px;
-  }
-  .filterline {
-    gap: 6px;
-  }
-  .panel {
-    padding: 16px;
-    border-radius: 15px;
-  }
-  .mainplot canvas {
-    height: 225px;
-  }
-  .chart-actions button,
-  .btn,
-  .control select,
-  .choice,
-  nav a,
-  .textbtn,
-  .tools button,
-  #refresh {
-    min-height: 40px;
-  }
-  .control select {
-    min-width: 0;
-  }
-  .fresh .dot {
-    display: none;
-  }
-  .metricart {
-    width: 40px;
-    height: 40px;
-  }
-  .metricart .icon {
-    width: 26px;
-    height: 26px;
-  }
-  .scorecard .large {
-    font-size: 34px;
-  }
-  .number {
-    font-size: 28px;
-  }
-  .caption {
-    font-size: 12px;
-  }
-  .side .panel {
-    padding: 13px;
-  }
-  footer {
-    flex-wrap: wrap;
-  }
-  h2 {
-    font-size: 18px;
-  }
-  .weekday {
-    gap: 1px;
-  }
-}
-@media (max-width: 480px) {
-  .side {
-    grid-template-columns: 1fr;
-  }
-  .filters {
-    padding-bottom: 12px;
-  }
-  .mast .fresh {
-    max-width: 148px;
-  }
-  .plot canvas {
-    height: 220px;
-  }
-  .formgrid {
-    grid-template-columns: 1fr;
-  }
-  .metricart {
-    width: 54px;
-    height: 54px;
-  }
-  .side .panel {
-    padding: 16px;
-  }
-  .account {
-    gap: 5px;
-  }
+/* Consumer layout tokens and mobile navigation are in consumer.css. */
+@media (max-width:780px){
+ .formgrid{grid-template-columns:1fr} footer{flex-wrap:wrap}
+ .weekday{gap:1px}
 }
 @media (prefers-reduced-motion: no-preference) {
   button,
@@ -1019,41 +867,14 @@ footer span:first-child {
   align-items: center;
 }
 
-.desktop-filters {display:contents}
-.phone-filters {display:none}
-.access-card {width:min(380px,calc(100% - 32px));margin:12svh auto;padding:28px;border-radius:20px;border:1px solid var(--line);background:var(--surface)}
-.access-card h1 {margin:14px 0 8px}
-.access-card p {margin-bottom:16px;color:var(--secondary)}
-.access-card label {display:grid;gap:6px}
-.access-card input,.access-card button {min-height:44px;font-size:16px;width:100%;margin:5px 0}
 @media (max-width:600px){
- .shell{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
- header{padding-top:env(safe-area-inset-top)}
- footer{padding-bottom:max(24px,env(safe-area-inset-bottom))}
- .bar{position:relative;min-height:52px;display:flex;justify-content:space-between;padding-top:0}
- .brand{font-size:19px}.brand img{width:29px;height:29px}
- .bar nav{position:fixed;z-index:5;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch;gap:0;bottom:0;left:0;right:0;background:var(--surface);padding:3px max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));border-top:1px solid var(--line)}
- .bar nav a{min-width:0;min-height:48px;display:grid;place-items:center;font-size:12px;text-align:center;white-space:normal;line-height:1.18}
- nav a[aria-current=page]{background:var(--violet-bg);border-radius:9px}
- nav a[aria-current=page]:after{display:none}
- main.shell{padding-bottom:calc(65px + env(safe-area-inset-bottom))}
- .mast{padding:15px 0 12px;align-items:center}.mast h1{font-size:28px}.fresh{font-size:11px}
- .desktop-filters{display:none}.phone-filters{display:contents}
- .filterline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
- .filterline .control select,.advance .control select{width:100%;max-width:100%;font-size:16px}
- .advance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}
- .advance .control{min-width:0}.filterline #clear{grid-column:1/-1}
- .control,.btn,.choice,.tools button,#refresh,#close,summary,.chart-actions a,.chart-actions button,.seg button,.textbtn{min-height:44px}
- .tools button,#refresh,#close{min-width:44px}input,select,textarea{font-size:16px}
- .panel{padding:15px}.plot canvas,.mainplot canvas{height:clamp(220px,28svh,255px)}
- .side{grid-template-columns:1fr}.scorecard .large{font-size:40px}.sectiontitle{margin-top:8px}
- .cardhead{gap:6px}.cardhead h2{font-size:17px}.chart-actions{gap:9px}
+ .control select,.btn,.choice,.tools button,#close,summary,.chart-action,.seg button,.textbtn{min-height:44px}
+ #close{min-width:44px}.control{min-width:0}.control select{width:100%;max-width:100%}input,select,textarea{font-size:16px}
  dialog{width:100%;max-width:100%;max-height:90dvh;margin:auto 0 0;border-radius:20px 20px 0 0;padding:16px max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
  .dialog-head{position:sticky;top:-16px;background:var(--surface);z-index:2;padding-top:3px}
  .scroll{overscroll-behavior-x:contain}
 }
 @media (orientation:landscape) and (max-height:480px){
  .shell{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
- header{padding-top:env(safe-area-inset-top)}.bar{height:50px}.mast{padding:10px 0}.mainplot canvas{height:220px}dialog{max-height:90dvh}
+ dialog{max-height:90dvh}
 }
-@media (max-width:600px){.control select{min-height:44px}}

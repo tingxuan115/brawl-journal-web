@@ -60,7 +60,8 @@ img {
   align-items: center;
 }
 .mast h1 {
-  font-size: clamp(32px, 4vw, 46px);
+  font-size: 34px;
+  font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.05em;
 }
@@ -746,7 +747,7 @@ td:first-child {
     align-items: center;
   }
   .mast h1 {
-    font-size: 35px;
+    font-size: 34px;
   }
   .account {
     font-size: 12px;
@@ -873,24 +874,21 @@ td:first-child {
   overflow-x: auto;
 }
 @media (min-width: 781px) {
-  body[data-view="overview"] .grid {
-    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
-    grid-template-areas: "trend summary" "recent focus" "recent heroes";
+  body[data-view="overview"] #content > .grid {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-template-areas: "main metrics" "activity milestone";
   }
-  body[data-view="overview"] .grid > .feature-card {
-    grid-area: trend;
+  body[data-view="overview"] .home-performance {
+    grid-area: main;
   }
-  body[data-view="overview"] .grid > .growth-side {
-    grid-area: summary;
+  body[data-view="overview"] .growth-side {
+    grid-area: metrics;
   }
-  body[data-view="overview"] .grid > .focus-panel {
-    grid-area: focus;
+  body[data-view="overview"] .recent-session {
+    grid-area: activity;
   }
-  body[data-view="overview"] .grid > .panel:nth-child(4) {
-    grid-area: recent;
-  }
-  body[data-view="overview"] .grid > .panel:nth-child(5) {
-    grid-area: heroes;
+  body[data-view="overview"] .home-milestone {
+    grid-area: milestone;
   }
 }
 @media (max-width: 780px) {
@@ -930,7 +928,532 @@ td:first-child {
   touch-action: pan-y pinch-zoom;
 }
 
-.extra-analysis>summary{display:flex;align-items:center;min-height:48px;font-weight:650;font-size:16px;color:var(--text)}
-.extra-analysis>summary:after{content:"⌄";margin-left:auto;color:var(--secondary)}.extra-analysis[open]>summary:after{content:"⌃"}
-@media(max-width:600px){.compact-facts table,.compact-facts tbody{display:block;width:100%}.compact-facts thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.compact-facts tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:9px 0;border-bottom:1px solid var(--line);gap:5px 14px}.compact-facts td,.compact-facts td:first-child{padding:0;border:0;display:flex;justify-content:space-between;align-items:baseline;white-space:normal}.compact-facts td:first-child{grid-column:1/-1;font-weight:650}.compact-facts td:not(:first-child):before{content:attr(data-label);color:var(--secondary);font-size:11px}}
-.team-legend{display:flex;justify-content:space-between;color:var(--secondary);font-size:12px}.team-legend span:first-child{color:var(--winrate)}
+.extra-analysis > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 650;
+  font-size: 16px;
+  color: var(--text);
+}
+.extra-analysis > summary:after {
+  content: "⌄";
+  margin-left: auto;
+  color: var(--secondary);
+}
+.extra-analysis[open] > summary:after {
+  content: "⌃";
+}
+@media (max-width: 600px) {
+  .compact-facts table,
+  .compact-facts tbody {
+    display: block;
+    width: 100%;
+  }
+  .compact-facts thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .compact-facts tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+    gap: 5px 14px;
+  }
+  .compact-facts td,
+  .compact-facts td:first-child {
+    padding: 0;
+    border: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    white-space: normal;
+  }
+  .compact-facts td:first-child {
+    grid-column: 1/-1;
+    font-weight: 650;
+  }
+  .compact-facts td:not(:first-child):before {
+    content: attr(data-label);
+    color: var(--secondary);
+    font-size: 11px;
+  }
+}
+.team-legend {
+  display: flex;
+  justify-content: space-between;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.team-legend span:first-child {
+  color: var(--winrate);
+}
+
+/* Summary, drilldown and activity groups share these typography roles. */
+:root {
+  --section-type: clamp(18px, 2vw, 20px);
+  --display-type: clamp(44px, 7vw, 48px);
+}
+.cardhead h2,
+.metric-title h2,
+.squad-label,
+.browse-group h2 {
+  font-size: var(--section-type);
+  font-weight: 600;
+}
+.row-body b,
+.row-body b span,
+.browse-row b,
+.session-card summary b {
+  font-weight: 550;
+}
+.row-action,
+.textbtn,
+.session-entry,
+.browse-row {
+  color: var(--text);
+  font-weight: 500;
+}
+#backSection {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 14px;
+  color: var(--secondary);
+  margin-bottom: 2px;
+}
+[data-depth="detail"] .mast {
+  padding-block: 8px 14px;
+}
+[data-depth="detail"] .mast h1 {
+  font-size: 26px;
+}
+.home-performance {
+  padding: 24px;
+  background: var(--feature);
+  border-radius: var(--radius);
+}
+.home-performance .feature-value strong {
+  font-size: var(--display-type);
+  font-weight: 670;
+}
+.home-performance .feature-value {
+  margin: 12px 0 4px;
+}
+.home-performance .feature-sub {
+  font-weight: 400;
+}
+.home-performance .metric-title {
+  color: var(--ink);
+}
+.home-performance .metric-title .icon {
+  color: var(--winrate);
+}
+.window-progress {
+  margin: 20px 0 6px;
+}
+.window-progress > div,
+.session-meta,
+.log-tools,
+.context-strip,
+.session-entry,
+.browse-row,
+.career-name,
+.log-match,
+.session-card summary,
+.milestone-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.window-progress > div,
+.session-meta,
+.log-tools,
+.context-strip {
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.window-progress progress {
+  width: 100%;
+  height: 5px;
+  display: block;
+  margin-top: 7px;
+  border: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--surface);
+  color: var(--winrate);
+}
+.window-progress progress::-webkit-progress-bar {
+  background: var(--surface);
+}
+.window-progress progress::-webkit-progress-value {
+  background: var(--winrate);
+  border-radius: 9px;
+}
+.window-progress progress::-moz-progress-bar {
+  background: var(--winrate);
+}
+.home-milestone {
+  align-self: start;
+}
+.session-entry,
+.browse-row {
+  min-height: 58px;
+  padding: 9px 0;
+  text-decoration: none;
+}
+.home-milestone .session-entry {
+  padding: 14px 4px;
+}
+.milestone-icon,
+.browse-symbol {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--subtle);
+  color: var(--secondary);
+  flex: none;
+}
+.milestone-icon {
+  color: var(--trophy);
+  background: var(--warm);
+}
+.session-entry .row-body small,
+.browse-row small,
+.career-name small,
+.milestone-row small {
+  display: block;
+}
+.browse-row + .browse-row,
+.milestone-row + .milestone-row {
+  border-top: 1px solid var(--line);
+}
+.browse-group .cardhead {
+  margin-bottom: 7px;
+}
+.browse-group .browse-row {
+  min-height: 68px;
+}
+.browse-group .browse-symbol {
+  color: var(--winrate);
+  background: var(--violet-bg);
+}
+.chart-preferences {
+  margin: 14px 0 0;
+}
+.chart-preferences summary,
+.flat-history summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.chart-preferences summary:after,
+.flat-history summary:after {
+  content: "⌄";
+  margin-left: auto;
+}
+.flat-history .chart-readout {
+  margin-bottom: 4px;
+}
+.log-tools {
+  margin: 0 0 8px;
+}
+.context-strip {
+  background: var(--subtle);
+  border-radius: 10px;
+  padding: 4px 12px;
+  margin: 0 0 12px;
+  color: var(--text);
+  flex-wrap: wrap;
+}
+.context-strip button {
+  min-height: 38px;
+  color: var(--accent);
+}
+.session-card {
+  background: var(--surface);
+  padding: 16px 20px;
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+.session-card details {
+  margin: 0;
+}
+.session-card summary {
+  min-height: 48px;
+  color: var(--text);
+  list-style: none;
+}
+.session-card summary::-webkit-details-marker {
+  display: none;
+}
+.session-meta {
+  padding: 10px 0;
+  flex-wrap: wrap;
+}
+.log-match {
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 0;
+  color: var(--text);
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+.log-match time {
+  color: var(--secondary);
+  min-width: 44px;
+}
+.log-match .row-body b {
+  font-weight: 500;
+}
+.career-name {
+  margin-bottom: 22px;
+}
+.career-avatar {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+}
+.career-name p {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.milestone-row {
+  padding: 12px 0;
+}
+.milestone-row i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--trophy);
+}
+.milestone-row b {
+  font-weight: 550;
+}
+.collection {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.collection a {
+  display: grid;
+  justify-items: center;
+  color: var(--text);
+  gap: 4px;
+}
+.boot-card,
+.boot-pair i {
+  border-radius: var(--radius);
+}
+.boot-card {
+  background: var(--feature);
+  padding: 24px;
+  min-height: 220px;
+}
+.boot-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.boot-brand img {
+  width: 34px;
+  height: 34px;
+}
+.skeleton {
+  display: block;
+  background: color-mix(in srgb, var(--winrate) 11%, var(--surface));
+  border-radius: 6px;
+}
+.body-line {
+  width: 30%;
+  height: 12px;
+  margin: 20px 0 8px;
+}
+.value-line {
+  width: 43%;
+  height: 38px;
+}
+.strip-line {
+  width: 100%;
+  height: 5px;
+  margin-top: 25px;
+}
+.boot-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+.boot-pair i {
+  height: 95px;
+  background: var(--surface);
+}
+body[data-phase="loading"] footer,
+body[data-phase="error"] footer,
+body[data-phase="loading"] #profileShortcut {
+  visibility: hidden;
+}
+.empty-state {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 24px;
+}
+.empty-state img {
+  width: 38px;
+}
+.empty-state p {
+  font-size: 14px;
+  color: var(--secondary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.has-opened) .boot-brand img {
+    animation: journal-entry 0.2s ease-out both;
+  }
+  .skeleton {
+    animation: journal-breathe 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes journal-entry {
+    from {
+      opacity: 0.25;
+      transform: translateY(4px) scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes journal-breathe {
+    to {
+      opacity: 0.58;
+    }
+  }
+}
+@media (max-width: 780px) {
+  .home-performance {
+    padding: 20px;
+  }
+  .growth-tile .large {
+    font-size: 30px;
+    font-weight: 640;
+  }
+  .home-milestone .session-entry {
+    padding: 8px 2px;
+  }
+  body:before {
+    content: "";
+    position: fixed;
+    z-index: 9;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top);
+    background: var(--page);
+    pointer-events: none;
+  }
+  .mast h1 {
+    font-size: 33px;
+  }
+  .session-card .portrait {
+    width: 40px;
+    height: 40px;
+  }
+  .recent-session .row-tail {
+    font-size: 12px;
+  }
+}
+
+.session-art {
+  width: 52px;
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.session-art:empty {
+  display: none;
+}
+.session-art .portrait {
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--surface);
+}
+.session-art .portrait + img {
+  width: 27px;
+  height: 27px;
+  position: absolute;
+  bottom: -3px;
+  right: 0;
+  border-radius: 9px;
+}
+.recent-session .row-tail {
+  max-width: 34%;
+  text-wrap: balance;
+}
+.recent-session .session-entry {
+  gap: 9px;
+}
+
+.boot-period {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 188px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--line);
+  padding: 3px;
+  margin-bottom: 16px;
+}
+.boot-period i {
+  flex: 1;
+  height: 100%;
+  border-radius: 7px;
+}
+.boot-period i:nth-child(2) {
+  background: var(--surface);
+}
+.boot-reading {
+  display: block;
+  color: var(--secondary);
+  font-size: 13px;
+  margin-top: 20px;
+}
+.boot-pair > div,
+.boot-session {
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 13px;
+}
+.boot-pair i.skeleton {
+  background: var(--subtle);
+  height: 28px;
+  width: 65%;
+  margin: 12px 0 4px;
+}
+.boot-session {
+  margin: 20px 0;
+}
+.boot-card .skeleton {
+  background: color-mix(in srgb, var(--winrate) 15%, var(--surface));
+}
+[data-depth="detail"] .boot-period,
+[data-depth="detail"] .boot-pair,
+[data-depth="detail"] .boot-session {
+  display: none;
+}

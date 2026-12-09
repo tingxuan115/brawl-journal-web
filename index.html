@@ -13,17 +13,37 @@
     <meta name="referrer" content="no-referrer" />
     <title>Brawl Journal · 竞技概览</title>
     <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./style.css?v=a932787a25b0ae81" />
-    <link rel="stylesheet" href="./consumer.css?v=a932787a25b0ae81" />
-    <script type="module" src="./pages.js?v=a932787a25b0ae81"></script>
+    <link rel="stylesheet" href="./style.css?v=015dedd20d0ac97a" />
+    <link rel="stylesheet" href="./consumer.css?v=015dedd20d0ac97a" />
+    <script type="module" src="./pages.js?v=015dedd20d0ac97a"></script>
   </head>
-  <body>
+  <body data-phase="loading">
     <header>
       <div class="shell bar">
         <a class="brand" href="?view=overview"
           ><img src="./favicon.svg" alt="" />Brawl Journal</a
         >
-        <nav id="nav" aria-label="看板页面"></nav>
+        <nav id="nav" aria-label="看板页面">
+          <a data-go href="?view=overview"
+            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10" /></svg
+            ><span>概览</span></a
+          ><a data-go href="?view=analysis"
+            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 20V5m0 15h16 M7 14l4-5 4 2 5-7" /></svg
+            ><span>分析</span></a
+          ><a data-go href="?view=battles"
+            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 4h15v16H4z M8 4v16m3-11h5m-5 4h5" /></svg
+            ><span>日志</span></a
+          ><a data-go href="?view=profile"
+            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2"
+              /></svg
+            ><span>我的</span></a
+          >
+        </nav>
         <div class="tools">
           <button id="settings" aria-label="外观设置"></button>
         </div>
@@ -32,6 +52,7 @@
     <main class="shell">
       <div class="mast">
         <div>
+          <a id="backSection" data-go hidden></a>
           <div class="account" id="account"></div>
           <h1 id="title">概览</h1>
         </div>
@@ -45,10 +66,46 @@
       <section id="filters" aria-label="筛选条件"></section>
       <p id="message" class="notice" role="status" hidden></p>
       <div id="content" aria-busy="true">
-        <div class="loading-card" role="status" aria-label="正在加载战绩">
-          <i></i><i></i><i></i>
+        <div class="boot-period" aria-hidden="true">
+          <i></i><i></i><i></i><i></i>
+        </div>
+        <section class="boot-card" role="status" aria-label="正在加载战绩">
+          <div class="boot-brand">
+            <img src="./favicon.svg" alt="" /><span>Brawl Journal</span>
+          </div>
+          <span class="boot-reading">正在读取近期表现</span>
+          <div class="skeleton value-line"></div>
+          <div class="skeleton strip-line"></div>
+        </section>
+        <div class="boot-pair" aria-hidden="true">
+          <div>总奖杯<i class="skeleton"></i></div>
+          <div>排位积分<i class="skeleton"></i></div>
+        </div>
+        <div class="boot-session" aria-hidden="true">
+          <span>最近一次游戏</span>
+          <div class="skeleton body-line"></div>
         </div>
       </div>
+      <template id="bootTemplate"
+        ><div class="boot-period" aria-hidden="true">
+          <i></i><i></i><i></i><i></i>
+        </div>
+        <section class="boot-card" role="status" aria-label="正在加载战绩">
+          <div class="boot-brand">
+            <img src="./favicon.svg" alt="" /><span>Brawl Journal</span>
+          </div>
+          <span class="boot-reading">正在读取近期表现</span>
+          <div class="skeleton value-line"></div>
+          <div class="skeleton strip-line"></div>
+        </section>
+        <div class="boot-pair" aria-hidden="true">
+          <div>总奖杯<i class="skeleton"></i></div>
+          <div>排位积分<i class="skeleton"></i></div>
+        </div>
+        <div class="boot-session" aria-hidden="true">
+          <span>最近一次游戏</span>
+          <div class="skeleton body-line"></div></div
+      ></template>
       <footer>
         <span>Brawl Journal</span
         ><span>非官方粉丝作品 · Supercell 未对本应用作出背书</span>

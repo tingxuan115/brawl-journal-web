@@ -50,7 +50,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=a932787a25b0ae81",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=015dedd20d0ac97a",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
@@ -62,13 +62,13 @@ async function operate(route,query,body){
   localReady ??= loadDeviceNotes().catch(()=>{privateWriteError="此浏览器暂时无法保存私人记录。";});
   await Promise.all([refresh(),localReady]);
   if(route==="api/annotation" && privateWriteError)throw Error(privateWriteError);
-  const defaultQuery=Object.keys(query).every(k=>["view","queue","period","window","tz","page"].includes(k));
-  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Shanghai"});
-  if(route==="api/journal" && defaultQuery && (query.view||"overview")==="overview" &&
-     (query.period||"30")==="30" && (query.queue||"trophy")==="trophy" && (query.window||"100")==="100" &&
-     (query.tz||"Asia/Shanghai")==="Asia/Shanghai" && Number(query.page||1)===1 &&
-     today.format(new Date())===today.format(new Date(feed.published)) && !Object.keys(changes.notes).length)
-    return feed.overview;
+  const summaryOnly=Object.keys(query).every(k=>["view","period","queue","window","tz","page"].includes(k));
+  if(route==="api/journal" && summaryOnly && (query.view||"overview")==="overview" &&
+      (query.queue||"trophy")==="trophy" && (query.window||"100")==="100" && Number(query.page||1)===1 &&
+      (query.tz||"Asia/Shanghai")==="Asia/Shanghai" && feed.summary_schema===3){
+    const summary=feed.periods?.[query.period||"30"];
+    if(summary)return {...summary,published:feed.published};
+  }
   await start();
   const result=await rpc({request:{route,query,body}});
   if(route==="api/annotation"){

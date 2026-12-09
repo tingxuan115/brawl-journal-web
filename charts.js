@@ -37,15 +37,26 @@ export const icon = (k) =>
   icons[k] +
   '"/></svg>';
 export function table(heads, rows, empty = "当前条件下暂无记录") {
-  const compact = ["项目","模式","周期起点","时间","星期 / 小时"].includes(heads[0]);
+  const compact = ["项目", "模式", "周期起点", "时间", "星期 / 小时"].includes(
+    heads[0],
+  );
   return rows.length
-    ? '<div class="scroll'+(compact?' compact-facts':'')+'"><table><thead><tr>' +
+    ? '<div class="scroll' +
+        (compact ? " compact-facts" : "") +
+        '"><table><thead><tr>' +
         heads.map((h) => "<th>" + h + "</th>").join("") +
         "</tr></thead><tbody>" +
         rows
           .map(
             (row) =>
-              "<tr>" + row.map((v,i) => '<td data-label="'+esc(heads[i])+'">' + v + "</td>").join("") + "</tr>",
+              "<tr>" +
+              row
+                .map(
+                  (v, i) =>
+                    '<td data-label="' + esc(heads[i]) + '">' + v + "</td>",
+                )
+                .join("") +
+              "</tr>",
           )
           .join("") +
         "</tbody></table></div>"
@@ -107,10 +118,9 @@ export function chart(node, { points, kind, axis, formatDate, unit, inspect }) {
         : (left + right) / 2,
       bottom - ((bottom - top) * (p.value - lo)) / (hi - lo),
     ]);
-    const dayLabel =
-      formatDate(points[0].t).slice(0, 5) !==
-      formatDate(points.at(-1).t).slice(0, 5);
     const ticks = span ? (w < 500 ? 3 : 5) : 1;
+    const dayLabel =
+      axis !== "index" && span >= Math.max(1, ticks - 1) * 86400000;
     ctx.fillStyle = color("muted");
     for (let i = 0; i < ticks; i++) {
       const f = ticks === 1 ? 0.5 : i / (ticks - 1),
