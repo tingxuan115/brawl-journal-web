@@ -2007,7 +2007,7 @@ body[data-phase="loading"] #profileShortcut {
   height: 100%;
   border-radius: 7px;
 }
-.boot-period i:first-child {
+.boot-period i:last-child {
   background: var(--signal);
 }
 .boot-reading {

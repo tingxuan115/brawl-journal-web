@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=ed62bb593b11012b";
-import { requestData, deviceNotes } from "./transport.js?v=ed62bb593b11012b";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, table } from "./charts.js?v=ed62bb593b11012b";
+import { teamPage, matchRanking, caseName } from "./team.js?v=26e7ae588847af5a";
+import { requestData, deviceNotes } from "./transport.js?v=26e7ae588847af5a";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, table } from "./charts.js?v=26e7ae588847af5a";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=ed62bb593b11012b";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=ed62bb593b11012b";
+} from "./combat.js?v=26e7ae588847af5a";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=26e7ae588847af5a";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -20,7 +20,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=ed62bb593b11012b";
+} from "./routes.js?v=26e7ae588847af5a";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -42,7 +42,7 @@ function positionKey(search) {
     ...{
       queue: "trophy",
       window: "100",
-      period: values.view === "profile" ? "all" : "7",
+      period: "all",
     },
     ...values,
     tz: localZone,
@@ -58,7 +58,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=ed62bb593b11012b")
+fetch("./media/catalog.json?v=26e7ae588847af5a")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -376,7 +376,7 @@ let q,
   heroSearch = "",
   arrangingHeroes = false,
   pinOrder = new Set(),
-  heroScope = "owned",
+  heroScope = "all",
   sortHero = "games",
   mapSort = "games",
   minN = 0,
@@ -424,8 +424,9 @@ function read() {
   view = clean.view;
   q = {
     queue: "trophy",
-    period: view === "profile" ? "all" : "7",
+    period: "all",
     window: "100",
+    ...(view === "team" ? { team_window: "all" } : {}),
     ...clean,
     tz: localZone,
   };
@@ -442,7 +443,7 @@ function url(update = {}) {
 function topLink(v) {
   return (
     mainRoutes.get(v) ||
-    href({ view: v, period: v === "profile" ? undefined : "7", tz: localZone })
+    href({ view: v, period: v === "profile" ? undefined : "all", tz: localZone })
   );
 }
 function navigate(target) {
@@ -1563,7 +1564,7 @@ function heroes() {
   }
   return (
     panel(
-      "我的英雄",
+      "英雄图鉴",
       '<div class="toolbar hero-toolbar"><input id="herosearch" type="search" aria-label="搜索英雄" placeholder="搜索英雄" value="' +
         e(heroSearch) +
         '">' +
@@ -1571,7 +1572,7 @@ function heroes() {
           "heroscope",
           [
             ["owned", "已拥有"],
-            ["all", "官方目录"],
+            ["all", "全部"],
             ["used", "期间已使用"],
           ],
           heroScope,
@@ -2937,7 +2938,6 @@ function render(quiet = false) {
         metric: teamTrend,
         window: q.team_window,
         outcome: q.team_result,
-        period: periodName(),
       }),
     state: () => activityView() + trendExtras(),
     trends,
@@ -3309,7 +3309,7 @@ document.addEventListener("click", (ev) => {
         team_case: "",
         session: "",
         session_page: "",
-        period: "7",
+        period: "all",
         queue: "trophy",
         from: "",
         to: "",

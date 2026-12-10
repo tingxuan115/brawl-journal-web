@@ -1,5 +1,5 @@
-import { esc as e, num, pct } from "./charts.js?v=ed62bb593b11012b";
-import { choiceField } from "./choices.js?v=ed62bb593b11012b";
+import { esc as e, num, pct } from "./charts.js?v=26e7ae588847af5a";
+import { choiceField } from "./choices.js?v=26e7ae588847af5a";
 
 const rankNames = { 1: "第一", 2: "第二", 3: "第三", tie: "并列" };
 const seriesNames = {
@@ -113,7 +113,7 @@ function trioRows(t) {
 }
 export function teamPage(
   t,
-  { panel, link, mode, date, plot, metric, window, outcome, period },
+  { panel, link, mode, date, plot, metric, window, outcome },
 ) {
   outcome = outcome || "all";
   const group = { all: "全部对局", victory: "胜局", defeat: "败局" }[outcome],
@@ -122,9 +122,9 @@ export function teamPage(
     "统计范围",
     [
       ["100", "最近 100 场"],
-      ["all", period === "全部历史" ? "全部历史对局" : period + "全部对局"],
+      ["all", "全部"],
     ],
-    window || "100",
+    window || "all",
     { filter: "team_window", compact: true },
   );
   const switcher =

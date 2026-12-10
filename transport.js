@@ -52,7 +52,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=ed62bb593b11012b",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=26e7ae588847af5a",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
@@ -68,7 +68,7 @@ async function operate(route,query,body){
   if(route==="api/journal" && summaryOnly && (query.view||"overview")==="overview" &&
       (query.queue||"trophy")==="trophy" && (query.window||"100")==="100" && Number(query.page||1)===1 &&
       (query.tz||"Asia/Shanghai")==="Asia/Shanghai" && feed.summary_schema===3){
-    const summary=feed.periods?.[query.period||"7"];
+    const summary=feed.periods?.[query.period||"all"];
     if(summary)return {...summary,published:feed.published};
   }
   await start();
