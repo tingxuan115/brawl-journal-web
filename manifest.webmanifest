@@ -9,17 +9,17 @@
   "theme_color": "#22231f",
   "icons": [
     {
-      "src": "./favicon.svg?v=8725051cd16acc82",
+      "src": "./favicon.svg?v=ccb514620b67c3be",
       "sizes": "any",
       "type": "image/svg+xml"
     },
     {
-      "src": "./media/app-192.png?v=8725051cd16acc82",
+      "src": "./media/app-192.png?v=ccb514620b67c3be",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "./media/app-512.png?v=8725051cd16acc82",
+      "src": "./media/app-512.png?v=ccb514620b67c3be",
       "sizes": "512x512",
       "type": "image/png"
     }

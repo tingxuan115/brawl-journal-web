@@ -428,14 +428,14 @@ h2,
 }
 .scoreboard::before,
 .cover-brawler {
-  content: "";
   position: absolute;
   inset-block: 0;
   right: 0;
   pointer-events: none;
-  z-index: -1;
 }
 .scoreboard::before {
+  content: "";
+  z-index: 0;
   width: 44%;
   background:
     radial-gradient(circle, #29281835 1px, transparent 1.3px) 0 0 / 6px 6px,
@@ -444,6 +444,7 @@ h2,
   clip-path: polygon(23% 0, 100% 0, 100% 100%, 0 100%);
 }
 .cover-brawler {
+  z-index: 1;
   width: 33%;
   margin: 0;
   padding: 6px 2px;
@@ -483,6 +484,11 @@ h2,
   align-items: center;
   margin: 0 0 clamp(18px, 2vw, 26px);
   gap: 12px;
+}
+.scoreboard > .home-heading,
+.scoreboard > .growth-pair {
+  position: relative;
+  z-index: 2;
 }
 .scoreboard .home-heading h2 {
   font-size: 16px;

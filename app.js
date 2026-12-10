@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=8725051cd16acc82";
-import { requestData, deviceNotes } from "./transport.js?v=8725051cd16acc82";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=8725051cd16acc82";
+import { teamPage, matchRanking, caseName } from "./team.js?v=ccb514620b67c3be";
+import { requestData, deviceNotes } from "./transport.js?v=ccb514620b67c3be";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=ccb514620b67c3be";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=8725051cd16acc82";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=8725051cd16acc82";
+} from "./combat.js?v=ccb514620b67c3be";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=ccb514620b67c3be";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 import {
@@ -19,7 +19,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=8725051cd16acc82";
+} from "./routes.js?v=ccb514620b67c3be";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -57,7 +57,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=8725051cd16acc82")
+fetch("./media/catalog.json?v=ccb514620b67c3be")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -1045,15 +1045,36 @@ function periodResults(s) {
   );
 }
 function scoreboardHero(hero) {
-  if (!hero?.id || !media.size) return "";
-  const model = "model-" + hero.id;
-  const key = media.has(model) ? model : String(hero.id);
+  if (!/^\d+$/.test(hero?.id ?? "")) {
+    return D.health?.last ? '<span class="cover-brawler hero-fallback">英雄待同步</span>' : "";
+  }
+  const id = String(hero.id);
   const name = heroName(hero.name, hero.id);
-  if (!media.has(key)) return '<span class="cover-brawler hero-fallback">' + e(name) + '</span>';
-  return '<figure class="cover-brawler">' +
-    art(key, "最近一场使用的英雄 · " + name, "scoreboard-hero") +
+  return '<figure class="cover-brawler" data-id="' + id + '">' +
+    '<img class="scoreboard-hero" src="./media/model-' + id + '.webp" alt="最近一场使用的英雄 · ' +
+    e(name) + '" loading="eager" fetchpriority="high" draggable="false">' +
     '<figcaption aria-hidden="true">' + e(name) + '</figcaption></figure>';
 }
+document.addEventListener("error", ({ target }) => {
+  if (!target.matches?.("img.scoreboard-hero")) return;
+  const figure = target.parentElement;
+  figure.dataset.imageFailed = "true";
+  const portrait = "./media/" + figure.dataset.id + ".webp";
+  if (target.getAttribute("src") !== portrait) {
+    target.setAttribute("src", portrait);
+  } else {
+    target.hidden = true;
+    figure.classList.add("hero-fallback");
+    figure.querySelector("figcaption").removeAttribute("aria-hidden");
+  }
+}, true);
+function retryCoverArt() {
+  const figure = document.querySelector(".cover-brawler[data-image-failed]");
+  if (figure && D?.last_played_brawler?.id) {
+    figure.outerHTML = scoreboardHero(D.last_played_brawler);
+  }
+}
+window.addEventListener("online", retryCoverArt);
 // An already-running local server may still return the previous summary format.
 async function lastLocalBrawler(data, signal) {
   const id = data.health?.last;
@@ -2946,11 +2967,17 @@ function readSummary() {
   if (view !== "overview") return null;
   try {
     const entry = JSON.parse(localStorage.getItem(summaryKey()));
-    return entry?.data?.tag === SUMMARY_TAG &&
-      entry.data.sessions &&
-      entry.schema === 3
-      ? entry
-      : null;
+    if (entry?.data?.tag !== SUMMARY_TAG || !entry.data.sessions || entry.schema !== 3) return null;
+    const data = entry.data;
+    if (!("last_played_brawler" in data) && data.health?.last) {
+      // Older cached summaries only identify the last pick when the last match
+      // is in the preview or every match in that session used one brawler.
+      const session = data.sessions.find(s => s.end === data.health.last);
+      const match = session?.preview?.find(row => row.played_at === data.health.last);
+      if (match?.brawler_id) data.last_played_brawler = { id: match.brawler_id, name: match.brawler_name };
+      else if (session?.brawler) data.last_played_brawler = { id: session.brawler, name: session.brawler_name };
+    }
+    return entry;
   } catch {
     return null;
   }
@@ -2972,6 +2999,7 @@ function saveSummary(data) {
     "today_cups",
     "today_elo",
     "today_play",
+    "last_played_brawler",
   ];
   const projection = Object.fromEntries(fields.map((k) => [k, data[k]]));
   projection.noted = [];
@@ -3074,6 +3102,7 @@ async function load(background = false) {
     document.body.classList.add("has-opened");
     D = val;
     if (!changed && background && sign === contentSignature) {
+      if (view === "overview") retryCoverArt();
       if ($("message").dataset.networkError) {
         $("message").hidden = true;
         delete $("message").dataset.networkError;
@@ -3119,7 +3148,7 @@ async function load(background = false) {
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./favicon.svg?v=8725051cd16acc82" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
+          '<section class="empty-state"><img src="./favicon.svg?v=ccb514620b67c3be" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +
