@@ -1,5 +1,5 @@
-import { esc as e, num, pct, signed } from "./charts.js?v=ccb514620b67c3be";
-import { choiceField } from "./choices.js?v=ccb514620b67c3be";
+import { esc as e, num, pct, signed } from "./charts.js?v=f226ce3c88a8cfaa";
+import { choiceField } from "./choices.js?v=f226ce3c88a8cfaa";
 
 export const roleNames = {
   Assassin: "刺客",

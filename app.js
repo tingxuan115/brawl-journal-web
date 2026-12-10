@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=ccb514620b67c3be";
-import { requestData, deviceNotes } from "./transport.js?v=ccb514620b67c3be";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=ccb514620b67c3be";
+import { teamPage, matchRanking, caseName } from "./team.js?v=f226ce3c88a8cfaa";
+import { requestData, deviceNotes } from "./transport.js?v=f226ce3c88a8cfaa";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=f226ce3c88a8cfaa";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=ccb514620b67c3be";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=ccb514620b67c3be";
+} from "./combat.js?v=f226ce3c88a8cfaa";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=f226ce3c88a8cfaa";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 import {
@@ -19,7 +19,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=ccb514620b67c3be";
+} from "./routes.js?v=f226ce3c88a8cfaa";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -57,7 +57,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=ccb514620b67c3be")
+fetch("./media/catalog.json?v=f226ce3c88a8cfaa")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -1052,8 +1052,7 @@ function scoreboardHero(hero) {
   const name = heroName(hero.name, hero.id);
   return '<figure class="cover-brawler" data-id="' + id + '">' +
     '<img class="scoreboard-hero" src="./media/model-' + id + '.webp" alt="最近一场使用的英雄 · ' +
-    e(name) + '" loading="eager" fetchpriority="high" draggable="false">' +
-    '<figcaption aria-hidden="true">' + e(name) + '</figcaption></figure>';
+    e(name) + '" loading="eager" fetchpriority="high" draggable="false"></figure>';
 }
 document.addEventListener("error", ({ target }) => {
   if (!target.matches?.("img.scoreboard-hero")) return;
@@ -1065,7 +1064,7 @@ document.addEventListener("error", ({ target }) => {
   } else {
     target.hidden = true;
     figure.classList.add("hero-fallback");
-    figure.querySelector("figcaption").removeAttribute("aria-hidden");
+    figure.append("立绘暂不可用");
   }
 }, true);
 function retryCoverArt() {
@@ -3148,7 +3147,7 @@ async function load(background = false) {
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./favicon.svg?v=ccb514620b67c3be" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
+          '<section class="empty-state"><img src="./favicon.svg?v=f226ce3c88a8cfaa" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +

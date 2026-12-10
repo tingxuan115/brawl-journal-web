@@ -1,4 +1,4 @@
-import { esc, icon } from "./charts.js?v=ccb514620b67c3be";
+import { esc, icon } from "./charts.js?v=f226ce3c88a8cfaa";
 
 export function choiceField(
   label,
