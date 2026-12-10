@@ -6,21 +6,11 @@
 }
 body {
   -webkit-text-size-adjust: 100%;
-}
-button,
-nav,
-.trend-plot,
-summary {
   -webkit-user-select: none;
   user-select: none;
 }
 input,
-textarea,
-.selectable,
-.feature-value,
-.growth-tile .large,
-.timeline-reading,
-.hub-reading {
+textarea {
   -webkit-user-select: text;
   user-select: text;
 }
@@ -76,6 +66,38 @@ img {
 .rail-label {
   display: none;
 }
+#journal-tip {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(310px, calc(100vw - 16px));
+  margin: 0;
+  padding: 9px 12px;
+  color: var(--cover-text);
+  background: var(--cover);
+  border: 1px solid var(--cover-line);
+  border-left: 3px solid var(--signal);
+  border-radius: 5px;
+  box-shadow: 2px 3px 0 #0004;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#journal-tip strong, #journal-tip > span { display: block; }
+#journal-tip strong { margin-bottom: 4px; color: var(--signal); }
+#journal-tip dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 16px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--cover-line);
+}
+#journal-tip dt { color: var(--cover-muted); }
+#journal-tip dd { margin: 0; text-align: end; font-weight: 650; }
 .bar .tools button:hover,
 .bar nav a:not([aria-current="page"]):hover {
   background: var(--cover-line);
@@ -168,6 +190,12 @@ img {
   font-weight: 740;
   line-height: 1.08;
   letter-spacing: -0.05em;
+}
+#rangeCoverage {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--secondary);
 }
 .mast > div {
   width: 100%;
@@ -484,11 +512,6 @@ h2,
 .scoreboard .home-heading h2 {
   font-size: 16px;
   color: var(--cover-text);
-}
-.scoreboard .home-heading small {
-  font-size: 12px;
-  border-left: 1px solid var(--cover-line);
-  padding-left: 12px;
 }
 .growth-pair {
   grid-row: 2;
@@ -1984,7 +2007,7 @@ body[data-phase="loading"] #profileShortcut {
   height: 100%;
   border-radius: 7px;
 }
-.boot-period i:nth-child(2) {
+.boot-period i:first-child {
   background: var(--signal);
 }
 .boot-reading {
@@ -2579,49 +2602,43 @@ button.history-metric {
 }
 
 .session-mosaic {
-  width: 44px;
-  height: 44px;
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 2px;
+  grid-auto-rows: minmax(0, 1fr);
   flex: none;
-  align-content: center;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--subtle);
-  padding: 2px;
-}
-.session-mosaic .portrait,
-.session-card .session-mosaic .portrait {
-  height: 100%;
-  width: 100%;
-  border: 0;
-  border-radius: 4px;
-  object-fit: contain;
-  background: transparent;
-  display: block;
-}
-.mosaic-1 {
-  display: block;
+  width: 52px;
+  height: 52px;
   padding: 0;
-  background: none;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--signal);
 }
-.mosaic-1 .portrait,
-.session-card .mosaic-1 .portrait {
-  border-radius: 11px;
+.mosaic-row, .mosaic-face { display: block; position: relative; overflow: hidden; }
+.mosaic-face { position: absolute; inset: 0; }
+.mosaic-face img {
+  position: absolute;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: 50% 44%;
+  transform: scale(1.08);
 }
-.mosaic-2 {
-  grid-template-rows: 20px;
-}
-.mosaic-3 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.mosaic-3 > * {
-  grid-column: span 2;
-}
-.mosaic-3 > :first-child {
-  grid-column: 2 / span 2;
+.mosaic-row.split .mosaic-face:first-child { clip-path: polygon(0 0, 62% 0, 38% 100%, 0 100%); }
+.mosaic-row.split .mosaic-face:last-child { clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%); }
+.mosaic-row.split .mosaic-face img { width: 62%; }
+.mosaic-row.split .mosaic-face:first-child img { left: 0; object-position: 45% 44%; }
+.mosaic-row.split .mosaic-face:last-child img { right: 0; object-position: 55% 44%; }
+.mosaic-seams {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 3.5;
+  pointer-events: none;
 }
 .team-controls,
 .team-fact,

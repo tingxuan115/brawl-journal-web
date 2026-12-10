@@ -27,6 +27,7 @@ export const icons = {
   trend: "M3 16l5-6 4 3 7-9 M15 4h4v4",
   trophy:
     "M7 3h10v5a5 5 0 0 1-10 0z M7 5H3v2c0 3 2 5 5 5m9-7h4v2c0 3-2 5-5 5m-4 1v5m-4 3h8m-7-3h6",
+  moon: "M20 15a8.5 8.5 0 0 1-11-11 8.5 8.5 0 1 0 11 11Z",
   settings:
     "M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
   health: "M2 12h5l3-7 4 14 3-7h5",
@@ -68,6 +69,59 @@ export function table(heads, rows, empty = "当前条件下暂无记录") {
           .join("") +
         "</tbody></table></div>"
     : '<div class="blank">' + esc(empty) + "</div>";
+}
+function integerTick(required) {
+  const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, required)));
+  const factor = [1, 2, 2.5, 5, 10].find(value => value * magnitude >= required);
+  return Math.ceil((factor || 10) * magnitude);
+}
+
+export function periodBars(buckets, cadence) {
+  if (!buckets.some(b => b.games > 0 || Number.isFinite(b.change)))
+    return '<p class="quiet-empty">当前范围暂无对局</p>';
+
+  const changes = buckets.map(b => b.change).filter(Number.isFinite);
+  const high = Math.max(0, ...changes), low = Math.max(0, ...changes.map(x => -x));
+  // Both series share a zero line. Only the trophy axis extends below it.
+  const above = low === 0 ? 4 : high === 0 ? 2 : Math.max(1, Math.min(3, Math.round(4 * high / (high + low))));
+  const below = 4 - above;
+  const gameStep = integerTick(Math.max(...buckets.map(b => b.games)) / above);
+  const cupStep = integerTick(Math.max(high / above, below ? low / below : 0));
+  const zero = above * 40;
+  function axis(step, isCup) {
+    const ticks = [];
+    for (let i = above; i >= (isCup ? -below : 0); i--) {
+      const value = i * step;
+      ticks.push('<span style="top:' + (above - i) * 25 + '%">' +
+        (isCup ? signed(value) : num(value)) + '</span>');
+    }
+    return '<div aria-hidden="true" class="period-axis">' +
+      (isCup && !changes.length ? "" : ticks.join("")) + '</div>';
+  }
+  function bar(value, step, x, cls) {
+    if (!Number.isFinite(value)) return "";
+    const level = zero - value / step * 40;
+    if (value === 0) return '<line class="' + cls + '" x1="' + x + '" x2="' + (x + 19) +
+      '" y1="' + zero + '" y2="' + zero + '"/>';
+    return '<rect class="' + cls + '" x="' + x + '" y="' + Math.min(zero, level) +
+      '" width="19" height="' + Math.abs(zero - level) + '" rx="1.5"/>';
+  }
+  const groups = buckets.map(b => {
+    const day = esc(b.day);
+    const label = (cadence === "week" ? "周起始 " : "") + day + " · " + num(b.games) + " 场 · " +
+      (Number.isFinite(b.change) ? "净杯 " + cupChange(b.change) : "净杯未知");
+    return '<button type="button" class="period-group" data-tip-toggle aria-pressed="false" data-day="' + day +
+      '" aria-label="' + label + '" data-tip="' + label + '">' +
+      '<svg viewBox="0 0 50 160" preserveAspectRatio="none" aria-hidden="true">' +
+      bar(b.games, gameStep, 4, "games-bar") + bar(b.change, cupStep, 27, "cups-bar") +
+      '</svg><time datetime="' + day + '">' + day.slice(5).replace("-", "/") + '</time></button>';
+  }).join("");
+  return '<div class="period-chart"><div class="period-legend">' +
+    '<span><i class="games-key"></i>对局数（左轴 · 场）</span>' +
+    '<span><i class="cups-key"></i>对局净杯（右轴 · 杯）</span></div>' +
+    '<div class="period-frame">' + axis(gameStep, false) +
+    '<div class="period-scroll"><div class="period-groups" style="--groups:' + buckets.length +
+    ';--zero:' + above * 25 + '%">' + groups + '</div></div>' + axis(cupStep, true) + '</div></div>';
 }
 export function chart(
   node,

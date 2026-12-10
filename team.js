@@ -1,5 +1,5 @@
-import { esc as e, num, pct } from "./charts.js?v=60fa1cc8dfce30cd";
-import { choiceField } from "./choices.js?v=60fa1cc8dfce30cd";
+import { esc as e, num, pct } from "./charts.js?v=ed62bb593b11012b";
+import { choiceField } from "./choices.js?v=ed62bb593b11012b";
 
 const rankNames = { 1: "第一", 2: "第二", 3: "第三", tie: "并列" };
 const seriesNames = {
@@ -113,7 +113,7 @@ function trioRows(t) {
 }
 export function teamPage(
   t,
-  { panel, link, mode, date, plot, metric, window, outcome },
+  { panel, link, mode, date, plot, metric, window, outcome, period },
 ) {
   outcome = outcome || "all";
   const group = { all: "全部对局", victory: "胜局", defeat: "败局" }[outcome],
@@ -122,7 +122,7 @@ export function teamPage(
     "统计范围",
     [
       ["100", "最近 100 场"],
-      ["all", "时段内全部"],
+      ["all", period === "全部历史" ? "全部历史对局" : period + "全部对局"],
     ],
     window || "100",
     { filter: "team_window", compact: true },
@@ -365,7 +365,7 @@ export function teamPage(
         : '<p class="quiet-empty">' +
           (t.historical < 100
             ? "已记录 " + t.historical + " / 100 场合格的" + group + "。"
-            : "此时段暂无分母有效的完整窗口。") +
+            : "当前日期范围暂无分母有效的完整窗口。") +
           "</p>") +
       '<p class="caption">每点取此前最近 100 场（含本场）相同条件的比赛。明星率使用可判断明星的场数，败局队内第一率使用窗口中可评分的败局数。</p>',
     "half",

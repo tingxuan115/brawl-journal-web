@@ -67,10 +67,6 @@ body {
   line-height: 1.5;
   accent-color: var(--accent);
 }
-::selection {
-  background: var(--signal);
-  color: var(--on-signal);
-}
 button,
 input,
 select,
@@ -718,9 +714,16 @@ tr:last-child td {
 }
 .hour {
   background: var(--subtle);
-  height: 18px;
+  min-width: 0;
+  padding: 0;
+  height: 24px;
   border-radius: 3px;
 }
+.hour[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.hour-axis { color: var(--muted); }
+.hour-axis span:last-child { justify-self: end; }
 .heat {
   display: inline-block;
   padding: 5px 8px;
@@ -754,19 +757,72 @@ tr:last-child td {
   border-left: 3px solid var(--winrate);
   background: var(--subtle);
 }
-.daybars {
+.period-chart {
+  --plot-height: 160px;
+  margin-block: 16px;
+}
+.period-frame {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  column-gap: 6px;
+}
+.period-legend {
   display: flex;
-  align-items: end;
-  height: 105px;
-  gap: 4px;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: var(--secondary);
 }
-.daybars button {
-  background: var(--ranked);
-  color: var(--surface);
-  min-width: 24px;
-  border-radius: 4px 4px 0 0;
+.period-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.period-legend i { width: 9px; height: 9px; border-radius: 2px; }
+.games-key { background: var(--text); }
+.cups-key { background: var(--signal); border: 1px solid var(--trophy); }
+.period-axis {
+  display: grid;
+  grid-template-rows: 100%;
+  height: var(--plot-height);
+  justify-items: end;
+  color: var(--muted);
+  font-size: 11px;
 }
+.period-axis:last-child { justify-items: start; }
+.period-axis span { grid-area: 1 / 1; align-self: start; position: relative; transform: translateY(-50%); }
+.period-scroll { min-width: 0; overflow-x: auto; }
+.period-groups {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--groups), minmax(0, 1fr));
+  min-width: calc(var(--groups) * 48px);
+}
+.period-groups::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--plot-height);
+  background:
+    linear-gradient(var(--edge), var(--edge)) left var(--zero) / 100% 1px no-repeat,
+    repeating-linear-gradient(to bottom, var(--grid) 0 1px, transparent 1px 25%);
+  border-bottom: 1px solid var(--grid);
+  pointer-events: none;
+}
+.period-group {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0 0 4px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.period-group:focus-visible { outline-offset: -2px; }
+.period-group svg { width: min(88%, 76px); height: var(--plot-height); overflow: visible; }
+.period-group time { white-space: nowrap; }
+.period-group .games-bar { fill: var(--text); stroke: var(--text); }
+.period-group .cups-bar { fill: var(--signal); stroke: var(--trophy); }
+.period-group :is(rect, line) { vector-effect: non-scaling-stroke; }
+.period-group line { stroke-width: 2; }
 .dialog-head {
   display: flex;
   align-items: center;
@@ -871,27 +927,6 @@ footer span:first-child {
 .heat-down {
   background: color-mix(in srgb, var(--negative) 15%, var(--surface));
   color: var(--negative);
-}
-.diverge {
-  display: inline-block;
-  vertical-align: middle;
-  width: 72px;
-  height: 12px;
-  position: relative;
-  background: var(--subtle);
-  border-radius: 2px;
-}
-.diverge:after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  height: 100%;
-  border-left: 1px solid var(--secondary);
-}
-.diverge i {
-  position: absolute;
-  top: 3px;
-  height: 6px;
 }
 .chart-actions a {
   display: inline-flex;

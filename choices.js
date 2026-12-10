@@ -1,4 +1,99 @@
-import { esc, icon } from "./charts.js?v=60fa1cc8dfce30cd";
+import { esc, icon } from "./charts.js?v=ed62bb593b11012b";
+
+export function installTooltips() {
+  const tip = document.createElement("div");
+  tip.id = "journal-tip";
+  tip.setAttribute("role", "tooltip");
+  tip.hidden = true;
+  document.body.append(tip);
+  let anchor, described, timer;
+
+  function hide() {
+    clearTimeout(timer);
+    if (described) {
+      const ids = (described.getAttribute("aria-describedby") || "").split(/\s+/)
+        .filter(id => id && id !== tip.id);
+      if (ids.length) described.setAttribute("aria-describedby", ids.join(" "));
+      else described.removeAttribute("aria-describedby");
+    }
+    if (anchor?.hasAttribute("data-tip-toggle")) anchor.setAttribute("aria-pressed", "false");
+    tip.hidden = true;
+    anchor = described = null;
+  }
+  function show(el) {
+    if (!el?.isConnected) return;
+    hide();
+    anchor = el;
+    if (el.hasAttribute("data-tip-toggle")) el.setAttribute("aria-pressed", "true");
+    const info = el.dataset;
+    (el.closest("dialog[open]") || document.body).append(tip);
+    tip.replaceChildren();
+    if (info.tipHeading) {
+      const head = document.createElement("strong");
+      head.textContent = info.tipHeading;
+      tip.append(head);
+    }
+    const summary = document.createElement("span");
+    summary.textContent = info.tip;
+    tip.append(summary);
+    if (info.tipRate !== undefined) {
+      const facts = document.createElement("dl");
+      for (const [label, value] of [["胜率", info.tipRate], [info.tipBaseLabel || "参照", info.tipBase], ["差值", info.tipDelta]]) {
+        const term = document.createElement("dt"), reading = document.createElement("dd");
+        term.textContent = label;
+        reading.textContent = value;
+        facts.append(term, reading);
+      }
+      tip.append(facts);
+    }
+    described = el.closest("a,button,[tabindex]") || el;
+    const ids = (described.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+    described.setAttribute("aria-describedby", [...new Set([...ids, tip.id])].join(" "));
+    tip.hidden = false;
+    place();
+  }
+  function place() {
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const clip = anchor.closest(".scroll, .period-scroll")?.getBoundingClientRect();
+    if (!anchor.isConnected || rect.bottom <= 0 || rect.top >= innerHeight ||
+        rect.right <= 0 || rect.left >= innerWidth || (clip && (rect.right <= clip.left || rect.left >= clip.right))) {
+      hide();
+      return;
+    }
+    const x = rect.left + (rect.width - tip.offsetWidth) / 2;
+    const above = rect.top - tip.offsetHeight - 7;
+    tip.style.left = Math.max(8, Math.min(x, innerWidth - tip.offsetWidth - 8)) + "px";
+    tip.style.top = Math.max(8, Math.min(above >= 8 ? above : rect.bottom + 7, innerHeight - tip.offsetHeight - 8)) + "px";
+  }
+  const target = el => el?.closest?.("[data-tip]");
+  document.addEventListener("pointerover", ev => {
+    if (ev.pointerType === "touch") return;
+    const el = target(ev.target);
+    if (!el || anchor === el) return;
+    hide();
+    timer = setTimeout(() => show(el), 200);
+  });
+  document.addEventListener("pointerout", ev => {
+    if (ev.pointerType !== "touch" && target(ev.target) !== target(ev.relatedTarget)) hide();
+  });
+  document.addEventListener("focusin", ev => {
+    if (ev.target.matches(":focus-visible")) show(target(ev.target) || ev.target.querySelector("[data-tip]"));
+  });
+  document.addEventListener("focusout", hide);
+  document.addEventListener("pointerdown", hide);
+  document.addEventListener("click", ev => {
+    const el = target(ev.target);
+    if (el && (el.hasAttribute("data-tip-toggle") || !el.closest("a,button,summary,input,select,textarea"))) {
+      show(el);
+    } else hide();
+  }, true);
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape") hide(); });
+  document.addEventListener("scroll", place, true);
+  document.addEventListener("close", hide, true);
+  window.addEventListener("resize", place);
+  return hide;
+}
 
 export function choiceField(
   label,

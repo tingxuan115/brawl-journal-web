@@ -2,7 +2,7 @@
 if (new URLSearchParams(location.hash.slice(1)).has("access")) {
   history.replaceState(null, "", location.pathname + location.search);
 }
-const transport = import("./transport.js?v=60fa1cc8dfce30cd");
+const transport = import("./transport.js?v=ed62bb593b11012b");
 transport.then(module=>module.prepareOverview()).catch(()=>{});
 if ("serviceWorker" in navigator) {
   // The first paint may have fetched the model before a worker controlled this
@@ -12,7 +12,7 @@ if ("serviceWorker" in navigator) {
     if (hero && !hero.hidden) fetch(hero.src, { cache: "force-cache" }).catch(() => {});
   });
 }
-await import("./app.js?v=60fa1cc8dfce30cd");
+await import("./app.js?v=ed62bb593b11012b");
 if("serviceWorker" in navigator) {
   window.addEventListener("pageshow",register,{once:true});
   function register(){navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(()=>{});}
