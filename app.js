@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=f226ce3c88a8cfaa";
-import { requestData, deviceNotes } from "./transport.js?v=f226ce3c88a8cfaa";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=f226ce3c88a8cfaa";
+import { teamPage, matchRanking, caseName } from "./team.js?v=cf23c4af4a5f2a48";
+import { requestData, deviceNotes } from "./transport.js?v=cf23c4af4a5f2a48";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=cf23c4af4a5f2a48";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=f226ce3c88a8cfaa";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=f226ce3c88a8cfaa";
+} from "./combat.js?v=cf23c4af4a5f2a48";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=cf23c4af4a5f2a48";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 import {
@@ -19,7 +19,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=f226ce3c88a8cfaa";
+} from "./routes.js?v=cf23c4af4a5f2a48";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -57,7 +57,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=f226ce3c88a8cfaa")
+fetch("./media/catalog.json?v=cf23c4af4a5f2a48")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -3147,7 +3147,7 @@ async function load(background = false) {
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./favicon.svg?v=f226ce3c88a8cfaa" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
+          '<section class="empty-state"><img src="./media/starr-drop-symbol-a999563bdd95e5e1.svg" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +
