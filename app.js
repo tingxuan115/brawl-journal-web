@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=b90c0eee05c53fc0";
-import { requestData, deviceNotes } from "./transport.js?v=b90c0eee05c53fc0";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=b90c0eee05c53fc0";
+import { teamPage, matchRanking, caseName } from "./team.js?v=34291a1736ba850b";
+import { requestData, deviceNotes } from "./transport.js?v=34291a1736ba850b";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=34291a1736ba850b";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=b90c0eee05c53fc0";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=b90c0eee05c53fc0";
+} from "./combat.js?v=34291a1736ba850b";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=34291a1736ba850b";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 import {
@@ -19,7 +19,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=b90c0eee05c53fc0";
+} from "./routes.js?v=34291a1736ba850b";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -3001,7 +3001,7 @@ async function load(background = false) {
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./favicon.svg?v=b90c0eee05c53fc0" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
+          '<section class="empty-state"><img src="./favicon.svg?v=34291a1736ba850b" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +

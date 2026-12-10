@@ -465,12 +465,13 @@ h2,
 }
 .growth-pair {
   width: 58%;
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: clamp(14px, 2.8vw, 40px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px clamp(14px, 2.8vw, 40px);
   align-items: stretch;
 }
 .growth-tile {
+  flex: 1 0 max-content;
   display: grid;
   grid-template-rows: auto 1fr auto;
   align-items: baseline;
@@ -496,7 +497,7 @@ h2,
   font-weight: 680;
   line-height: 1;
   letter-spacing: -0.05em;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .scorecard .large {
   color: var(--cover-gold);
@@ -1871,20 +1872,19 @@ body[data-phase="loading"] #profileShortcut {
     padding: 19px 16px;
   }
   .growth-pair {
-    width: 72%;
-    grid-template-columns: minmax(0, 1.26fr) minmax(0, 1fr);
-    gap: 10px;
+    width: 76%;
+    gap: 14px 10px;
   }
   .scoreboard::before {
-    width: 29%;
+    width: 25%;
   }
   .scoreboard::after {
-    width: 27%;
+    width: 23%;
     background-size: auto 109%;
     background-position: 34% 7px;
   }
   .growth-tile .large {
-    font-size: clamp(32px, 8.8vw, 48px);
+    font-size: clamp(28px, 8.2vw, 48px);
   }
   .today-play .large {
     font-size: clamp(26px, 7.5vw, 40px);
@@ -2932,7 +2932,7 @@ main.shell {
 .hub-reading {
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
+  white-space: nowrap;
   column-gap: 3px;
   margin-block: 8px 4px;
   font-variant-numeric: tabular-nums;
