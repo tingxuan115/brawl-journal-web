@@ -52,7 +52,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=cf23c4af4a5f2a48",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=c7178c2f2f2e7b1d",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();

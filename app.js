@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=cf23c4af4a5f2a48";
-import { requestData, deviceNotes } from "./transport.js?v=cf23c4af4a5f2a48";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=cf23c4af4a5f2a48";
+import { teamPage, matchRanking, caseName } from "./team.js?v=c7178c2f2f2e7b1d";
+import { requestData, deviceNotes } from "./transport.js?v=c7178c2f2f2e7b1d";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=c7178c2f2f2e7b1d";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=cf23c4af4a5f2a48";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=cf23c4af4a5f2a48";
+} from "./combat.js?v=c7178c2f2f2e7b1d";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=c7178c2f2f2e7b1d";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 import {
@@ -19,7 +19,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=cf23c4af4a5f2a48";
+} from "./routes.js?v=c7178c2f2f2e7b1d";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -57,7 +57,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=cf23c4af4a5f2a48")
+fetch("./media/catalog.json?v=c7178c2f2f2e7b1d")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
