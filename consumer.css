@@ -427,7 +427,7 @@ h2,
   color: var(--text);
 }
 .scoreboard::before,
-.scoreboard::after {
+.scoreboard-hero {
   content: "";
   position: absolute;
   inset-block: 0;
@@ -443,10 +443,20 @@ h2,
     radial-gradient(circle at 71% 72%, #ffe77d 0 34%, var(--signal) 34% 55%, #eebe19 55%);
   clip-path: polygon(23% 0, 100% 0, 100% 100%, 0 100%);
 }
-.scoreboard::after {
+.scoreboard-hero {
   width: 33%;
-  filter: grayscale(1) contrast(1.08);
-  background: url("./media/model-16000043.webp") no-repeat 54% 10px / auto 150%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  padding-block: 6px;
+}
+.scoreboard-hero.hero-fallback {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  color: var(--on-signal);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .scoreboard .home-heading {
   justify-content: flex-start;
@@ -1878,10 +1888,8 @@ body[data-phase="loading"] #profileShortcut {
   .scoreboard::before {
     width: 25%;
   }
-  .scoreboard::after {
+  .scoreboard-hero {
     width: 23%;
-    background-size: auto 109%;
-    background-position: 34% 7px;
   }
   .growth-tile .large {
     font-size: clamp(28px, 8.2vw, 48px);
@@ -1988,7 +1996,7 @@ body[data-view]:not([data-view="overview"]) .boot-history .history-panels {
     width: 78%;
   }
   .scoreboard::before,
-  .scoreboard::after {
+  .scoreboard-hero {
     width: 20%;
   }
 }

@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=34291a1736ba850b";
-import { requestData, deviceNotes } from "./transport.js?v=34291a1736ba850b";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=34291a1736ba850b";
+import { teamPage, matchRanking, caseName } from "./team.js?v=ddffefee5b7eaf69";
+import { requestData, deviceNotes } from "./transport.js?v=ddffefee5b7eaf69";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=ddffefee5b7eaf69";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=34291a1736ba850b";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=34291a1736ba850b";
+} from "./combat.js?v=ddffefee5b7eaf69";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=ddffefee5b7eaf69";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 import {
@@ -19,7 +19,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=34291a1736ba850b";
+} from "./routes.js?v=ddffefee5b7eaf69";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -57,7 +57,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json")
+fetch("./media/catalog.json?v=ddffefee5b7eaf69")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -946,6 +946,25 @@ function periodResults(s) {
     '</section>'
   );
 }
+function scoreboardHero(hero) {
+  if (!hero?.id || !media.size) return "";
+  const model = "model-" + hero.id;
+  const key = media.has(model) ? model : String(hero.id);
+  const name = heroName(hero.name);
+  if (media.has(key)) return art(key, "最近一场使用的英雄 · " + name, "scoreboard-hero");
+  return '<span class="scoreboard-hero hero-fallback">' + e(name) + '</span>';
+}
+// An already-running local server may still return the previous summary format.
+async function lastLocalBrawler(data, signal) {
+  const id = data.health?.last;
+  if (!id) return null;
+  let battle = data.battles?.find(row => row.played_at === id);
+  if (!battle) {
+    const res = await requestData("/api/battle?" + new URLSearchParams({ id }), { signal });
+    if (res.ok) battle = await res.json();
+  }
+  return battle?.brawler_id ? { id: battle.brawler_id, name: battle.brawler_name } : null;
+}
 function overview() {
   const s = D.sessions?.[0];
   const activity = s?.mode
@@ -972,6 +991,7 @@ function overview() {
   return (
     '<section class="home-current scoreboard full" aria-labelledby="homeCurrentTitle"><div class="home-heading">' +
     '<h2 id="homeCurrentTitle">当前状态</h2><small>北京时间</small></div>' +
+    scoreboardHero(D.last_played_brawler) +
     growthPair() +
     '</section><section class="home-history full" aria-labelledby="homeHistoryTitle"><div class="history-toolbar">' +
     '<h2 id="homeHistoryTitle">近期表现</h2>' +
@@ -2927,6 +2947,9 @@ async function load(background = false) {
     });
     if (!res.ok) throw Error("暂时无法加载战绩。");
     const val = await res.json();
+    if (view === "overview" && !deviceNotes && !("last_played_brawler" in val)) {
+      val.last_played_brawler = await lastLocalBrawler(val, request.signal).catch(() => null);
+    }
     if (serial !== requestId) return;
     const sign = JSON.stringify({
       ...val,
@@ -3001,7 +3024,7 @@ async function load(background = false) {
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./favicon.svg?v=34291a1736ba850b" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
+          '<section class="empty-state"><img src="./favicon.svg?v=ddffefee5b7eaf69" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +
