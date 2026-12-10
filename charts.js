@@ -76,13 +76,14 @@ function integerTick(required) {
   return Math.ceil((factor || 10) * magnitude);
 }
 
-// Use calendar dates as labels, so a DST change cannot shift a bucket by a day.
+const activityDays = 7;
+// Work in calendar days so a DST change cannot shift a bucket.
 export function recentActivity(buckets, firstDay, endDay) {
   if (!firstDay || !endDay) return [];
   const byDay = new Map(buckets.map(bucket => [bucket.day, bucket]));
   const end = Date.parse(endDay + "T00:00:00Z");
   const days = [];
-  for (let offset = 6; offset >= 0; offset--) {
+  for (let offset = activityDays - 1; offset >= 0; offset--) {
     const day = new Date(end - offset * 86400000).toISOString().slice(0, 10);
     if (day >= firstDay) days.push(byDay.get(day) || { day, games: 0, change: null });
   }
@@ -90,15 +91,15 @@ export function recentActivity(buckets, firstDay, endDay) {
 }
 
 export function periodBars(buckets, cadence, compact = false) {
-  if (!buckets.some(b => b.games > 0 || Number.isFinite(b.change)))
-    return compact ? '<span class="quiet-empty">近 7 天暂无对局</span>' : '<p class="quiet-empty">当前范围暂无对局</p>';
+  if (!compact && !buckets.some(b => b.games > 0 || Number.isFinite(b.change)))
+    return '<p class="quiet-empty">当前范围暂无对局</p>';
 
   const changes = buckets.map(b => b.change).filter(Number.isFinite);
   const high = Math.max(0, ...changes), low = Math.max(0, ...changes.map(x => -x));
   // Both series share a zero line. Only the trophy axis extends below it.
   const above = low === 0 ? 4 : high === 0 ? 2 : Math.max(1, Math.min(3, Math.round(4 * high / (high + low))));
   const below = 4 - above;
-  const gameStep = integerTick(Math.max(...buckets.map(b => b.games)) / above);
+  const gameStep = integerTick(Math.max(0, ...buckets.map(b => b.games)) / above);
   const cupStep = integerTick(Math.max(high / above, below ? low / below : 0));
   const zero = above * 40;
   function axis(step, isCup) {
@@ -111,28 +112,42 @@ export function periodBars(buckets, cadence, compact = false) {
     return '<div aria-hidden="true" class="period-axis">' +
       (isCup && !changes.length ? "" : ticks.join("")) + '</div>';
   }
-  function bar(value, step, x, cls) {
+  function bar(value, step, x, cls, width = 19) {
     if (!Number.isFinite(value)) return "";
     const level = zero - value / step * 40;
-    if (value === 0) return '<line class="' + cls + '" x1="' + x + '" x2="' + (x + 19) +
+    if (value === 0) return '<line class="' + cls + '" x1="' + x + '" x2="' + (x + width) +
       '" y1="' + zero + '" y2="' + zero + '"/>';
     return '<rect class="' + cls + '" x="' + x + '" y="' + Math.min(zero, level) +
-      '" width="19" height="' + Math.abs(zero - level) + '" rx="1.5"/>';
+      '" width="' + width + '" height="' + Math.abs(zero - level) + '" rx="1.5"/>';
+  }
+  function bucketLabel(b) {
+    return (cadence === "week" ? "周起始 " : "") + esc(b.day) + " · " + num(b.games) + " 场 · " +
+      (Number.isFinite(b.change) ? "净杯 " + cupChange(b.change) : "净杯未知");
+  }
+  if (compact) {
+    const slotWidth = 50;
+    const slots = Array.from({ length: activityDays }, (_, i) => {
+      const b = buckets[i];
+      const group = '<g class="activity-slot" transform="translate(' + (i * slotWidth) + ' 0)"';
+      if (!b) return group + ' aria-hidden="true"></g>';
+      return group + ' role="img" aria-label="' + bucketLabel(b) + '">' +
+        (b.games ? bar(b.games, gameStep, 15, "games-bar", 8) : "") +
+        bar(b.change, cupStep, 27, "cups-bar", 8) + '</g>';
+    });
+    return '<svg class="activity-preview" role="group" aria-label="每日对局数与净杯" viewBox="0 -3 ' +
+      (slotWidth * activityDays) + ' 166" preserveAspectRatio="none">' + slots.join("") + '</svg>';
   }
   const groups = buckets.map(b => {
     const day = esc(b.day);
-    const label = (cadence === "week" ? "周起始 " : "") + day + " · " + num(b.games) + " 场 · " +
-      (Number.isFinite(b.change) ? "净杯 " + cupChange(b.change) : "净杯未知");
+    const label = bucketLabel(b);
     const content = '<svg viewBox="0 0 50 160" preserveAspectRatio="none" aria-hidden="true">' +
       bar(b.games, gameStep, 4, "games-bar") + bar(b.change, cupStep, 27, "cups-bar") +
       '</svg><time datetime="' + day + '">' + day.slice(5).replace("-", "/") + '</time>';
-    if (compact) return '<span class="period-group" role="img" aria-label="' + label + '">' + content + '</span>';
     return '<button type="button" class="period-group" data-tip-toggle aria-pressed="false" data-day="' + day +
       '" aria-label="' + label + '" data-tip="' + label + '">' + content + '</button>';
   }).join("");
   const columns = '<span class="period-groups" style="--groups:' + buckets.length +
     ';--zero:' + above * 25 + '%">' + groups + '</span>';
-  if (compact) return '<span class="activity-preview">' + columns + '</span>';
   return '<div class="period-chart"><div class="period-legend">' +
     '<span><i class="games-key"></i>对局数（左轴 · 场）</span>' +
     '<span><i class="cups-key"></i>对局净杯（右轴 · 杯）</span></div>' +

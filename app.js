@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=72b18a754115cec4";
-import { requestData, deviceNotes } from "./transport.js?v=72b18a754115cec4";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=72b18a754115cec4";
+import { teamPage, matchRanking, caseName } from "./team.js?v=d2bd05240bc36fb7";
+import { requestData, deviceNotes } from "./transport.js?v=d2bd05240bc36fb7";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=d2bd05240bc36fb7";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=72b18a754115cec4";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=72b18a754115cec4";
+} from "./combat.js?v=d2bd05240bc36fb7";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=d2bd05240bc36fb7";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -20,7 +20,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=72b18a754115cec4";
+} from "./routes.js?v=d2bd05240bc36fb7";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -58,7 +58,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=72b18a754115cec4")
+fetch("./media/catalog.json?v=d2bd05240bc36fb7")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -1928,10 +1928,15 @@ function activityTile(head, params) {
   const activity = recentActivity(days, firstDay, end && calendar.format(new Date(end)));
   const games = activity.reduce((sum, day) => sum + day.games, 0);
   const changes = activity.map(day => day.change).filter(Number.isFinite);
-  const net = changes.length ? cupChange(changes.reduce((sum, value) => sum + value, 0)) : "未知";
-  const summary = games ? '<span class="activity-summary">' +
-    '<span class="hub-reading"><i class="games-key"></i><strong>' + num(games) + '</strong><small>场</small></span>' +
-    '<span class="activity-net"><i class="cups-key"></i>净杯 <b>' + net + '</b></span></span>' : "";
+  const net = changes.length ? changes.reduce((sum, value) => sum + value, 0) : null;
+  function metric(key, label, value, unit) {
+    return '<span class="activity-stat"><span class="activity-label"><i class="' + key + '"></i>' +
+      label + '</span><span class="hub-reading"><strong>' + value + '</strong>' +
+      (unit ? '<small>' + unit + '</small>' : '') + '</span></span>';
+  }
+  const summary = '<span class="activity-summary">' +
+    metric("games-key", "对局数", num(games), "场") +
+    metric("cups-key", "对局净杯", net === 0 ? "+0" : signed(net), net === null ? "" : "杯") + '</span>';
   return link('<span class="activity-title">' + head + '<small>近 7 天</small></span>' +
     summary + periodBars(activity, "day", true), params, "hub-tile hub-wide metric-state");
 }

@@ -819,10 +819,10 @@ tr:last-child td {
 .period-group:focus-visible { outline-offset: -2px; }
 .period-group svg { width: min(88%, 76px); height: var(--plot-height); overflow: visible; }
 .period-group time { white-space: nowrap; }
-.period-group .games-bar { fill: var(--text); stroke: var(--text); }
-.period-group .cups-bar { fill: var(--signal); stroke: var(--trophy); }
-.period-group :is(rect, line) { vector-effect: non-scaling-stroke; }
-.period-group line { stroke-width: 2; }
+:is(.period-group, .activity-slot) .games-bar { fill: var(--text); stroke: var(--text); }
+:is(.period-group, .activity-slot) .cups-bar { fill: var(--signal); stroke: var(--trophy); }
+:is(.period-group, .activity-slot) :is(rect, line) { vector-effect: non-scaling-stroke; }
+:is(.period-group, .activity-slot) line { stroke-width: 2; }
 .dialog-head {
   display: flex;
   align-items: center;
