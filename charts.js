@@ -62,7 +62,10 @@ export function table(heads, rows, empty = "当前条件下暂无记录") {
         "</tbody></table></div>"
     : '<div class="blank">' + esc(empty) + "</div>";
 }
-export function chart(node, { points, kind, formatDate, unit, inspect }) {
+export function chart(
+  node,
+  { points, kind, formatDate, unit, inspect, interactive = true },
+) {
   const canvas = node.querySelector("canvas"),
     ctx = canvas.getContext("2d"),
     rate = kind === "winrate";
@@ -192,41 +195,43 @@ export function chart(node, { points, kind, formatDate, unit, inspect }) {
       ),
     );
   }
-  canvas.onpointerdown = (ev) => {
-    contact = ev.pointerId;
-    originX = ev.clientX;
-    originY = ev.clientY;
-    pick(ev);
-  };
-  canvas.onpointermove = (ev) => {
-    if (
-      ev.pointerType === "mouse" ||
-      (contact === ev.pointerId &&
-        Math.abs(ev.clientX - originX) >= Math.abs(ev.clientY - originY))
-    )
+  if (interactive) {
+    canvas.onpointerdown = (ev) => {
+      contact = ev.pointerId;
+      originX = ev.clientX;
+      originY = ev.clientY;
       pick(ev);
-  };
-  canvas.onpointerup = canvas.onpointercancel = () => {
-    contact = null;
-  };
-  canvas.onkeydown = (ev) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key)) return;
-    ev.preventDefault();
-    select(
-      ev.key === "Home"
-        ? 0
-        : ev.key === "End"
-          ? points.length - 1
-          : (active < 0 ? points.length - 1 : active) +
-            (ev.key === "ArrowLeft" ? -1 : 1),
-    );
-  };
+    };
+    canvas.onpointermove = (ev) => {
+      if (
+        ev.pointerType === "mouse" ||
+        (contact === ev.pointerId &&
+          Math.abs(ev.clientX - originX) >= Math.abs(ev.clientY - originY))
+      )
+        pick(ev);
+    };
+    canvas.onpointerup = canvas.onpointercancel = () => {
+      contact = null;
+    };
+    canvas.onkeydown = (ev) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key)) return;
+      ev.preventDefault();
+      select(
+        ev.key === "Home"
+          ? 0
+          : ev.key === "End"
+            ? points.length - 1
+            : (active < 0 ? points.length - 1 : active) +
+              (ev.key === "ArrowLeft" ? -1 : 1),
+      );
+    };
+  }
   canvas.setAttribute(
     "aria-label",
     unit +
       "趋势" +
       (rate ? "，横轴为对局序号" : "") +
-      "，横向滑动或使用左右方向键查看各点",
+      (interactive ? "，横向滑动或使用左右方向键查看各点" : ""),
   );
   draw();
   const observer = new ResizeObserver(draw);

@@ -4,11 +4,11 @@ let python;
 async function init({feed, root, changes}) {
   python = await loadPyodide({indexURL:new URL("./runtime/",self.location).href});
   await python.loadPackage(["sqlite3","tzdata"]);
-  const zip = await fetch("./analysis.zip?v=90edaa8f0c6a442d");
+  const zip = await fetch("./analysis.zip?v=1bfd57f4fadf3302");
   if (!zip.ok) throw Error("分析模块加载失败");
   python.unpackArchive(await zip.arrayBuffer(),"zip",{extractDir:"/home/pyodide"});
   python.globals.set("player_tag",feed.tag);
-  const source = await fetch("./browser.py?v=90edaa8f0c6a442d");
+  const source = await fetch("./browser.py?v=1bfd57f4fadf3302");
   await python.runPythonAsync(await source.text());
   const load = python.globals.get("import_shard");
   try {
