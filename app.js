@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=c7178c2f2f2e7b1d";
-import { requestData, deviceNotes } from "./transport.js?v=c7178c2f2f2e7b1d";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=c7178c2f2f2e7b1d";
+import { teamPage, matchRanking, caseName } from "./team.js?v=60fa1cc8dfce30cd";
+import { requestData, deviceNotes } from "./transport.js?v=60fa1cc8dfce30cd";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, table } from "./charts.js?v=60fa1cc8dfce30cd";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=c7178c2f2f2e7b1d";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=c7178c2f2f2e7b1d";
+} from "./combat.js?v=60fa1cc8dfce30cd";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=60fa1cc8dfce30cd";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 import {
@@ -19,7 +19,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=c7178c2f2f2e7b1d";
+} from "./routes.js?v=60fa1cc8dfce30cd";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -57,7 +57,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=c7178c2f2f2e7b1d")
+fetch("./media/catalog.json?v=60fa1cc8dfce30cd")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -839,57 +839,16 @@ function timeline(key, title, kind, unit, current) {
 }
 function recent(rows) {
   if (!rows.length) return blank("此时段还没有符合条件的对局");
-  let day = "";
-  return (
-    '<div class="battle-list">' +
-    rows
-      .map((b) => {
-        const d = new Intl.DateTimeFormat("zh-CN", {
-          timeZone: q.tz,
-          month: "long",
-          day: "numeric",
-          weekday: "short",
-        }).format(new Date(b.played_at));
-        const head =
-          view === "battles" && day !== d
-            ? '<h3 class="day-heading">' + e(d) + "</h3>"
-            : "";
-        day = d;
-        const result =
-            results[b.result] ||
-            (b.placement ? "第 " + b.placement + " 名" : "赛果未知"),
-          tone =
-            b.result === "victory"
-              ? "positive"
-              : b.result === "defeat"
-                ? "negative"
-                : "";
-        return (
-          head +
-          '<button class="battle-row match" data-id="' +
-          e(b.played_at) +
-          '">' +
-          art(b.brawler_id, heroName(b.brawler_name, b.brawler_id)) +
-          '<span class="row-body"><b>' +
-          e(heroName(b.brawler_name, b.brawler_id)) +
-          " <span>· " +
-          e(mode(b.mode)) +
-          "</span></b><small>" +
-          e(date(b.played_at, true)) +
-          " · " +
-          e(b.map || "地图未知") +
-          '</small></span><span class="row-tail"><b class="' +
-          tone +
-          '">' +
-          e(result) +
-          "</b><small>" +
-          signed(b.trophy_change) +
-          ' 杯</small></span><span class="chev">›</span></button>'
-        );
-      })
-      .join("") +
-    "</div>"
-  );
+  const dayLabel = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: q.tz, month: "long", day: "numeric", weekday: "short",
+  });
+  let previousDay;
+  return '<div class="battle-list">' + rows.map(b => {
+    const day = dayLabel.format(new Date(b.played_at));
+    const heading = day === previousDay ? "" : '<h3 class="day-heading">' + e(day) + "</h3>";
+    previousDay = day;
+    return heading + matchRow(b, true);
+  }).join("") + "</div>";
 }
 function todayData(metric) {
   const daily = D?.["today_" + metric];
@@ -897,6 +856,7 @@ function todayData(metric) {
 }
 function todayChangeLabel(metric, unit) {
   const change = todayData(metric)?.change;
+  if (unit === "杯") return "今日 " + cupChange(change);
   return Number.isFinite(change)
     ? "今日 " + signed(change) + " " + unit
     : "今日 —";
@@ -1700,7 +1660,7 @@ function activityView() {
           ? "right:50%;background:var(--negative)"
           : "left:50%;background:var(--positive)") +
         '"></i></span> ' +
-        signed(v);
+        cupChange(v);
   return (
     panel(
       "对局量与杯变",
@@ -1714,7 +1674,7 @@ function activityView() {
             v.day,
             v.games,
             changeBar(v.change),
-            signed(v.snapshot),
+            cupChange(v.snapshot),
           ]),
         ) +
         caption("对局净杯按有杯变字段的比赛相加。快照差额取同周期末值减首值。"),
@@ -1938,7 +1898,7 @@ function analysisTile({
             timestamps[0] +
             (rangeChange == null
               ? ""
-              : "<span>区间 " + signed(rangeChange) + " 杯</span>") +
+              : "<span>区间 " + cupChange(rangeChange) + "</span>") +
             (timestamps[1] || "") +
             "</span>"
           : ""),
@@ -2116,46 +2076,28 @@ function filterContext(showHero = true) {
         '</span><button id="clearContext">清除条件</button></div>'
     : "";
 }
+function matchRow(b, showHero) {
+  const outcome = results[b.result] || (b.placement ? "第 " + b.placement + " 名" : "赛果未知");
+  const tone = b.result === "victory" ? "positive" : b.result === "defeat" ? "negative" : "neutral";
+  const modeName = e(mode(b.mode));
+  const mapName = e(b.map || "地图未知");
+  const name = heroName(b.brawler_name, b.brawler_id);
+  const when = date(b.played_at, true);
+  return (
+    '<button class="log-match match" data-id="' + e(b.played_at) + '">' +
+    '<span class="match-stamp" title="' + e(showHero ? when + " · " + name : when) + '">' +
+    (showHero ? art(b.brawler_id, name, "match-portrait") : "") +
+    '<time datetime="' + e(b.played_at) + '">' + e(when.slice(-5)) + '</time></span>' +
+    '<span class="row-body"><b class="match-heading ' + tone + '">' +
+    '<span class="match-mode" title="' + modeName + '">' + modeName + '</span>' +
+    '<span class="match-result">· ' + e(outcome) + '</span></b>' +
+    '<small class="match-map" title="' + mapName + '">' + mapName + '</small></span>' +
+    '<span class="row-tail">' + battleCupChange(b) + '</span>' +
+    '<span class="chev" aria-hidden="true">›</span></button>'
+  );
+}
 function sessionRows(rows, s) {
-  return rows
-    .map((b) => {
-      const different = [
-        !s.brawler && heroName(b.brawler_name, b.brawler_id),
-        !s.mode && mode(b.mode),
-        !s.map && b.map,
-      ].filter(Boolean);
-      const clock = new Intl.DateTimeFormat("zh-CN", {
-        timeZone: q.tz,
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23",
-      }).format(new Date(b.played_at));
-      return (
-        '<button class="log-match match" data-id="' +
-        e(b.played_at) +
-        '"><time>' +
-        clock +
-        '</time><span class="row-body"><b class="' +
-        (b.result === "victory"
-          ? "positive"
-          : b.result === "defeat"
-            ? "negative"
-            : "neutral") +
-        '">' +
-        e(
-          results[b.result] ||
-            (b.placement ? "第 " + b.placement + " 名" : "赛果未知"),
-        ) +
-        "</b>" +
-        (different.length
-          ? "<small>" + e(different.join(" · ")) + "</small>"
-          : "") +
-        '</span><span class="row-tail">' +
-        signed(b.trophy_change) +
-        ' 杯</span><span class="chev">›</span></button>'
-      );
-    })
-    .join("");
+  return rows.map(b => matchRow(b, !s.brawler)).join("");
 }
 function sessionTime(s, withinDay = false) {
   const start = date(s.start, true),
@@ -2169,14 +2111,15 @@ function sessionTime(s, withinDay = false) {
   );
 }
 function sessionTrophy(s) {
-  const change = s.trophy_change;
+  const allTrophyDefeats = q.queue === "trophy" && s.games > 0 && s.l === s.games;
+  const change = s.trophy_change ?? (allTrophyDefeats ? 0 : null);
   return change == null
     ? ""
     : '<b class="session-cups ' +
         changeTone(change) +
         '">' +
-        signed(change) +
-        " 杯</b>";
+        cupChange(change) +
+        "</b>";
 }
 function sessionMeta(s) {
   return (
@@ -2516,8 +2459,8 @@ async function detail(id) {
       '">' +
       e(outcome) +
       "</strong><span>" +
-      signed(b.trophy_change) +
-      ' 杯</span></div><p class="caption">' +
+      battleCupChange(b) +
+      '</span></div><p class="caption">' +
       e(mode(b.mode)) +
       " · " +
       e(b.map || "地图未知") +

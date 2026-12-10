@@ -12,6 +12,13 @@ export const num = (v) =>
     : "—";
 export const pct = (v) => (Number.isFinite(v) ? v.toFixed(1) + "%" : "—");
 export const signed = (v) => (v == null ? "—" : (v > 0 ? "+" : "") + num(v));
+export const cupChange = (value) =>
+  Number.isFinite(value) ? (value === 0 ? "+0" : signed(value)) + "杯" : "—";
+export function battleCupChange(battle) {
+  const trophyDefeat = battle.result === "defeat" &&
+    (battle.kind === "ranked" || battle.queue === "trophy");
+  return cupChange(battle.trophy_change ?? (trophyDefeat ? 0 : null));
+}
 export const icons = {
   home: "M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10",
   analysis: "M4 20V5m0 15h16 M7 14l4-5 4 2 5-7",
