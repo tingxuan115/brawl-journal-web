@@ -66,137 +66,92 @@ export function chart(
   node,
   { points, kind, formatDate, unit, inspect, interactive = true },
 ) {
-  const canvas = node.querySelector("canvas"),
-    ctx = canvas.getContext("2d"),
-    rate = kind === "winrate";
-  let active = -1,
-    coords = [],
-    contact = null,
-    originX = 0,
-    originY = 0;
+  const plot = node.querySelector(".trend-plot");
+  const rate = kind === "winrate";
+  plot.style.color = `var(--${kind})`;
+  plot.innerHTML = `
+    <text visibility="hidden"></text>
+    <g class="chart-axes" fill="var(--muted)"></g>
+    <path class="chart-series" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+    <g class="chart-dots" fill="currentColor"></g>
+    <line class="chart-cursor" stroke="var(--muted)" visibility="hidden"/>
+    <g class="chart-point">
+      <circle r="7" fill="currentColor" opacity=".16"/>
+      <circle r="4" fill="var(--signal)" stroke="var(--on-signal)" stroke-width="1.5"/>
+    </g>`;
+  const probe = plot.querySelector("text");
+  const axes = plot.querySelector(".chart-axes");
+  const series = plot.querySelector(".chart-series");
+  const dots = plot.querySelector(".chart-dots");
+  const cursor = plot.querySelector(".chart-cursor");
+  const point = plot.querySelector(".chart-point");
+  let active = -1, coords = [], contact = null, originX = 0, originY = 0;
+
+  function markSelection() {
+    if (!coords.length) return;
+    const [x, y] = coords[active < 0 ? coords.length - 1 : active];
+    point.setAttribute("transform", `translate(${x} ${y})`);
+    cursor.setAttribute("x1", x);
+    cursor.setAttribute("x2", x);
+    cursor.setAttribute("visibility", active < 0 ? "hidden" : "visible");
+  }
   function draw() {
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight;
+    const w = plot.clientWidth, h = plot.clientHeight;
     if (!w || !h || !points.length) return;
-    const dpr = devicePixelRatio || 1;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.scale(dpr, dpr);
-    const tokens = getComputedStyle(canvas),
-      color = (k) => tokens.getPropertyValue("--" + k).trim();
-    const values = points.map((p) => p.value),
-      min = Math.min(...values),
-      max = Math.max(...values);
-    const pad = Math.max(2, Math.ceil((max - min) * 0.14)),
-      lo = rate ? 0 : Math.max(0, min - pad),
-      hi = rate ? 100 : max + pad;
-    ctx.font = "11px " + tokens.fontFamily;
-    const left = Math.max(38, ctx.measureText(num(hi)).width + 10),
-      right = w - 9,
-      top = 10,
-      bottom = h - 25;
+    plot.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    const values = points.map(p => p.value);
+    const min = Math.min(...values), max = Math.max(...values);
+    const pad = Math.max(2, Math.ceil((max - min) * 0.14));
+    const lo = rate ? 0 : Math.max(0, min - pad), hi = rate ? 100 : max + pad;
+    probe.textContent = rate ? "100%" : num(hi);
+    const left = Math.max(38, Math.ceil(probe.getComputedTextLength()) + 10);
+    const right = w - 9, top = 10, bottom = h - 25;
+    const ticks = [];
     const intervals = rate && interactive ? 4 : 2;
     for (let i = 0; i <= intervals; i++) {
-      const f = i / intervals,
-        y = bottom - (bottom - top) * f;
-      ctx.strokeStyle = color("grid");
-      ctx.lineWidth = 1;
-      ctx.setLineDash(rate && f === 0.5 ? [3, 4] : []);
-      ctx.beginPath();
-      ctx.moveTo(left, y);
-      ctx.lineTo(right, y);
-      ctx.stroke();
-      ctx.textAlign = "right";
-      ctx.fillStyle = color("muted");
-      ctx.fillText(
-        rate ? f * 100 + "%" : num(Math.round(lo + (hi - lo) * f)),
-        left - 7,
-        y + 3,
-      );
+      const f = i / intervals, y = bottom - (bottom - top) * f;
+      const dash = rate && f === 0.5 ? ' stroke-dasharray="3 4"' : "";
+      const label = rate ? f * 100 + "%" : num(Math.round(lo + (hi - lo) * f));
+      ticks.push(`<line x1="${left}" x2="${right}" y1="${y}" y2="${y}" stroke="var(--grid)"${dash}/>
+        <text x="${left - 7}" y="${y + 3}" text-anchor="end">${esc(label)}</text>`);
     }
-    const xs = points.map((p) => (rate ? p.i : Date.parse(p.t))),
-      span = xs.at(-1) - xs[0];
+    const xs = points.map(p => rate ? p.i : Date.parse(p.t));
+    const span = xs.at(-1) - xs[0];
     coords = points.map((p, i) => [
-      span
-        ? left + ((right - left) * (xs[i] - xs[0])) / span
-        : (left + right) / 2,
-      bottom - ((bottom - top) * (p.value - lo)) / (hi - lo),
+      span ? left + (right - left) * (xs[i] - xs[0]) / span : (left + right) / 2,
+      bottom - (bottom - top) * (p.value - lo) / (hi - lo),
     ]);
     const maxTicks = w < 500 ? 3 : 5;
-    const ticks = span ? (rate ? Math.min(maxTicks, span + 1) : maxTicks) : 1;
-    const dayLabel = !rate && span >= Math.max(1, ticks - 1) * 86400000;
-    ctx.fillStyle = color("muted");
-    for (let i = 0; i < ticks; i++) {
-      const f = ticks === 1 ? 0.5 : i / (ticks - 1),
-        x = left + (right - left) * f,
-        v = xs[0] + span * f;
-      ctx.textAlign =
-        ticks === 1
-          ? "center"
-          : i === 0
-            ? "left"
-            : i === ticks - 1
-              ? "right"
-              : "center";
-      ctx.fillText(
-        rate
-          ? "第 " + num(Math.round(v)) + " 局"
-          : dayLabel
-            ? formatDate(v).slice(0, 5)
-            : formatDate(v).slice(-5),
-        x,
-        h - 5,
-      );
+    const count = span ? (rate ? Math.min(maxTicks, span + 1) : maxTicks) : 1;
+    const dayLabel = !rate && span >= Math.max(1, count - 1) * 86400000;
+    for (let i = 0; i < count; i++) {
+      const f = count === 1 ? 0.5 : i / (count - 1);
+      const x = left + (right - left) * f, v = xs[0] + span * f;
+      const anchor = count === 1 ? "middle" : i === 0 ? "start" : i === count - 1 ? "end" : "middle";
+      const label = rate ? "第 " + num(Math.round(v)) + " 局"
+        : dayLabel ? formatDate(v).slice(0, 5) : formatDate(v).slice(-5);
+      ticks.push(`<text x="${x}" y="${h - 5}" text-anchor="${anchor}">${esc(label)}</text>`);
     }
-    ctx.setLineDash([]);
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = color(kind);
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    coords.forEach(([x, y], i) => {
-      if (
-        !i ||
-        points[i].gap ||
-        points[i].season !== points[i - 1].season ||
-        (!rate && xs[i] - xs[i - 1] > 129600000)
-      )
-        ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    const i = active < 0 ? points.length - 1 : active,
-      [x, y] = coords[i];
-    if (active >= 0) {
-      ctx.strokeStyle = color("muted");
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, top);
-      ctx.lineTo(x, bottom);
-      ctx.stroke();
-    }
-    ctx.fillStyle = color(kind);
-    ctx.globalAlpha = 0.16;
-    ctx.beginPath();
-    ctx.arc(x, y, 7, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = color("signal");
-    ctx.strokeStyle = color("on-signal");
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(x, y, 4, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.stroke();
+    axes.innerHTML = ticks.join("");
+    const starts = points.map((p, i) => i === 0 || p.gap ||
+      p.season !== points[i - 1].season || (!rate && xs[i] - xs[i - 1] > 129600000));
+    series.setAttribute("d", coords.map(([x, y], i) => `${starts[i] ? "M" : "L"}${x} ${y}`).join(" "));
+    dots.innerHTML = coords.map(([x, y], i) =>
+      starts[i] && (i === coords.length - 1 || starts[i + 1]) ? `<circle cx="${x}" cy="${y}" r="2"/>` : ""
+    ).join("");
+    cursor.setAttribute("y1", top);
+    cursor.setAttribute("y2", bottom);
+    markSelection();
   }
   function select(i) {
     if (!points.length) return;
     active = Math.max(0, Math.min(points.length - 1, i));
-    draw();
+    markSelection();
     inspect(points[active]);
   }
   function pick(ev) {
     if (!coords.length) return;
-    const x = ev.clientX - canvas.getBoundingClientRect().left;
+    const x = ev.clientX - plot.getBoundingClientRect().left;
     select(
       coords.reduce(
         (best, p, i) =>
@@ -206,13 +161,13 @@ export function chart(
     );
   }
   if (interactive) {
-    canvas.onpointerdown = (ev) => {
+    plot.onpointerdown = (ev) => {
       contact = ev.pointerId;
       originX = ev.clientX;
       originY = ev.clientY;
       pick(ev);
     };
-    canvas.onpointermove = (ev) => {
+    plot.onpointermove = (ev) => {
       if (
         ev.pointerType === "mouse" ||
         (contact === ev.pointerId &&
@@ -220,10 +175,10 @@ export function chart(
       )
         pick(ev);
     };
-    canvas.onpointerup = canvas.onpointercancel = () => {
+    plot.onpointerup = plot.onpointercancel = () => {
       contact = null;
     };
-    canvas.onkeydown = (ev) => {
+    plot.onkeydown = (ev) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key)) return;
       ev.preventDefault();
       select(
@@ -236,7 +191,7 @@ export function chart(
       );
     };
   }
-  canvas.setAttribute(
+  plot.setAttribute(
     "aria-label",
     unit +
       "趋势" +
@@ -245,6 +200,6 @@ export function chart(
   );
   draw();
   const observer = new ResizeObserver(draw);
-  observer.observe(canvas);
+  observer.observe(plot);
   return () => observer.disconnect();
 }

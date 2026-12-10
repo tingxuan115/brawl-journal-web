@@ -1,5 +1,5 @@
-import { esc as e, num, pct } from "./charts.js?v=ddffefee5b7eaf69";
-import { choiceField } from "./choices.js?v=ddffefee5b7eaf69";
+import { esc as e, num, pct } from "./charts.js?v=8725051cd16acc82";
+import { choiceField } from "./choices.js?v=8725051cd16acc82";
 
 const rankNames = { 1: "第一", 2: "第二", 3: "第三", tie: "并列" };
 const seriesNames = {
@@ -438,7 +438,7 @@ export function teamPage(
     "</details>"
   );
 }
-export function matchRanking(players) {
+export function matchRanking(players, heroName) {
   if (!players?.length) return "";
   const mine = players.find((p) => p.side === "我");
   if (!mine) return "";
@@ -474,7 +474,7 @@ export function matchRanking(players) {
           (p.tied ? "并列 " : "") +
           p.rank +
           "</span><span>" +
-          e(p.brawler || "未知") +
+          e(heroName(p.brawler)) +
           "<small>" +
           p.side +
           (p.star ? " · 官方明星" : "") +

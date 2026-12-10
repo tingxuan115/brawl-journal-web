@@ -105,7 +105,7 @@ a:focus-visible,
 select:focus-visible,
 input:focus-visible,
 summary:focus-visible,
-canvas:focus-visible,
+.trend-plot:focus-visible,
 textarea:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -467,13 +467,21 @@ textarea {
   position: relative;
   margin-top: 8px;
 }
-.plot canvas {
+.plot .trend-plot {
   width: 100%;
   height: 210px;
   display: block;
+  font-size: 11px;
   touch-action: pan-y;
 }
-.mainplot canvas {
+.trend-plot > * {
+  pointer-events: none;
+}
+.symbol-library {
+  position: absolute;
+  pointer-events: none;
+}
+.mainplot .trend-plot {
   height: 265px;
 }
 .emptyplot {

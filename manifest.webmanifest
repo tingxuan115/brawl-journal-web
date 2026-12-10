@@ -9,12 +9,17 @@
   "theme_color": "#22231f",
   "icons": [
     {
-      "src": "./media/app-192.png?v=ddffefee5b7eaf69",
+      "src": "./favicon.svg?v=8725051cd16acc82",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./media/app-192.png?v=8725051cd16acc82",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "./media/app-512.png?v=ddffefee5b7eaf69",
+      "src": "./media/app-512.png?v=8725051cd16acc82",
       "sizes": "512x512",
       "type": "image/png"
     }

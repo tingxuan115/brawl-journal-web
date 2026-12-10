@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=ddffefee5b7eaf69";
-import { requestData, deviceNotes } from "./transport.js?v=ddffefee5b7eaf69";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=ddffefee5b7eaf69";
+import { teamPage, matchRanking, caseName } from "./team.js?v=8725051cd16acc82";
+import { requestData, deviceNotes } from "./transport.js?v=8725051cd16acc82";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=8725051cd16acc82";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=ddffefee5b7eaf69";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=ddffefee5b7eaf69";
+} from "./combat.js?v=8725051cd16acc82";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=8725051cd16acc82";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 import {
@@ -19,7 +19,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=ddffefee5b7eaf69";
+} from "./routes.js?v=8725051cd16acc82";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -57,42 +57,134 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=ddffefee5b7eaf69")
+fetch("./media/catalog.json?v=8725051cd16acc82")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
     if (D && !$("drawer").open) render(true);
   })
   .catch(() => {});
-const cnNames = {
-  EDGAR: "埃德加",
-  SHELLY: "雪莉",
-  NITA: "妮塔",
-  SPIKE: "斯派克",
-  MAX: "麦克斯",
-  PIPER: "佩佩",
-  COLT: "柯尔特",
-  BULL: "公牛",
-  BROCK: "布洛克",
-  JESSIE: "杰西",
-  DYNAMIKE: "爆破麦克",
-  BO: "阿渤",
-  GIGI: "吉吉",
-  MORTIS: "莫提斯",
-  CROW: "黑鸦",
-  LEON: "里昂",
-  FRANK: "弗兰肯",
-  EMZ: "艾魅",
+// Game build 70.648: character InstanceID and its EN/CN localization key.
+const brawlerNames = {
+  16000000: ["SHELLY", "雪莉"],
+  16000001: ["COLT", "柯尔特"],
+  16000002: ["BULL", "公牛"],
+  16000003: ["BROCK", "布洛克"],
+  16000004: ["RICO", "瑞科"],
+  16000005: ["SPIKE", "斯派克"],
+  16000006: ["BARLEY", "巴利"],
+  16000007: ["JESSIE", "杰西"],
+  16000008: ["NITA", "妮塔"],
+  16000009: ["DYNAMIKE", "爆破麦克"],
+  16000010: ["EL PRIMO", "艾尔·普里莫"],
+  16000011: ["MORTIS", "莫提斯"],
+  16000012: ["CROW", "黑鸦"],
+  16000013: ["POCO", "波克"],
+  16000014: ["BO", "阿渤"],
+  16000015: ["PIPER", "佩佩"],
+  16000016: ["PAM", "帕姆"],
+  16000017: ["TARA", "塔拉"],
+  16000018: ["DARRYL", "达里尔"],
+  16000019: ["PENNY", "潘妮"],
+  16000020: ["FRANK", "弗兰肯"],
+  16000021: ["GENE", "吉恩"],
+  16000022: ["TICK", "迪克"],
+  16000023: ["LEON", "里昂"],
+  16000024: ["ROSA", "罗莎"],
+  16000025: ["CARL", "卡尔"],
+  16000026: ["BIBI", "比比"],
+  16000027: ["8-BIT", "8比特"],
+  16000028: ["SANDY", "沙迪"],
+  16000029: ["BEA", "贝亚"],
+  16000030: ["EMZ", "艾魅"],
+  16000031: ["MR. P", "P先生"],
+  16000032: ["MAX", "麦克斯"],
+  16000034: ["JACKY", "雅琪"],
+  16000035: ["GALE", "格尔"],
+  16000036: ["NANI", "纳妮"],
+  16000037: ["SPROUT", "芽芽"],
+  16000038: ["SURGE", "瑟奇"],
+  16000039: ["COLETTE", "科莱特"],
+  16000040: ["AMBER", "琥珀"],
+  16000041: ["LOU", "小罗"],
+  16000042: ["BYRON", "拜伦"],
+  16000043: ["EDGAR", "艾德加"],
+  16000044: ["RUFFS", "拉夫"],
+  16000045: ["STU", "斯图"],
+  16000046: ["BELLE", "贝尔"],
+  16000047: ["SQUEAK", "史魁克"],
+  16000048: ["GROM", "格罗姆"],
+  16000049: ["BUZZ", "巴兹"],
+  16000050: ["GRIFF", "格里夫"],
+  16000051: ["ASH", "阿拾"],
+  16000052: ["MEG", "梅格"],
+  16000053: ["LOLA", "萝拉"],
+  16000054: ["FANG", "阿方"],
+  16000056: ["EVE", "伊芙"],
+  16000057: ["JANET", "珍妮特"],
+  16000058: ["BONNIE", "邦妮"],
+  16000059: ["OTIS", "奥蒂斯"],
+  16000060: ["SAM", "山姆"],
+  16000061: ["GUS", "格斯"],
+  16000062: ["BUSTER", "巴斯特"],
+  16000063: ["CHESTER", "切斯特"],
+  16000064: ["GRAY", "戈雷"],
+  16000065: ["MANDY", "曼迪"],
+  16000066: ["R-T", "阿尔缇"],
+  16000067: ["WILLOW", "薇洛"],
+  16000068: ["MAISIE", "麦茜"],
+  16000069: ["HANK", "汉克"],
+  16000070: ["CORDELIUS", "科迪琉斯"],
+  16000071: ["DOUG", "道格"],
+  16000072: ["PEARL", "珀尔"],
+  16000073: ["CHUCK", "查克"],
+  16000074: ["CHARLIE", "查莉"],
+  16000075: ["MICO", "米科"],
+  16000076: ["KIT", "凯特"],
+  16000077: ["LARRY & LAWRIE", "拉里和劳里"],
+  16000078: ["MELODIE", "麦乐迪"],
+  16000079: ["ANGELO", "安吉洛"],
+  16000080: ["DRACO", "德拉科"],
+  16000081: ["LILY", "莉莉"],
+  16000082: ["BERRY", "拜瑞"],
+  16000083: ["CLANCY", "克兰西"],
+  16000084: ["MOE", "阿萌"],
+  16000085: ["KENJI", "健次"],
+  16000086: ["SHADE", "谢德"],
+  16000087: ["JUJU", "珠珠"],
+  16000088: ["BUZZ LIGHTYEAR", "巴斯光年"],
+  16000089: ["MEEPLE", "谜宝"],
+  16000090: ["OLLIE", "奥利"],
+  16000091: ["LUMI", "露米"],
+  16000092: ["FINX", "芬克斯"],
+  16000093: ["JAE-YONG", "载勇"],
+  16000094: ["KAZE", "风姬"],
+  16000095: ["ALLI", "鳄梨"],
+  16000096: ["TRUNK", "桩"],
+  16000097: ["MINA", "蜜娜"],
+  16000098: ["ZIGGY", "兹奇"],
+  16000099: ["PIERCE", "皮尔斯"],
+  16000100: ["GIGI", "琪琪"],
+  16000101: ["GLOWY", "格鲁伊"],
+  16000102: ["SIRIUS", "西里乌斯"],
+  16000103: ["NAJIA", "娜吉亚"],
+  16000104: ["DAMIAN", "达米安"],
+  16000105: ["STARR NOVA", "丝塔诺娃"],
+  16000106: ["BOLT", "博尔特"],
+  16000107: ["NORI", "阿宪"],
+  16000108: ["WENDY", "温蒂"],
+  16000109: ["COSMO", "科斯莫"],
+  16000110: ["VINCE", "文斯"],
+  16000111: ["THUNDER FROGS", "雷电蛙"],
+  16000112: ["REY", "雷伊"],
+  16000113: ["RUBY", "露比"],
 };
-function heroName(name) {
+const brawlerNamesByEnglish = new Map(Object.values(brawlerNames));
+function heroName(name, id) {
   return (
-    cnNames[name] ||
-    (name &&
-      name.replace(
-        /\b[A-Z]{3,}\b/g,
-        (word) => word[0] + word.slice(1).toLowerCase(),
-      )) ||
-    "未知英雄"
+    brawlerNames[id]?.[1] ||
+    brawlerNamesByEnglish.get(String(name || "").trim().toUpperCase()) ||
+    (/\p{Script=Han}/u.test(name || "") ? name : "未知英雄")
   );
 }
 function art(key, label, cls = "portrait") {
@@ -120,6 +212,12 @@ const mapImages = {
   "gemGrab|Don't Leaf Me": "15001388",
   "hotZone|Framework": "15001381",
 };
+function modeArt(key, cls) {
+  if (key !== "gemGrab" && key !== "hotZone")
+    return '<span aria-hidden="true" class="' + cls + ' neutral-art">' + icon("pool") + '</span>';
+  return '<svg class="' + cls + '" role="img" aria-label="' + e(mode(key)) +
+    '"><use width="100%" height="100%" href="#mode-' + key + '"/></svg>';
+}
 function tier(v) {
   if (!v) return "暂无段位";
   return String(v).replace(
@@ -297,7 +395,7 @@ function date(t, short = false) {
   }).format(new Date(t));
 }
 const mode = (k) => modes[k] || k || "未知模式",
-  hero = (id) => heroName(D.names[id] || id);
+  hero = (id) => heroName(D.names?.[id], id);
 const wld = (s) => [s.w, s.l, s.d].map(num).join(" / ");
 const reliability = (n) =>
   n < 10 ? "样本不足" : n < 30 ? "低样本" : n < 100 ? "可参考" : "样本较充足";
@@ -388,7 +486,7 @@ function filterSheet() {
     choiceField(label, items, q[key] || "", { name: key });
   const heroes = [
     ["", "全部英雄"],
-    ...Object.entries(D.names).map(([k, v]) => [k, heroName(v)]),
+    ...Object.entries(D.names).map(([k, v]) => [k, heroName(v, k)]),
   ];
   modal(
     "筛选",
@@ -556,9 +654,9 @@ function plotHTML(
     index +
     '"><div class="plot ' +
     (compact ? "compact-plot" : big ? "mainplot" : "") +
-    '"><canvas role="img"' +
+    '"><svg class="trend-plot" role="img"' +
     (compact ? "" : ' tabindex="0"') +
-    "></canvas></div>" +
+    "></svg></div>" +
     readout +
     "</div>"
   );
@@ -771,9 +869,9 @@ function recent(rows) {
           '<button class="battle-row match" data-id="' +
           e(b.played_at) +
           '">' +
-          art(b.brawler_id, heroName(b.brawler_name)) +
+          art(b.brawler_id, heroName(b.brawler_name, b.brawler_id)) +
           '<span class="row-body"><b>' +
-          e(heroName(b.brawler_name)) +
+          e(heroName(b.brawler_name, b.brawler_id)) +
           " <span>· " +
           e(mode(b.mode)) +
           "</span></b><small>" +
@@ -866,12 +964,12 @@ function homePerformance() {
 }
 function sessionsHeading(s) {
   return (
-    [s.brawler_name && heroName(s.brawler_name), s.mode && mode(s.mode), s.map]
+    [s.brawler_name && heroName(s.brawler_name, s.brawler), s.mode && mode(s.mode), s.map]
       .filter(Boolean)
       .join(" · ") ||
     (s.heroes || [])
       .slice(0, 2)
-      .map((h) => heroName(h.name))
+      .map((h) => heroName(h.name, h.id))
       .join("、") ||
     "游戏活动"
   );
@@ -907,7 +1005,7 @@ function sessionAvatar(s) {
       "</span>"
     );
   const names = list
-    .map((h) => heroName(h.name) + (h.games ? " " + h.games + " 场" : ""))
+    .map((h) => heroName(h.name, h.id) + (h.games ? " " + h.games + " 场" : ""))
     .join("、");
   return (
     '<span class="session-mosaic mosaic-' +
@@ -950,9 +1048,11 @@ function scoreboardHero(hero) {
   if (!hero?.id || !media.size) return "";
   const model = "model-" + hero.id;
   const key = media.has(model) ? model : String(hero.id);
-  const name = heroName(hero.name);
-  if (media.has(key)) return art(key, "最近一场使用的英雄 · " + name, "scoreboard-hero");
-  return '<span class="scoreboard-hero hero-fallback">' + e(name) + '</span>';
+  const name = heroName(hero.name, hero.id);
+  if (!media.has(key)) return '<span class="cover-brawler hero-fallback">' + e(name) + '</span>';
+  return '<figure class="cover-brawler">' +
+    art(key, "最近一场使用的英雄 · " + name, "scoreboard-hero") +
+    '<figcaption aria-hidden="true">' + e(name) + '</figcaption></figure>';
 }
 // An already-running local server may still return the previous summary format.
 async function lastLocalBrawler(data, signal) {
@@ -1458,7 +1558,6 @@ function mapsView() {
   let list = D.maps.filter((s) => s.n >= minN);
   if (mapSort === "rate")
     list = list.filter((s) => s.n >= 10).sort((a, b) => b.rate - a.rate);
-  const mId = (m) => ({ gemGrab: "48000000", hotZone: "48000017" })[m];
   return (
     panel(
       "模式表现",
@@ -1466,7 +1565,7 @@ function mapsView() {
         D.modes
           .map((s) =>
             link(
-              art("mode-" + mId(s.mode), mode(s.mode), "mode-art") +
+              modeArt(s.mode, "mode-art") +
                 '<span class="row-body"><b>' +
                 e(mode(s.mode)) +
                 "</b><small>" +
@@ -1514,11 +1613,7 @@ function mapsView() {
             return link(
               (key
                 ? art(key, s.map, "map-art")
-                : art(
-                    "mode-" + mId(s.mode),
-                    mode(s.mode),
-                    "map-art fallback",
-                  )) +
+                : modeArt(s.mode, "map-art fallback")) +
                 "<div><small>" +
                 e(mode(s.mode)) +
                 "</small><b>" +
@@ -1923,7 +2018,7 @@ function analysisHome() {
         title: "英雄表现",
         params: { view: "heroes" },
         symbol: "pool",
-        ...performanceReading(best, "最佳英雄", heroName(best?.brawler_name)),
+        ...performanceReading(best, "最佳英雄", heroName(best?.brawler_name, best?.brawler)),
         portrait: best ? art(best.brawler, "", "tile-mini-portrait") : "",
       },
       {
@@ -1936,7 +2031,7 @@ function analysisHome() {
         title: "阵容分析",
         params: { view: "matchups" },
         symbol: "person",
-        ...performanceReading(opponent, "最低胜率", heroName(opponent?.name)),
+        ...performanceReading(opponent, "最低胜率", heroName(opponent?.name, opponent?.hero)),
         portrait: opponent ? art(opponent.hero, "", "tile-mini-portrait") : "",
       },
       {
@@ -2005,7 +2100,7 @@ function sessionRows(rows, s) {
   return rows
     .map((b) => {
       const different = [
-        !s.brawler && heroName(b.brawler_name),
+        !s.brawler && heroName(b.brawler_name, b.brawler_id),
         !s.mode && mode(b.mode),
         !s.map && b.map,
       ].filter(Boolean);
@@ -2178,7 +2273,7 @@ function battles() {
                 : '<h2 class="session-day">' + e(dayLabel) + "</h2>";
             lastDay = day;
             const context = [
-              !q.brawler && s.brawler_name && heroName(s.brawler_name),
+              !q.brawler && s.brawler_name && heroName(s.brawler_name, s.brawler),
               !q.mode && s.mode && mode(s.mode),
               !q.map && s.map,
             ]
@@ -2271,9 +2366,9 @@ function profileView() {
         (D.collection_preview || [])
           .map((b) =>
             link(
-              art(b.id, heroName(b.name)) +
+              art(b.id, heroName(b.name, b.id)) +
                 "<small>" +
-                e(heroName(b.name)) +
+                e(heroName(b.name, b.id)) +
                 "</small>",
               { view: "heroes", brawler: b.id },
             ),
@@ -2428,9 +2523,9 @@ async function detail(id) {
                 obj = s.modeStat;
               return (
                 '<div class="squad-player">' +
-                art(h.id, heroName(h.name)) +
+                art(h.id, heroName(h.name, h.id)) +
                 "<b>" +
-                e(heroName(h.name)) +
+                e(heroName(h.name, h.id)) +
                 "</b><small>" +
                 e(
                   p.tag === D.tag
@@ -2508,10 +2603,10 @@ async function detail(id) {
       (b.favorite ? "已收藏" : "收藏这场对局") +
       '</span></button><span id="bookmarkStatus" class="caption" role="status"></span>' +
       actual +
-      matchRanking(b.team_ranking) +
+      matchRanking(b.team_ranking, heroName) +
       compare +
       (raw.starPlayer
-        ? caption("最佳玩家 · " + e(heroName(raw.starPlayer.brawler?.name)))
+        ? caption("最佳玩家 · " + e(heroName(raw.starPlayer.brawler?.name, raw.starPlayer.brawler?.id)))
         : "") +
       '<div class="actions">' +
       link("同地图和英雄", {
@@ -2967,7 +3062,7 @@ async function load(background = false) {
     if (
       background &&
       (document.querySelector(
-        "canvas:focus,canvas:active,dialog[open],details[open]",
+        ".trend-plot:focus,.trend-plot:active,dialog[open],details[open]",
       ) ||
         document.activeElement?.matches("input,textarea,select"))
     )
@@ -3024,7 +3119,7 @@ async function load(background = false) {
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./favicon.svg?v=ddffefee5b7eaf69" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
+          '<section class="empty-state"><img src="./favicon.svg?v=8725051cd16acc82" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +
