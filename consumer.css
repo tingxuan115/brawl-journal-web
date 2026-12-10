@@ -2892,7 +2892,7 @@ main.shell {
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
-/* One square is the grid unit; the trophy widget spans two columns and one row. */
+/* A wide trend card spans two square grid units and one row. */
 
 .analysis-section {
   min-width: 0;
@@ -2940,10 +2940,12 @@ main.shell {
 .hub-tile.metric-win {
   --tile-ink: var(--winrate);
 }
-.hub-tile.metric-cups {
+.hub-wide {
   grid-column: 1 / -1;
   aspect-ratio: 2;
   gap: 3px;
+}
+.hub-tile.metric-cups {
   background: var(--cover);
   color: var(--cover-text);
   border-color: var(--edge);
@@ -3061,11 +3063,65 @@ main.shell {
   vector-effect: non-scaling-stroke;
 }
 @supports (width: 1cqi) {
-  .hub-tile.metric-cups {
+  .hub-wide {
     block-size: calc((100cqi - var(--hub-gap)) / 2);
     aspect-ratio: auto;
   }
 }
+.activity-title,
+.activity-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.activity-title small,
+.activity-net {
+  font-size: clamp(11px, 1.5vw, 14px);
+  color: var(--secondary);
+}
+.activity-summary .hub-reading { margin: 0; }
+.activity-summary i {
+  display: inline-block;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 3px;
+}
+.activity-net {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+.activity-net b { color: var(--text); }
+.activity-preview {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 0;
+  min-height: 0;
+  font-size: clamp(10px, 2.8cqi, 12px);
+  max-height: calc(clamp(28px, 15cqi, 94px) + 1.4em + 3px);
+}
+.activity-preview .period-groups {
+  min-width: 0;
+  grid-template-rows: minmax(0, 1fr);
+  --plot-height: calc(100% - 1.4em - 3px);
+}
+.activity-preview .period-groups::before {
+  background: linear-gradient(var(--line), var(--line)) left var(--zero) / 100% 1px no-repeat;
+  border: 0;
+}
+.activity-preview .period-group {
+  grid-template-rows: minmax(0, 1fr) 1.4em;
+  gap: 3px;
+  padding: 0;
+  font-size: inherit;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.activity-preview svg { width: min(78%, 48px); height: 100%; }
 .trophy-summary {
   display: flex;
   align-items: baseline;

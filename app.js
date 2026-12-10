@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=26e7ae588847af5a";
-import { requestData, deviceNotes } from "./transport.js?v=26e7ae588847af5a";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, table } from "./charts.js?v=26e7ae588847af5a";
+import { teamPage, matchRanking, caseName } from "./team.js?v=72b18a754115cec4";
+import { requestData, deviceNotes } from "./transport.js?v=72b18a754115cec4";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=72b18a754115cec4";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=26e7ae588847af5a";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=26e7ae588847af5a";
+} from "./combat.js?v=72b18a754115cec4";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=72b18a754115cec4";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -20,7 +20,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=26e7ae588847af5a";
+} from "./routes.js?v=72b18a754115cec4";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -58,7 +58,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=26e7ae588847af5a")
+fetch("./media/catalog.json?v=72b18a754115cec4")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -1920,6 +1920,22 @@ function miniCurve(points, unit, percent = false, wide = false) {
   );
 }
 
+function activityTile(head, params) {
+  const days = D.cup_periods?.day || [];
+  const end = D.period_end || D.published;
+  const calendar = new Intl.DateTimeFormat("sv-SE", { timeZone: q.tz });
+  const firstDay = D.health.first && calendar.format(new Date(D.health.first));
+  const activity = recentActivity(days, firstDay, end && calendar.format(new Date(end)));
+  const games = activity.reduce((sum, day) => sum + day.games, 0);
+  const changes = activity.map(day => day.change).filter(Number.isFinite);
+  const net = changes.length ? cupChange(changes.reduce((sum, value) => sum + value, 0)) : "未知";
+  const summary = games ? '<span class="activity-summary">' +
+    '<span class="hub-reading"><i class="games-key"></i><strong>' + num(games) + '</strong><small>场</small></span>' +
+    '<span class="activity-net"><i class="cups-key"></i>净杯 <b>' + net + '</b></span></span>' : "";
+  return link('<span class="activity-title">' + head + '<small>近 7 天</small></span>' +
+    summary + periodBars(activity, "day", true), params, "hub-tile hub-wide metric-state");
+}
+
 function analysisTile({
   title,
   params,
@@ -1941,6 +1957,7 @@ function analysisTile({
     "<b>" +
     e(title) +
     "</b></span>";
+  if (tone === "metric-state") return activityTile(head, params);
   const reading =
     '<span class="hub-reading"><strong>' +
     e(value) +
@@ -1978,7 +1995,7 @@ function analysisTile({
             "</span>"
           : ""),
       params,
-      "hub-tile metric-cups",
+      "hub-tile hub-wide metric-cups",
     );
   }
   return link(
@@ -2018,7 +2035,7 @@ function analysisHome() {
   const window = win.length ? a.win.window : null,
     winValue = window ? win.at(-1).value : s.rate;
   const period = periodName();
-  const { best_hero: best, best_map: map, hard_matchup: opponent, streak } = a;
+  const { best_hero: best, best_map: map, hard_matchup: opponent } = a;
   const trends = analysisSection(
     "竞技趋势",
     [
@@ -2063,6 +2080,12 @@ function analysisHome() {
         note: todayChangeLabel("elo", "分"),
         noteTone: changeTone(todayData("elo")?.change),
       },
+      {
+        title: "竞技状态",
+        params: { view: "state" },
+        symbol: "time",
+        tone: "metric-state",
+      },
     ],
     period,
   );
@@ -2099,22 +2122,6 @@ function analysisHome() {
         basis: a.star_games
           ? num(a.stars) + " 次 / " + num(a.star_games) + " 局"
           : "",
-      },
-      {
-        title: "竞技状态",
-        params: { view: "state" },
-        symbol: "time",
-        value: streak?.current ? num(streak.current) : "—",
-        unit: streak?.current
-          ? streak.result === "victory"
-            ? "连胜"
-            : "连败"
-          : "",
-        note: streak?.current
-          ? "最近一段战绩"
-          : s.n
-            ? "暂无连续胜负"
-            : "暂无有效赛果",
       },
     ])
   );
