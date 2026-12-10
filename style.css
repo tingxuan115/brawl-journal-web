@@ -1,27 +1,39 @@
 :root {
   color-scheme: light;
-  --page: #f0f3f8;
+  --signal: #ffd229;
+  --on-signal: #1c1c19;
+  --page: #f5f4ef;
   --surface: #fff;
-  --subtle: #e9eef6;
-  --text: #16243c;
-  --secondary: #465673;
-  --muted: #586982;
-  --line: #dbe3ef;
-  --grid: #dadeeb;
-  --accent: #194fc6;
-  --accent-bg: #e3ecff;
-  --trophy: #8a5300;
-  --winrate: #624eb5;
-  --ranked: #11639d;
-  --positive: #15724c;
-  --negative: #b23049;
-  --neutral: #63718a;
-  --feature: #eeecf8;
-  --ink: #20294a;
-  --warm: #fff2d3;
-  --blue-bg: #e6f0fd;
-  --radius: 18px;
-  --shadow: 0 2px 8px #16243c08;
+  --subtle: #f0efea;
+  --text: #20201d;
+  --secondary: #51514b;
+  --muted: #686861;
+  --line: #dcdcd4;
+  --grid: #e3e3db;
+  --accent: #705000;
+  --accent-bg: #fff0b6;
+  --chart-stroke: #947000;
+  --trophy: var(--accent);
+  --winrate: var(--chart-stroke);
+  --ranked: var(--chart-stroke);
+  --positive: var(--accent);
+  --negative: var(--text);
+  --neutral: #82827b;
+  --feature: var(--surface);
+  --ink: var(--text);
+  --warm: var(--accent-bg);
+  --edge: #30312a;
+  --radius: 8px;
+  --shadow: 3px 3px 0 var(--edge);
+  --cover: #22231f;
+  --cover-text: #faf9f3;
+  --cover-muted: #c8c8bf;
+  --cover-gold: var(--signal);
+  --cover-line: #4b4c43;
+  --win-fill: var(--signal);
+  --loss-fill: repeating-linear-gradient(135deg, #52524c 0 3px, #74746b 3px 5px);
+  --draw-fill: #aaa99f;
+  --display-font: "Avenir Next", Bahnschrift, "Helvetica Neue", Arial, sans-serif;
   font-family:
     -apple-system, BlinkMacSystemFont, Inter, "PingFang SC", "Noto Sans SC",
     "Microsoft YaHei", system-ui, sans-serif;
@@ -29,27 +41,20 @@
 }
 :root[data-dark="true"] {
   color-scheme: dark;
-  --page: #0d1524;
-  --surface: #172235;
-  --subtle: #22314a;
-  --text: #f2f6ff;
-  --secondary: #bbc9e0;
-  --muted: #9eafca;
-  --line: #33435d;
-  --grid: #354361;
-  --accent: #a0bfff;
-  --accent-bg: #253c62;
-  --trophy: #ffd174;
-  --winrate: #c4b7ff;
-  --ranked: #8ccfff;
-  --positive: #80dbb2;
-  --negative: #ff9fae;
-  --neutral: #a4b2c9;
-  --feature: #272945;
-  --ink: #f1f0ff;
-  --warm: #3a2d18;
-  --blue-bg: #1b304b;
-  --shadow: none;
+  --page: #171815;
+  --surface: #22231f;
+  --subtle: #2c2d28;
+  --text: #f5f4eb;
+  --secondary: #ccccc1;
+  --muted: #aeafa3;
+  --line: #42433a;
+  --grid: #404138;
+  --accent: var(--signal);
+  --accent-bg: #3e371f;
+  --chart-stroke: var(--signal);
+  --neutral: #a2a296;
+  --edge: #66675b;
+  --shadow: 3px 3px 0 #080907;
 }
 * {
   box-sizing: border-box;
@@ -60,6 +65,11 @@ body {
   color: var(--text);
   font-size: 14px;
   line-height: 1.5;
+  accent-color: var(--accent);
+}
+::selection {
+  background: var(--signal);
+  color: var(--on-signal);
 }
 button,
 input,
@@ -137,8 +147,11 @@ small,
   padding: 0 clamp(16px, 3.4vw, 48px);
 }
 header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  --text: var(--cover-text);
+  --secondary: var(--cover-muted);
+  --accent: var(--signal);
+  background: var(--cover);
+  border-bottom: 1px solid var(--cover-line);
 }
 .bar,
 .brand,
@@ -197,7 +210,7 @@ button:hover {
   height: 18px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 1.7;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
   flex: none;
@@ -310,9 +323,9 @@ textarea {
   font-size: 13px;
 }
 .btn.primary {
-  color: var(--surface);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: var(--on-signal);
+  background: var(--signal);
+  border-color: var(--signal);
 }
 .control .icon,
 .btn .icon {
@@ -403,9 +416,6 @@ textarea {
 }
 .negative {
   color: var(--negative);
-}
-.violet {
-  color: var(--winrate);
 }
 .large,
 .number {
@@ -574,13 +584,13 @@ textarea {
   margin-right: 4px;
 }
 .win {
-  background: var(--positive);
+  background: var(--win-fill);
 }
 .loss {
-  background: var(--negative);
+  background: var(--loss-fill);
 }
 .draw {
-  background: var(--neutral);
+  background: var(--draw-fill);
 }
 .sectiontitle {
   grid-column: 1/-1;
@@ -725,6 +735,12 @@ tr:last-child td {
 .bars meter {
   accent-color: var(--winrate);
 }
+.bars meter::-webkit-meter-optimum-value {
+  background: var(--chart-stroke);
+}
+.bars meter::-moz-meter-bar {
+  background: var(--chart-stroke);
+}
 .note {
   padding: 12px;
   border-left: 3px solid var(--winrate);
@@ -748,6 +764,8 @@ tr:last-child td {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 16px;
+  border-bottom: 2px solid var(--edge);
+  padding-bottom: 10px;
 }
 dialog {
   max-width: min(860px, calc(100vw - 28px));
@@ -756,11 +774,12 @@ dialog {
   padding: 24px;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 dialog::backdrop {
-  background: #15152666;
+  background: #17181575;
 }
 #close {
   font-size: 24px;

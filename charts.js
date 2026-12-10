@@ -95,12 +95,13 @@ export function chart(
       right = w - 9,
       top = 10,
       bottom = h - 25;
-    for (let i = 0; i <= (rate ? 4 : 2); i++) {
-      const f = i / (rate ? 4 : 2),
+    const intervals = rate && interactive ? 4 : 2;
+    for (let i = 0; i <= intervals; i++) {
+      const f = i / intervals,
         y = bottom - (bottom - top) * f;
       ctx.strokeStyle = color("grid");
       ctx.lineWidth = 1;
-      ctx.setLineDash(rate && i === 2 ? [3, 4] : []);
+      ctx.setLineDash(rate && f === 0.5 ? [3, 4] : []);
       ctx.beginPath();
       ctx.moveTo(left, y);
       ctx.lineTo(right, y);
@@ -108,7 +109,7 @@ export function chart(
       ctx.textAlign = "right";
       ctx.fillStyle = color("muted");
       ctx.fillText(
-        rate ? i * 25 + "%" : num(Math.round(lo + (hi - lo) * f)),
+        rate ? f * 100 + "%" : num(Math.round(lo + (hi - lo) * f)),
         left - 7,
         y + 3,
       );
@@ -174,9 +175,18 @@ export function chart(
       ctx.stroke();
     }
     ctx.fillStyle = color(kind);
+    ctx.globalAlpha = 0.16;
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = color("signal");
+    ctx.strokeStyle = color("on-signal");
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(x, y, 4, 0, 2 * Math.PI);
     ctx.fill();
+    ctx.stroke();
   }
   function select(i) {
     if (!points.length) return;

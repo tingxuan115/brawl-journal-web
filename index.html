@@ -6,22 +6,22 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="./media/app-192.png" />
-    <meta name="theme-color" content="#f0f3f8" />
+    <link rel="manifest" href="./manifest.webmanifest?v=b90c0eee05c53fc0" />
+    <link rel="apple-touch-icon" href="./media/app-192.png?v=b90c0eee05c53fc0" />
+    <meta name="theme-color" content="#22231f" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="referrer" content="no-referrer" />
     <title>Brawl Journal · 竞技概览</title>
-    <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./style.css?v=1bfd57f4fadf3302" />
-    <link rel="stylesheet" href="./consumer.css?v=1bfd57f4fadf3302" />
-    <script type="module" src="./pages.js?v=1bfd57f4fadf3302"></script>
-  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin><link rel="modulepreload" href="./app.js?v=1bfd57f4fadf3302"><link rel="modulepreload" href="./transport.js?v=1bfd57f4fadf3302"><link rel="modulepreload" href="./routes.js?v=1bfd57f4fadf3302"></head>
+    <link rel="icon" href="./favicon.svg?v=b90c0eee05c53fc0" />
+    <link rel="stylesheet" href="./style.css?v=b90c0eee05c53fc0" />
+    <link rel="stylesheet" href="./consumer.css?v=b90c0eee05c53fc0" />
+    <script type="module" src="./pages.js?v=b90c0eee05c53fc0"></script>
+  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin><link rel="modulepreload" href="./app.js?v=b90c0eee05c53fc0"><link rel="modulepreload" href="./transport.js?v=b90c0eee05c53fc0"><link rel="modulepreload" href="./routes.js?v=b90c0eee05c53fc0"></head>
   <body data-phase="loading">
     <header>
       <div class="shell bar">
         <a class="brand" href="?view=overview"
-          ><img src="./favicon.svg" alt="" />Brawl Journal</a
+          ><img src="./favicon.svg?v=b90c0eee05c53fc0" alt="" />Brawl Journal</a
         >
         <nav id="nav" aria-label="看板页面">
           <a data-go href="?view=overview"
@@ -45,7 +45,8 @@
           >
         </nav>
         <div class="tools">
-          <button id="settings" aria-label="外观设置"></button>
+          <button id="settings" aria-label="外观设置" title="外观设置"></button>
+          <button id="profileShortcut" class="profile-button" aria-label="我的档案" title="我的档案"></button>
         </div>
       </div>
     </header>
@@ -55,27 +56,22 @@
           <a id="backSection" data-go hidden></a>
           <div class="account" id="account"></div>
           <div class="mast-title">
-            <h1 id="title">概览</h1>
+            <h1 id="title">战绩概览</h1>
             <time id="overviewUpdated" hidden></time>
           </div>
         </div>
-        <button
-          id="profileShortcut"
-          class="profile-button"
-          aria-label="我的档案"
-        ></button>
       </div>
       <div id="subnav"></div>
       <section id="filters" aria-label="筛选条件"></section>
       <span class="sr-only" id="switchStatus" role="status"></span>
       <p id="message" class="notice" role="status" hidden></p>
       <div id="content" aria-busy="true">
-        <div class="boot-current" aria-hidden="true">
+        <div class="boot-current scoreboard" aria-hidden="true">
           <div class="home-heading">
             <h2>当前状态</h2>
             <small>北京时间</small>
           </div>
-          <div class="boot-pair">
+          <div class="growth-pair boot-pair">
             <div class="growth-tile scorecard">
               总奖杯<i class="skeleton"></i>
             </div>
@@ -85,21 +81,23 @@
           </div>
         </div>
         <div class="boot-history">
-          <div class="home-heading" aria-hidden="true"><h2>近期表现</h2></div>
-          <div class="boot-period" aria-hidden="true">
-            <i></i><i></i><i></i><i></i>
+          <div class="history-toolbar" aria-hidden="true">
+            <h2>近期表现</h2>
+            <div class="boot-period"><i></i><i></i><i></i><i></i></div>
           </div>
-          <section class="boot-card" role="status" aria-label="正在加载战绩">
-            <div class="boot-brand">
-              <img src="./favicon.svg" alt="" /><span>Brawl Journal</span>
+          <div class="history-panels">
+            <section class="boot-card" role="status" aria-label="正在加载战绩">
+              <div class="boot-brand">
+                <img src="./favicon.svg?v=b90c0eee05c53fc0" alt="" /><span>Brawl Journal</span>
+              </div>
+              <span class="boot-reading">正在读取战绩</span>
+              <div class="skeleton value-line"></div>
+              <div class="skeleton strip-line"></div>
+            </section>
+            <div class="boot-session" aria-hidden="true">
+              <span>最近一次游戏</span>
+              <div class="skeleton body-line"></div>
             </div>
-            <span class="boot-reading">正在读取战绩</span>
-            <div class="skeleton value-line"></div>
-            <div class="skeleton strip-line"></div>
-          </section>
-          <div class="boot-session" aria-hidden="true">
-            <span>最近一次游戏</span>
-            <div class="skeleton body-line"></div>
           </div>
         </div>
       </div>

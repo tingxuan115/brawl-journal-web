@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=1bfd57f4fadf3302";
-import { requestData, deviceNotes } from "./transport.js?v=1bfd57f4fadf3302";
-import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=1bfd57f4fadf3302";
+import { teamPage, matchRanking, caseName } from "./team.js?v=b90c0eee05c53fc0";
+import { requestData, deviceNotes } from "./transport.js?v=b90c0eee05c53fc0";
+import { esc as e, num, pct, signed, icon, chart, table } from "./charts.js?v=b90c0eee05c53fc0";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=1bfd57f4fadf3302";
-import { choiceField, dateField, confirmRemoval } from "./choices.js?v=1bfd57f4fadf3302";
+} from "./combat.js?v=b90c0eee05c53fc0";
+import { choiceField, dateField, confirmRemoval } from "./choices.js?v=b90c0eee05c53fc0";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 import {
@@ -19,8 +19,14 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=1bfd57f4fadf3302";
-const titles = { ...views };
+} from "./routes.js?v=b90c0eee05c53fc0";
+const titles = {
+  ...views,
+  overview: "战绩概览",
+  analysis: "战绩分析",
+  battles: "对局日志",
+  profile: "生涯档案",
+};
 const tabs = [
   ["overview", "概览", "home"],
   ["analysis", "分析", "analysis"],
@@ -195,7 +201,7 @@ function applyTheme() {
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(
     root,
   )
-    .getPropertyValue("--page")
+    .getPropertyValue("--cover")
     .trim();
 }
 applyTheme();
@@ -805,13 +811,13 @@ function growthPair() {
     e(url({ view: "trends", metric: "cups" })) +
     '"><div class="metric-title trophy">' +
     icon("trophy") +
-    '<b>总奖杯</b></div><strong class="large">' +
+    '<b>总奖杯</b><span class="chev" aria-hidden="true">›</span></div><strong class="large">' +
     num(D.profile.trophies) +
     '</strong><small class="today-change ' +
     changeTone(todayData("cups")?.change) +
     '" title="与北京时间零点时可用的最近快照比较">' +
     todayChangeLabel("cups", "杯") +
-    '</small><span class="chev">›</span></a>' +
+    '</small></a>' +
     '<div class="growth-tile today-play" title="' +
     (play?.timed < play?.games
       ? "按北京时间统计，时长来自 " + num(play.timed) + " 局有时长记录的对局"
@@ -915,6 +921,31 @@ function sessionAvatar(s) {
     "</span>"
   );
 }
+function periodResults(s) {
+  const results = [
+    ["胜", s.w, "win"],
+    ["负", s.l, "loss"],
+    ["平", s.d, "draw"],
+  ];
+  const bar = results
+    .filter(([, count]) => count > 0)
+    .map(([, count, tone]) => '<span class="' + tone + '" style="flex:' + count + '"></span>')
+    .join("");
+  const totals = results
+    .map(([label, count, tone]) =>
+      '<div><dt><i class="' + tone + '" aria-hidden="true"></i>' + label +
+      '</dt><dd>' + num(count) + '</dd></div>',
+    )
+    .join("");
+  return (
+    '<section class="period-results"><div class="home-heading"><h2>时段赛果</h2><small>' +
+    num(s.n) + ' 局有效对战</small></div>' +
+    (s.n
+      ? '<div class="outcome-bar" aria-hidden="true">' + bar + '</div><dl>' + totals + '</dl>'
+      : caption("这个时段暂无可统计的胜负记录")) +
+    '</section>'
+  );
+}
 function overview() {
   const s = D.sessions?.[0];
   const activity = s?.mode
@@ -939,16 +970,16 @@ function overview() {
       )
     : caption("这个时段还没有记录");
   return (
-    '<section class="home-current full" aria-labelledby="homeCurrentTitle"><div class="home-heading">' +
+    '<section class="home-current scoreboard full" aria-labelledby="homeCurrentTitle"><div class="home-heading">' +
     '<h2 id="homeCurrentTitle">当前状态</h2><small>北京时间</small></div>' +
     growthPair() +
-    '</section><section class="home-history full" aria-labelledby="homeHistoryTitle"><div class="home-heading">' +
-    '<h2 id="homeHistoryTitle">近期表现</h2></div>' +
+    '</section><section class="home-history full" aria-labelledby="homeHistoryTitle"><div class="history-toolbar">' +
+    '<h2 id="homeHistoryTitle">近期表现</h2>' +
     '<div id="homePeriod" class="home-period" role="group" aria-label="近期表现的时间范围">' +
     periodButtons() +
-    "</div>" +
+    '</div></div><div class="history-panels">' +
     homePerformance() +
-    '<section class="recent-session"><div class="home-heading"><h2>最近一次游戏</h2>' +
+    '<div class="history-aside"><section class="recent-session"><div class="home-heading"><h2>最近一次游戏</h2>' +
     link(
       "全部日志 ›",
       { view: "battles", period: "all" },
@@ -956,7 +987,9 @@ function overview() {
     ) +
     '</div><div class="recent-session-body">' +
     recent +
-    "</div></section></section>"
+    "</div></section>" +
+    periodResults(D.summary) +
+    "</div></div></section>"
   );
 }
 function shortList(rows) {
@@ -2704,7 +2737,8 @@ function render(quiet = false) {
   if (view === "overview") {
     setMarkup(
       $("profileShortcut"),
-      art("profile-" + D.profile.icon?.id, "", "avatar-img"),
+      art("profile-" + D.profile.icon?.id, "", "avatar-img") +
+        '<span class="rail-label">' + e(D.profile.name || "我的档案") + '</span>',
     );
     const updated = $("overviewUpdated");
     const stamp = D.status.battle_at;
@@ -2967,7 +3001,7 @@ async function load(background = false) {
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./favicon.svg" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
+          '<section class="empty-state"><img src="./favicon.svg?v=b90c0eee05c53fc0" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +
@@ -3169,7 +3203,7 @@ document.addEventListener("click", (ev) => {
       break;
   }
 });
-$("settings").innerHTML = icon("settings");
+$("settings").innerHTML = icon("settings") + '<span class="rail-label">外观设置</span>';
 window.addEventListener("popstate", () => {
   position.set(positionKey(paintedRoute), scrollY);
   load();

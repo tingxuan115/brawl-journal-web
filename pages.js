@@ -2,9 +2,9 @@
 if (new URLSearchParams(location.hash.slice(1)).has("access")) {
   history.replaceState(null, "", location.pathname + location.search);
 }
-const transport = import("./transport.js?v=1bfd57f4fadf3302");
+const transport = import("./transport.js?v=b90c0eee05c53fc0");
 transport.then(module=>module.prepareOverview()).catch(()=>{});
-await import("./app.js?v=1bfd57f4fadf3302");
+await import("./app.js?v=b90c0eee05c53fc0");
 if("serviceWorker" in navigator) {
   window.addEventListener("pageshow",register,{once:true});
   function register(){navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(()=>{});}
