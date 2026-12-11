@@ -1,4 +1,4 @@
-import { esc, icon } from "./charts.js?v=e1f3d7c8bc53a044";
+import { esc, icon } from "./charts.js?v=d35add567aae7bbc";
 
 export function installTooltips() {
   const tip = document.createElement("div");
@@ -99,12 +99,13 @@ export function choiceField(
   label,
   items,
   value,
-  { name = "", id = "", filter = "", compact = false, prefix = "" } = {},
+  { name = "", id = "", filter = "", compact = false, prefix = "", allLabel = "" } = {},
 ) {
   const options = items.map(([v, text]) => [String(v), String(text)]);
-  const selected =
-    options.find(([v]) => v === String(value ?? "")) ?? options[0];
-  const text = selected?.[1] || "请选择";
+  const selected = allLabel ? options.filter(([v]) => value.includes(v))
+    : [options.find(([v]) => v === String(value ?? "")) ?? options[0]].filter(Boolean);
+  const text = allLabel && selected.length === options.length ? allLabel
+    : selected.map(([, t]) => t).join("、") || "请选择";
   const attrs =
     (name ? ' name="' + esc(name) + '"' : "") +
     (id ? ' id="' + esc(id) + '"' : "") +
@@ -116,6 +117,7 @@ export function choiceField(
     (compact ? "" : '<span class="field-label">' + esc(label) + "</span>") +
     '<select hidden tabindex="-1" aria-hidden="true"' +
     attrs +
+    (allLabel ? ' multiple data-all-label="' + esc(allLabel) + '"' : "") +
     ">" +
     options
       .map(
@@ -123,7 +125,7 @@ export function choiceField(
           '<option value="' +
           esc(v) +
           '"' +
-          (v === selected?.[0] ? " selected" : "") +
+          (selected.some(([key]) => key === v) ? " selected" : "") +
           ">" +
           esc(t) +
           "</option>",
@@ -135,7 +137,7 @@ export function choiceField(
     '" aria-label="' +
     esc(label + "，" + text) +
     '" aria-haspopup="dialog" aria-controls="choiceSheet" aria-expanded="false"' +
-    (!selected ? " disabled" : "") +
+    (!options.length ? " disabled" : "") +
     ">" +
     prefix +
     "<span data-choice-text>" +
@@ -241,11 +243,9 @@ export function confirmRemoval(anchor) {
     body.querySelector("[data-delete]").onclick = () => close(true);
   });
 }
-function selectValue(value, text) {
+function finishChoice(text, changed) {
   const target = control,
-    anchor = trigger,
-    changed = target.value !== value;
-  target.value = value;
+    anchor = trigger;
   anchor.querySelector("[data-choice-text]").textContent = text;
   anchor.setAttribute("aria-label", anchor.dataset.choiceLabel + "，" + text);
   target.setCustomValidity("");
@@ -254,6 +254,43 @@ function selectValue(value, text) {
     target.dispatchEvent(new Event("input", { bubbles: true }));
     target.dispatchEvent(new Event("change", { bubbles: true }));
   }
+}
+function selectValue(value, text) {
+  const changed = control.value !== value;
+  control.value = value;
+  finishChoice(text, changed);
+}
+function showMultiple(anchor) {
+  const options = Array.from(control.options);
+  const allLabel = control.dataset.allLabel;
+  body.innerHTML = '<div class="choice-checks" role="group" aria-labelledby="choiceTitle">' +
+    '<label class="check-all"><input type="checkbox" data-all><span>' + esc(allLabel) + '</span></label>' +
+    options.map(o => '<label><input type="checkbox" data-item' + (o.selected ? ' checked' : '') +
+      '><span>' + esc(o.text) + '</span></label>').join("") +
+    '</div><div class="choice-confirm"><button type="button" class="btn primary">完成</button></div>';
+  const all = body.querySelector("[data-all]");
+  const inputs = Array.from(body.querySelectorAll("[data-item]"));
+  const done = body.querySelector("button");
+  function sync() {
+    const count = inputs.filter(input => input.checked).length;
+    all.checked = count === inputs.length;
+    all.indeterminate = count > 0 && !all.checked;
+    done.disabled = count === 0;
+  }
+  all.onchange = () => {
+    for (const input of inputs) input.checked = all.checked;
+    sync();
+  };
+  for (const input of inputs) input.onchange = sync;
+  done.onclick = () => {
+    const changed = options.some((o, i) => o.selected !== inputs[i].checked);
+    options.forEach((o, i) => { o.selected = inputs[i].checked; });
+    const text = all.checked ? allLabel : Array.from(control.selectedOptions, o => o.text).join("、");
+    finishChoice(text, changed);
+  };
+  sync();
+  show(anchor, anchor.dataset.choiceLabel);
+  all.focus({ preventScroll: true });
 }
 function showOptions(anchor) {
   const opts = Array.from(control.options);
@@ -437,6 +474,7 @@ document.addEventListener("click", (e) => {
   control = anchor.previousElementSibling;
   body.onclick = null;
   body.onkeydown = null;
-  if (control?.tagName === "SELECT") showOptions(anchor);
+  if (control?.tagName === "SELECT" && control.multiple) showMultiple(anchor);
+  else if (control?.tagName === "SELECT") showOptions(anchor);
   else if (anchor.closest(".date-field")) showDate(anchor);
 });

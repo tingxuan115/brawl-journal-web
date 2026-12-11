@@ -10,6 +10,17 @@ export const pages = {
   battles: "日志",
   profile: "我的",
 };
+export const queueNames = { trophy: "奖杯对局", league: "排位对局", other: "活动及其他" };
+export function normalizeQueue(value) {
+  const keys = Object.keys(queueNames);
+  const requested = value.split(",");
+  const selected = keys.filter(k => requested.includes(k));
+  return requested.includes("all") || !selected.length || selected.length === keys.length
+    ? "all" : selected.join(",");
+}
+export function queueLabel(value) {
+  return value === "all" ? "全部对局" : value.split(",").map(k => queueNames[k]).join("、");
+}
 export function section(view) {
   if (
     [
@@ -55,6 +66,7 @@ export function cleanRoute(values) {
     if (q.view === "profile") delete q.period;
     else if (!["7", "30", "90", "all"].includes(q.period)) delete q.period;
   } else {
+    if (q.queue) q.queue = normalizeQueue(q.queue);
     if (q.view !== "trends") delete q.metric;
     if (q.view !== "team") {
       delete q.team_window;

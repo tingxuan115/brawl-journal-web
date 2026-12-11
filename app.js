@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=e1f3d7c8bc53a044";
-import { requestData, deviceNotes } from "./transport.js?v=e1f3d7c8bc53a044";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=e1f3d7c8bc53a044";
+import { teamPage, matchRanking, caseName } from "./team.js?v=d35add567aae7bbc";
+import { requestData, deviceNotes } from "./transport.js?v=d35add567aae7bbc";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=d35add567aae7bbc";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=e1f3d7c8bc53a044";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=e1f3d7c8bc53a044";
+} from "./combat.js?v=d35add567aae7bbc";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=d35add567aae7bbc";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -20,7 +20,10 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=e1f3d7c8bc53a044";
+  queueNames,
+  queueLabel,
+  normalizeQueue,
+} from "./routes.js?v=d35add567aae7bbc";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -58,7 +61,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=e1f3d7c8bc53a044")
+fetch("./media/catalog.json?v=d35add567aae7bbc")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -337,7 +340,6 @@ function mode(key, eventId) {
   if (key === "siege" && id === 11) return "机甲攻坚战";
   return gameModes[id]?.[0] || key || "未知模式";
 }
-const queues = { all: "全部对局", trophy: "奖杯对局", league: "排位对局", other: "活动及其他" };
 const results = {
   victory: "胜利",
   defeat: "失败",
@@ -572,7 +574,7 @@ function modal(title, body) {
 }
 function scope() {
   return [
-    queues[q.queue],
+    queueLabel(q.queue),
     q.mode && mode(q.mode),
     q.map,
     q.brawler && hero(q.brawler),
@@ -605,7 +607,9 @@ function filterSheet() {
         ["all", "全部"],
         ["custom", "自定义"],
       ]) +
-      field("队列", "queue", Object.entries(queues)) +
+      choiceField("队列", Object.entries(queueNames),
+        q.queue === "all" ? Object.keys(queueNames) : q.queue.split(","),
+        { name: "queue", allLabel: "全部对局" }) +
       (view === "battles"
         ? field("赛果", "result", [
             ["", "全部赛果"],
@@ -652,7 +656,9 @@ function filterSheet() {
   form.elements.period.onchange = showDates;
   form.onsubmit = (ev) => {
     ev.preventDefault();
-    const vals = Object.fromEntries(new FormData(form));
+    const data = new FormData(form);
+    const vals = Object.fromEntries(data);
+    vals.queue = normalizeQueue(data.getAll("queue").join(","));
     if (
       vals.period === "custom" &&
       (!vals.from || !vals.to || vals.from > vals.to)
@@ -692,7 +698,7 @@ function filters() {
     '<button id="advanced" class="filter-trigger" aria-label="筛选">' +
     icon("filter") +
     "<span>" +
-    e(active ? "筛选 · " + active : queues[q.queue] || "筛选") +
+    e(active ? "筛选 · " + active : queueLabel(q.queue)) +
     "</span></button></div>" +
     filterContext(view !== "heroes")
   );
@@ -1496,7 +1502,7 @@ function heroes() {
       e(hero(q.brawler)) +
       "</h2><p>" +
       e(
-        [roleNames[role], queues[q.queue], q.mode && mode(q.mode)]
+        [roleNames[role], queueLabel(q.queue), q.mode && mode(q.mode)]
           .filter(Boolean)
           .join(" · "),
       ) +
@@ -2140,7 +2146,7 @@ function trends() {
 }
 function filterContext(showHero = true) {
   const parts = [
-    view === "battles" && q.queue !== "all" && queues[q.queue],
+    view === "battles" && q.queue !== "all" && queueLabel(q.queue),
     q.team_case && caseName(q.team_case),
     showHero && q.brawler && hero(q.brawler),
     q.mode && mode(q.mode),
