@@ -15,9 +15,8 @@ export const signed = (v) => (v == null ? "—" : (v > 0 ? "+" : "") + num(v));
 export const cupChange = (value) =>
   Number.isFinite(value) ? (value === 0 ? "+0" : signed(value)) + "杯" : "—";
 export function battleCupChange(battle) {
-  const trophyDefeat = battle.result === "defeat" &&
-    (battle.kind === "ranked" || battle.queue === "trophy");
-  return cupChange(battle.trophy_change ?? (trophyDefeat ? 0 : null));
+  const isTrophy = battle.queue ? battle.queue === "trophy" : battle.kind === "ranked";
+  return isTrophy ? cupChange(battle.trophy_change ?? (battle.result === "defeat" ? 0 : null)) : "—";
 }
 export const icons = {
   home: "M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10",

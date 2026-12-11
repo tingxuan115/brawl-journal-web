@@ -52,7 +52,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=d2bd05240bc36fb7",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=e1f3d7c8bc53a044",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
@@ -66,8 +66,8 @@ async function operate(route,query,body){
   if(route==="api/annotation" && privateWriteError)throw Error(privateWriteError);
   const summaryOnly=Object.keys(query).every(k=>["view","period","queue","window","tz","page"].includes(k));
   if(route==="api/journal" && summaryOnly && (query.view||"overview")==="overview" &&
-      (query.queue||"trophy")==="trophy" && (query.window||"100")==="100" && Number(query.page||1)===1 &&
-      (query.tz||"Asia/Shanghai")==="Asia/Shanghai" && feed.summary_schema===3){
+      (query.queue||"all")==="all" && (query.window||"100")==="100" && Number(query.page||1)===1 &&
+      (query.tz||"Asia/Shanghai")==="Asia/Shanghai" && feed.summary_schema===4){
     const summary=feed.periods?.[query.period||"all"];
     if(summary && feed.overview?.cup_periods?.day){
       // The overview already carries the daily totals used by the state detail page.

@@ -1,9 +1,9 @@
 // Version and shell files are set together by the Pages build.
 const prefix =
   "brawl-journal-shell:" + new URL(self.registration.scope).pathname + ":";
-const cacheName = prefix + "d2bd05240bc36fb7";
-const assets = ["./pages.js?v=d2bd05240bc36fb7", "./app.js?v=d2bd05240bc36fb7", "./transport.js?v=d2bd05240bc36fb7", "./routes.js?v=d2bd05240bc36fb7", "./charts.js?v=d2bd05240bc36fb7", "./choices.js?v=d2bd05240bc36fb7", "./combat.js?v=d2bd05240bc36fb7", "./team.js?v=d2bd05240bc36fb7", "./style.css?v=d2bd05240bc36fb7", "./consumer.css?v=d2bd05240bc36fb7", "./manifest.webmanifest?v=d2bd05240bc36fb7", "./media/catalog.json?v=d2bd05240bc36fb7", "./media/starr-drop-symbol-a999563bdd95e5e1.svg", "./media/starr-drop-tab-48-4293480ea9ac7ca5.png", "./media/starr-drop-touch-180-918b6646d776e493.png", "./media/starr-drop-app-192-ca10cd02a1245504.png", "./media/starr-drop-app-512-714ec10e8c51d1c8.png", "./favicon.ico", "./apple-touch-icon.png", "./apple-touch-icon-precomposed.png"];
-const shell = new URL("./index.html?v=d2bd05240bc36fb7", self.registration.scope).href;
+const cacheName = prefix + "e1f3d7c8bc53a044";
+const assets = ["./pages.js?v=e1f3d7c8bc53a044", "./app.js?v=e1f3d7c8bc53a044", "./transport.js?v=e1f3d7c8bc53a044", "./routes.js?v=e1f3d7c8bc53a044", "./charts.js?v=e1f3d7c8bc53a044", "./choices.js?v=e1f3d7c8bc53a044", "./combat.js?v=e1f3d7c8bc53a044", "./team.js?v=e1f3d7c8bc53a044", "./style.css?v=e1f3d7c8bc53a044", "./consumer.css?v=e1f3d7c8bc53a044", "./manifest.webmanifest?v=e1f3d7c8bc53a044", "./media/catalog.json?v=e1f3d7c8bc53a044", "./media/starr-drop-symbol-a999563bdd95e5e1.svg", "./media/starr-drop-tab-48-4293480ea9ac7ca5.png", "./media/starr-drop-touch-180-918b6646d776e493.png", "./media/starr-drop-app-192-ca10cd02a1245504.png", "./media/starr-drop-app-512-714ec10e8c51d1c8.png", "./favicon.ico", "./apple-touch-icon.png", "./apple-touch-icon-precomposed.png"];
+const shell = new URL("./index.html?v=e1f3d7c8bc53a044", self.registration.scope).href;
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {

@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=d2bd05240bc36fb7";
-import { requestData, deviceNotes } from "./transport.js?v=d2bd05240bc36fb7";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=d2bd05240bc36fb7";
+import { teamPage, matchRanking, caseName } from "./team.js?v=e1f3d7c8bc53a044";
+import { requestData, deviceNotes } from "./transport.js?v=e1f3d7c8bc53a044";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=e1f3d7c8bc53a044";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=d2bd05240bc36fb7";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=d2bd05240bc36fb7";
+} from "./combat.js?v=e1f3d7c8bc53a044";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=e1f3d7c8bc53a044";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -20,7 +20,7 @@ import {
   drill,
   href,
   localKeys,
-} from "./routes.js?v=d2bd05240bc36fb7";
+} from "./routes.js?v=e1f3d7c8bc53a044";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -40,7 +40,7 @@ function positionKey(search) {
   const values = cleanRoute(Object.fromEntries(new URLSearchParams(search)));
   const params = new URLSearchParams({
     ...{
-      queue: "trophy",
+      queue: "all",
       window: "100",
       period: "all",
     },
@@ -58,7 +58,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=d2bd05240bc36fb7")
+fetch("./media/catalog.json?v=e1f3d7c8bc53a044")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -337,7 +337,7 @@ function mode(key, eventId) {
   if (key === "siege" && id === 11) return "机甲攻坚战";
   return gameModes[id]?.[0] || key || "未知模式";
 }
-const queues = { trophy: "奖杯对局", league: "排位对局", other: "其他队列" };
+const queues = { all: "全部对局", trophy: "奖杯对局", league: "排位对局", other: "活动及其他" };
 const results = {
   victory: "胜利",
   defeat: "失败",
@@ -423,7 +423,7 @@ function read() {
     history.replaceState(history.state, "", href(clean));
   view = clean.view;
   q = {
-    queue: "trophy",
+    queue: "all",
     period: "all",
     window: "100",
     ...(view === "team" ? { team_window: "all" } : {}),
@@ -2140,6 +2140,7 @@ function trends() {
 }
 function filterContext(showHero = true) {
   const parts = [
+    view === "battles" && q.queue !== "all" && queues[q.queue],
     q.team_case && caseName(q.team_case),
     showHero && q.brawler && hero(q.brawler),
     q.mode && mode(q.mode),
@@ -2163,6 +2164,23 @@ function filterContext(showHero = true) {
         '</span><button id="clearContext">清除条件</button></div>'
     : "";
 }
+function battleReading(b) {
+  if (b.queue === "league") return "排位";
+  if (b.rotation === "off_rotation") return "疑似活动";
+  if (b.kind === "friendly") return "友谊赛";
+  if (["challenge", "championshipChallenge"].includes(b.kind)) return "挑战赛";
+  if (b.queue === "other") return b.kind === "ranked" ? "类型待定" : "其他对局";
+  return battleCupChange(b);
+}
+function cupEvidence(b) {
+  if (b.kind !== "ranked" || b.trophy_change != null) return "";
+  if (b.rotation === "off_rotation") return caption("这张地图未出现在当时已归档的同模式轮换中，推测为活动局。官方记录未注明具体活动。");
+  const rotation = b.rotation === "listed" ? "地图与当时的同模式轮换一致。" : "";
+  const reason = b.result === "defeat" && b.queue === "trophy"
+    ? "这场失败按 +0 杯展示。官方记录缺少杯变字段，无法确认是否触发强敌补偿。"
+    : "官方记录缺少杯变字段，无法据此确认比赛类型或杯数变化。";
+  return caption(rotation + reason);
+}
 function matchRow(b, showHero) {
   const result = outcomeKey(b);
   const outcome = results[result] || "—";
@@ -2180,7 +2198,7 @@ function matchRow(b, showHero) {
     '<span class="match-mode" data-tip="' + modeName + '">' + modeName + '</span>' +
     '<span class="match-result">· ' + e(outcome) + '</span></b>' +
     '<small class="match-map" data-tip="' + mapName + '">' + mapName + '</small></span>' +
-    '<span class="row-tail">' + battleCupChange(b) + '</span>' +
+    '<span class="row-tail">' + battleReading(b) + '</span>' +
     '<span class="chev" aria-hidden="true">›</span></button>'
   );
 }
@@ -2199,7 +2217,7 @@ function sessionTime(s, withinDay = false) {
   );
 }
 function sessionTrophy(s) {
-  const allTrophyDefeats = q.queue === "trophy" && s.games > 0 && s.l === s.games;
+  const allTrophyDefeats = (s.queue || q.queue) === "trophy" && s.games > 0 && s.l === s.games;
   const change = s.trophy_change ?? (allTrophyDefeats ? 0 : null);
   return change == null
     ? ""
@@ -2546,7 +2564,7 @@ async function detail(id) {
       '">' +
       e(outcome) +
       "</strong><span>" +
-      battleCupChange(b) +
+      battleReading(b) +
       '</span></div><p class="caption">' +
       e(mode(b.mode, b.raw?.event?.modeId)) +
       (b.placement > 0 ? " · 第 " + num(b.placement) + " 名" : "") +
@@ -2556,7 +2574,7 @@ async function detail(id) {
       e(date(b.played_at)) +
       " · " +
       fmtDuration(b.duration) +
-      "</p>";
+      "</p>" + cupEvidence(b);
     const actual = ordered
       .map(
         (team, i) =>
@@ -2997,13 +3015,13 @@ function render(quiet = false) {
 }
 const SUMMARY_TAG = "#8RGR8UJP";
 function summaryKey() {
-  return "bj.summary.v3:" + [SUMMARY_TAG, q.tz, q.period, "trophy"].join("/");
+  return "bj.summary.v4:" + [SUMMARY_TAG, q.tz, q.period, "all"].join("/");
 }
 function readSummary() {
   if (view !== "overview") return null;
   try {
     const entry = JSON.parse(localStorage.getItem(summaryKey()));
-    if (entry?.data?.tag !== SUMMARY_TAG || !entry.data.sessions || entry.schema !== 3) return null;
+    if (entry?.data?.tag !== SUMMARY_TAG || !entry.data.sessions || entry.schema !== 4) return null;
     const data = entry.data;
     if (!("last_played_brawler" in data) && data.health?.last) {
       // Older cached summaries only identify the last pick when the last match
@@ -3046,7 +3064,7 @@ function saveSummary(data) {
     localStorage.setItem(
       summaryKey(),
       JSON.stringify({
-        schema: 3,
+        schema: 4,
         time:
           data.status.battle_at || data.published || new Date().toISOString(),
         data: projection,
@@ -3312,6 +3330,7 @@ document.addEventListener("click", (ev) => {
     case "clearContext":
       go({
         ...Object.fromEntries(localKeys.map((key) => [key, ""])),
+        ...(view === "battles" ? { queue: "all" } : {}),
         ...(view === "heroes" ? { brawler: q.brawler } : {}),
       });
       break;
@@ -3322,7 +3341,7 @@ document.addEventListener("click", (ev) => {
         session: "",
         session_page: "",
         period: "all",
-        queue: "trophy",
+        queue: "all",
         from: "",
         to: "",
         brawler: "",
