@@ -2723,7 +2723,6 @@ button.history-metric {
   display: inline-flex;
   align-items: center;
 }
-.model-note p,
 .match-estimate p {
   margin: 8px 0;
   font-size: 13px;
@@ -2837,9 +2836,6 @@ button.history-metric {
   padding: 8px 10px;
   background: var(--subtle);
   border-radius: 10px;
-}
-.model-note a {
-  color: var(--accent);
 }
 main.shell {
   padding-bottom: max(28px, env(safe-area-inset-bottom));

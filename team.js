@@ -1,5 +1,5 @@
-import { esc as e, num, pct } from "./charts.js?v=d35add567aae7bbc";
-import { choiceField } from "./choices.js?v=d35add567aae7bbc";
+import { esc as e, num, pct } from "./charts.js?v=a7ca9cca7b295dca";
+import { choiceField } from "./choices.js?v=a7ca9cca7b295dca";
 
 const rankNames = { 1: "第一", 2: "第二", 3: "第三", tie: "并列" };
 const seriesNames = {
@@ -55,18 +55,6 @@ function rankDistribution(s) {
       .map(([k, v]) => v + " " + s.ranks[k] + " 场")
       .join(" · ") +
     "</span></div>"
-  );
-}
-function modelInfo(t) {
-  return (
-    '<details class="model-note"><summary>估算口径与校验</summary><p>参考 PL Prodigy 社区模型。基础分为输出伤害 + 10,000 × 击杀 − 2,000 × 阵亡。队友治疗仅在六人都有单独字段时计入。六人使用同一口径，缺少任一基础字段时整场跳过排名。队内第一率只计单独第一，并列另列。全场平均名次使用并列平均位次。</p>' +
-    "<p>宝石争霸按最终持有数估算，每颗加 5,000 分，拾取和掉落过程未知。热区把 hotZoneTime 按秒解读，每单位加 200 分并按千取整。足球进球 × 30,000，金库伤害 × 5。六人缺少同一模式字段时仅使用基础项。总治疗含自疗，不能代替队友治疗，承伤单独展示。</p>" +
-    "<p>估算全场单独第一与官方明星吻合 " +
-    fraction(t.calibration) +
-    "（" +
-    pct(t.calibration.rate) +
-    "）。分母是既有六人评分、又可定位明星的比赛，并列首位不算命中。</p>" +
-    '<p><a href="https://powerleagueprodigy.com/blog/how-to-get-star-player-brawl-stars" target="_blank" rel="noopener noreferrer">社区模型原文 ↗</a>　<a href="https://support.supercell.com/brawl-stars/en/articles/star-player-2.html" target="_blank" rel="noopener noreferrer">官方明星说明 ↗</a></p></details>'
   );
 }
 function trioRows(t) {
@@ -150,7 +138,7 @@ export function teamPage(
     return panel(
       "团队贡献",
       switcher +
-        '<p class="quiet-empty">当前筛选下暂无可分析的 3v3 ' +
+        '<p class="quiet-empty">暂无 3v3 ' +
         (selectedResult ? group : "比赛") +
         "。</p>",
     );
@@ -176,16 +164,10 @@ export function teamPage(
   const ordered = Object.entries(s.ranks).sort((a, b) => b[1] - a[1]);
   const frequent =
     ordered[0][1] > 0 && ordered[0][1] > ordered[1][1]
-      ? '<p class="team-verdict">' +
-        (outcome === "defeat"
-          ? "在败方三人中"
-          : outcome === "victory"
-            ? "在胜方三人中"
-            : "在自己的队伍中") +
-        "，你最常" +
+      ? '<p class="team-verdict">你最常' +
         (ordered[0][0] === "tie"
           ? "与队友并列"
-          : "排" + rankNames[ordered[0][0]]) +
+          : "排队内" + rankNames[ordered[0][0]]) +
         "。</p>"
       : "";
   const top = panel(
@@ -200,14 +182,14 @@ export function teamPage(
       " 场 3v3 · " +
       group +
       "</p>" +
-      '<div class="team-kpis"><div><small>队内单独第一率 · 估算</small><strong>' +
+      '<div class="team-kpis"><div><small>队内第一率</small><strong>' +
       pct(s.first.rate) +
       "</strong>" +
       jump(fraction(s.first) + " ›", "first") +
-      "</div><div><small>官方乱斗明星率</small><strong>" +
+      "</div><div><small>乱斗明星率</small><strong>" +
       pct(s.star.rate) +
       "</strong>" +
-      jump(fraction(s.star) + " · 查看比赛 ›", "star") +
+      jump(fraction(s.star) + " ›", "star") +
       "</div></div>" +
       frequent +
       '<div class="rank-list">' +
@@ -215,19 +197,12 @@ export function teamPage(
         .filter(([k]) => k !== "tie" || s.ranks.tie)
         .map(([k, v]) => jump(v + " · " + s.ranks[k] + " 场", "rank-" + k))
         .join("") +
-      "</div>" +
-      '<p class="caption">队内名次按同场三人的估算分排列，可评分 ' +
-      s.first.n +
-      " / " +
-      t.games +
-      " 场。点选名次可看对应比赛。</p>" +
-      modelInfo(t),
+      "</div>",
     "full team-main",
   );
   const comparisons = panel(
     group + "场均表现",
     trioRows(t) +
-      '<p class="caption">按场比较你、另外两位队友人均及三位对手人均。每行独立刻度。</p>' +
       '<div class="share-line"><span>队内输出占比 <b>' +
       pct(t.shares.damageDealt.mean) +
       "</b> · " +
@@ -274,7 +249,7 @@ export function teamPage(
         label +
         " · " +
         g.first.n +
-        " 场可评分</h3>" +
+        " 场</h3>" +
         rankDistribution(g) +
         '<p class="caption">乱斗明星 ' +
         fraction(g.star) +
@@ -302,21 +277,14 @@ export function teamPage(
             "first",
           )
         : "") +
-      "<details><summary>看看模式目标对排名的影响</summary>" +
+      "<details><summary>各模式队内排名</summary>" +
       t.modes
         .map(
           (m) =>
             "<h3>" +
             e(mode(m.mode)) +
             "</h3>" +
-            rankDistribution(m.stats) +
-            (m.adjusted
-              ? '<p class="caption">有 ' +
-                m.adjusted +
-                " 场计入模式项，与只用基础项相比，" +
-                m.changed +
-                " 场你的队内名次发生变化。</p>"
-              : '<p class="caption">本组使用基础项估算。</p>'),
+            rankDistribution(m.stats),
         )
         .join("") +
       "</details>",
@@ -364,18 +332,14 @@ export function teamPage(
           )
         : '<p class="quiet-empty">' +
           (t.historical < 100
-            ? "已记录 " + t.historical + " / 100 场合格的" + group + "。"
-            : "当前日期范围暂无分母有效的完整窗口。") +
-          "</p>") +
-      '<p class="caption">每点取此前最近 100 场（含本场）相同条件的比赛。明星率使用可判断明星的场数，败局队内第一率使用窗口中可评分的败局数。</p>',
+            ? "已记录 " + t.historical + " / 100 场"
+            : "暂无百局趋势") +
+          "</p>"),
     "half",
   );
   const streaks = panel(
     outcome === "all" ? "连胜之后的下一局" : "这些" + group + "之前的连胜",
-    '<p class="caption">按开局前该队列已记录的 3v3 连胜分组。此前状态未知 ' +
-      t.unknown_streak +
-      " 场。</p>" +
-      '<div class="streak-table"><div><b>此前连胜</b><b>' +
+    '<div class="streak-table"><div><b>此前连胜</b><b>' +
       (outcome === "all" ? "下一局胜率" : "场数") +
       "</b><b>队友 / 对手等级</b></div>" +
       t.streaks
@@ -403,11 +367,11 @@ export function teamPage(
             num(g.power.means[2]) +
             "<small>" +
             g.power.n +
-            " 场有等级</small></span></div>",
+            " 场</small></span></div>",
         )
         .join("") +
       "</div>" +
-      "<details><summary>赛前可观测参照</summary><p>同场五人在开局前、同队列同模式各有至少 10 场本库记录时，才比较队友和对手的此前胜率。</p>" +
+      "<details><summary>队友与对手的赛前胜率</summary>" +
       (t.streaks.some((g) => g.prior_n)
         ? t.streaks
             .filter((g) => g.prior_n)
@@ -424,8 +388,8 @@ export function teamPage(
                 " 场）</p>",
             )
             .join("")
-        : "<p>目前各组的赛前记录不足。</p>") +
-      '<p class="caption">等级是出战英雄等级。这里只观察与你同场的比赛，隐藏 MMR、候选池和完整组队信息未知，赛后差异无法识别匹配意图。</p></details>',
+        : "<p>暂无记录</p>") +
+      "</details>",
     "half",
   );
   return (
@@ -443,28 +407,15 @@ export function matchRanking(players, heroName) {
   const mine = players.find((p) => p.side === "我");
   if (!mine) return "";
   return (
-    '<details class="match-estimate"><summary>社区模型估算 · 我在队内' +
+    '<details class="match-estimate"><summary>我在队内' +
     (mine.team_tie ? "并列" : "") +
     "第 " +
     mine.team_rank +
-    ' 名</summary><p class="caption">基础项为输出 + 击杀加分 − 阵亡扣分。' +
-    e(
-      {
-        gemsHeld: "本局按最终持有宝石 × 5,000 加分。",
-        hotZoneTime: "本局占区记录按秒估算，每单位加 200 分并按千取整。",
-        safeDamage: "本局金库伤害 × 5。",
-        goalsScored: "本局进球 × 30,000。",
-        base: "本局仅计可核对的战斗项。",
-      }[mine.model] || "",
-    ) +
+    ' 名</summary>' +
     (mine.model === "gemsHeld"
-      ? "你最终持有 " + num(mine.objective_value) + " 颗。"
+      ? '<p class="caption">最终持有宝石 ' + num(mine.objective_value) + ' 颗</p>'
       : "") +
-    (mine.has_teammate_heal
-      ? "已计入单列队友治疗。"
-      : "本局缺少单列队友治疗，此项未计入。") +
-    "官方明星标在对应英雄旁。</p>" +
-    '<div class="estimate-table"><div><b>全场</b><b>英雄</b><b>队内</b><b>估算分</b></div>' +
+    '<div class="estimate-table"><div><b>全场</b><b>英雄</b><b>队内</b><b>评分</b></div>' +
     players
       .map(
         (p) =>
@@ -477,7 +428,7 @@ export function matchRanking(players, heroName) {
           e(heroName(p.brawler)) +
           "<small>" +
           p.side +
-          (p.star ? " · 官方明星" : "") +
+          (p.star ? " · 乱斗明星" : "") +
           "</small></span><span>" +
           (p.team_tie ? "并列 " : "") +
           p.team_rank +

@@ -1,14 +1,14 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=d35add567aae7bbc";
-import { requestData, deviceNotes } from "./transport.js?v=d35add567aae7bbc";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=d35add567aae7bbc";
+import { teamPage, matchRanking, caseName } from "./team.js?v=a7ca9cca7b295dca";
+import { requestData, deviceNotes } from "./transport.js?v=a7ca9cca7b295dca";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=a7ca9cca7b295dca";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=d35add567aae7bbc";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=d35add567aae7bbc";
+} from "./combat.js?v=a7ca9cca7b295dca";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=a7ca9cca7b295dca";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -23,7 +23,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=d35add567aae7bbc";
+} from "./routes.js?v=a7ca9cca7b295dca";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -61,7 +61,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=d35add567aae7bbc")
+fetch("./media/catalog.json?v=a7ca9cca7b295dca")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -505,8 +505,6 @@ function date(t, short = false) {
 }
 const hero = (id) => heroName(D.names?.[id], id);
 const wld = (s) => [s.w, s.l, s.d].map(num).join(" / ");
-const reliability = (n) =>
-  n < 10 ? "样本不足" : n < 30 ? "低样本" : n < 100 ? "可参考" : "样本较充足";
 const delta = (v) => (v == null ? "—" : signed(v) + " 个百分点");
 const changeTone = (v) => (v > 0 ? "positive" : v < 0 ? "negative" : "");
 const fmtDuration = (s) =>
@@ -583,7 +581,7 @@ function scope() {
       : q.period === "custom"
         ? q.from + " 至 " + q.to
         : q.period === "season"
-          ? "本季已观测区间"
+          ? "本赛季"
           : "近 " + q.period + " 天",
   ]
     .filter(Boolean)
@@ -827,7 +825,7 @@ function trendCard() {
     ? windowResults(last.wins, last.losses, last.draws)
     : D.summary.n
       ? windowResults(D.summary.w, D.summary.l, D.summary.d)
-      : "所选日期范围暂无有效赛果";
+      : "暂无赛果";
   const title = last ? "最近 " + size + " 局胜率" : periodName() + "胜率";
   const summary =
     '<div class="feature-head"><div class="metric-title">' +
@@ -945,13 +943,13 @@ function timeline(key, title, kind, unit, current) {
       num(current) +
       "</strong><span>" +
       unit +
-      '</span></div><p class="caption today-change" data-tip="与今日零点前最近一次快照比较">' +
+      '</span></div><p class="caption today-change">' +
       e(note) +
       "</p>" +
       (flat
         ? '<details class="flat-history"><summary>查看 ' +
           pts.length +
-          " 次历史观测</summary>" +
+          " 条历史记录</summary>" +
           plot +
           "</details>"
         : plot),
@@ -995,14 +993,10 @@ function growthPair() {
     num(D.profile.trophies) +
     '</strong><small class="today-change ' +
     changeTone(todayData("cups")?.change) +
-    '" data-tip="与今日零点前最近一次快照比较">' +
+    '">' +
     todayChangeLabel("cups", "杯") +
     '</small></a>' +
-    '<div class="growth-tile today-play" data-tip="' +
-    (play?.timed < play?.games
-      ? "时长来自 " + num(play.timed) + " 局有时长记录的对局"
-      : "今日已记录的对局及比赛时长") +
-    '"><div class="metric-title">' +
+    '<div class="growth-tile today-play"><div class="metric-title">' +
     icon("time") +
     '<b>今日游玩</b></div><strong class="large">' +
     value +
@@ -1042,8 +1036,8 @@ function homePerformance() {
     (value != null ? "<span>%</span>" : "") +
     "</div>" +
     (last && Number.isFinite(diff)
-      ? '<span class="window-change baseline-change" data-tip="与最近 ' + num(baseline.n) +
-        ' 场有效对局的平均胜率比较"><strong class="' + changeTone(diff) + '">' +
+      ? '<span class="window-change baseline-change" data-tip="近 ' + num(baseline.n) +
+        ' 场胜率 ' + pct(baseline.rate ?? s.rate) + '"><strong class="' + changeTone(diff) + '">' +
         signed(diff) + ' 个百分点</strong></span>' : "") +
     "</div>" +
     spark +
@@ -1121,11 +1115,11 @@ function periodResults(s) {
     .join("");
   return (
     '<section class="period-results"><div class="home-heading"><h2>近7天赛果</h2><small>' +
-    num(s.n) + ' 局有效对战</small></div>' +
+    num(s.n) + ' 场</small></div>' +
     (s.dates?.length ? caption(coveredDates(s.dates)) : "") +
     (s.n
       ? '<div class="outcome-bar" aria-hidden="true">' + bar + '</div><dl>' + totals + '</dl>'
-      : caption("近7天暂无有效赛果")) +
+      : caption("近7天暂无赛果")) +
     '</section>'
   );
 }
@@ -1258,9 +1252,7 @@ function comparisonTable(rows, keys) {
           s.l +
           ' 负</small></span><span class="row-tail"><b>' +
           pct(s.rate) +
-          "</b><small>" +
-          e(reliability(s.n)) +
-          "</small></span> ›",
+          "</b></span> ›",
         {
           view: "battles",
           mode: s.mode || q.mode,
@@ -1294,14 +1286,12 @@ function matchups() {
                   s.n +
                   ' 场</small></span><span class="row-tail"><b>' +
                   pct(s.rate) +
-                  "</b><small>" +
-                  e(reliability(s.n)) +
-                  "</small></span> ›",
+                  "</b></span> ›",
                 { view: "battles", [side]: s.hero },
                 "mode-row",
               ),
             ),
-          ) + caption("按同场阵容统计，各英雄场次可能重叠。"),
+          ),
           "half",
         ),
       )
@@ -1649,7 +1639,7 @@ function heatmap() {
           '" data-tip-rate="' + e(pct(s.rate)) + '" data-tip-base="' + e(pct(s.baseline) + " · " + num(s.ref_n) + " 场") +
           '" data-tip-base-label="' + (heatType === "map" ? "历史地图胜率" : "历史地图加权胜率") +
           '" data-tip-delta="' + e(difference) + '" data-tip="' +
-          e(s.w + " 胜 · " + s.l + " 负 · " + s.d + " 平 · " + s.n + " 场有效") +
+          e(s.w + " 胜 · " + s.l + " 负 · " + s.d + " 平 · " + s.n + " 场") +
           '">' + difference + '</button>';
       }),
     ]),
@@ -1734,8 +1724,7 @@ function mapsView() {
     panel(
       "地图与英雄表现",
       seg("heatType", { map: "按地图", mode: "按模式" }, heatType) +
-        heatmap() +
-        caption("差值为英雄胜率减去历史地图胜率。点选格子可查看样本。"),
+        heatmap(),
     ) +
     panel(
       "阵容表现",
@@ -1763,8 +1752,8 @@ function activityHours() {
       const rate = hasRate ? pct(stats.rate) : "—";
       rows.push([label, num(stats.games), num(stats.w) + " / " + num(stats.n), rate]);
       const detail = label + " · " + num(stats.games) + " 场 · " + (hasRate
-        ? "胜率 " + rate + "（" + num(stats.w) + " 胜 / " + num(stats.n) + " 场有效）"
-        : "暂无有效赛果");
+        ? "胜率 " + rate + "（" + num(stats.w) + " 胜 / " + num(stats.n) + " 场）"
+        : "暂无赛果");
       if (byRate && !hasRate) return '<span class="hour" data-tip="' + detail + '"></span>';
 
       hasValues = true;
@@ -1775,11 +1764,11 @@ function activityHours() {
     return '<div class="weekday"><span>周' + day + '</span>' + cells.join("") + '</div>';
   }).join("");
   return '<div class="toolbar">' + seg("activity", { games: "场数", rate: "胜率" }, activity) +
-    '</div>' + caption("0 至 23 时" + (byRate ? " · 有 1 场有效对局即显示胜率" : "")) +
+    '</div>' +
     '<div class="weekday hour-axis" aria-hidden="true">' +
       [0, 6, 12, 18, 23].map(h => '<span style="grid-column:' + (h + 2) + '">' +
         String(h).padStart(2, "0") + '</span>').join("") + '</div>' +
-    grid + caption(hasValues ? "点选有色格子查看该小时数据" : byRate ? "暂无有效赛果" : "暂无对局记录") +
+    grid + (hasValues ? "" : caption(byRate ? "暂无胜率记录" : "暂无对局记录")) +
     '<details><summary>时间分布数据表</summary>' +
     table(["星期 / 小时", "场数", "胜场 / 有效场数", "胜率"], rows) + '</details>';
 }
@@ -1802,7 +1791,7 @@ function activityView() {
             cupChange(v.snapshot),
           ]),
         ) +
-        caption("对局净杯按有杯变字段的比赛相加。快照差额取同周期末值减首值。") + "</details>",
+        "</details>",
       "half",
     ) +
     panel("活跃时间", activityHours(), "half")
@@ -1811,7 +1800,7 @@ function activityView() {
 function placementCard() {
   if (!D.placements?.length) return "";
   return panel(
-    "名次类对局",
+    "排名制对局",
     select(
       "top",
       Array.from({ length: 10 }, (_, i) => [i + 1, "前 " + (i + 1) + " 名"]),
@@ -1824,7 +1813,7 @@ function placementCard() {
           "已知名次",
           "平均名次",
           "第一名率",
-          "Top K 率 · 有效样本",
+          "前 " + (Number(q.top) || 4) + " 名率 · 场数",
         ],
         D.placements.map((s) => [
           e(mode(s.mode)),
@@ -1842,7 +1831,7 @@ function trendExtras() {
     r = D.streaks;
   return (
     panel(
-      "已记录比赛的状态",
+      "对局表现",
       stattiles([
         [
           "当前序列",
@@ -1850,11 +1839,11 @@ function trendExtras() {
         ],
         ["最长连胜 / 连败", r.wins + " / " + r.losses],
         [
-          "最佳玩家率",
+          "乱斗明星率",
           pct(s.star_player_n ? (100 * s.star_player) / s.star_player_n : null),
         ],
-        ["可判断最佳玩家", s.star_player_n + " / " + s.games],
-      ]) + caption("未知赛果、平局和疑似缺口会中断连续序列。"),
+        ["明星记录", s.star_player_n + " / " + s.games + " 场"],
+      ]),
     ) + placementCard()
   );
 }
@@ -2034,7 +2023,7 @@ function performanceReading(sample, title, name) {
         note: name,
         basis: title + " · " + sample.w + " 胜 / " + sample.n + " 局",
       }
-    : { value: "—", note: "单项至少 10 局后显示" };
+    : { value: "—", note: "暂无排行" };
 }
 function analysisHome() {
   const p = D.profile,
@@ -2077,8 +2066,8 @@ function analysisHome() {
         note: window
           ? "近 " + window + " 局滚动"
           : s.n
-            ? "样本 " + s.n + " 场"
-            : "暂无有效赛果",
+            ? s.n + " 场"
+            : "暂无赛果",
       },
       {
         title: "排位趋势",
@@ -2129,7 +2118,7 @@ function analysisHome() {
         symbol: "star",
         value: a.star_games ? num((100 * a.stars) / a.star_games) : "—",
         unit: a.star_games ? "%" : "",
-        note: a.star_games ? "乱斗明星率" : "暂无可判定的明星记录",
+        note: a.star_games ? "乱斗明星率" : "暂无明星记录",
         basis: a.star_games
           ? num(a.stars) + " 次 / " + num(a.star_games) + " 局"
           : "",
@@ -2172,20 +2161,11 @@ function filterContext(showHero = true) {
 }
 function battleReading(b) {
   if (b.queue === "league") return "排位";
-  if (b.rotation === "off_rotation") return "疑似活动";
+  if (b.rotation === "off_rotation") return "活动";
   if (b.kind === "friendly") return "友谊赛";
   if (["challenge", "championshipChallenge"].includes(b.kind)) return "挑战赛";
   if (b.queue === "other") return b.kind === "ranked" ? "类型待定" : "其他对局";
   return battleCupChange(b);
-}
-function cupEvidence(b) {
-  if (b.kind !== "ranked" || b.trophy_change != null) return "";
-  if (b.rotation === "off_rotation") return caption("这张地图未出现在当时已归档的同模式轮换中，推测为活动局。官方记录未注明具体活动。");
-  const rotation = b.rotation === "listed" ? "地图与当时的同模式轮换一致。" : "";
-  const reason = b.result === "defeat" && b.queue === "trophy"
-    ? "这场失败按 +0 杯展示。官方记录缺少杯变字段，无法确认是否触发强敌补偿。"
-    : "官方记录缺少杯变字段，无法据此确认比赛类型或杯数变化。";
-  return caption(rotation + reason);
 }
 function matchRow(b, showHero) {
   const result = outcomeKey(b);
@@ -2387,7 +2367,6 @@ function battles() {
           .join("")
       : blank("当前条件下没有已记录的比赛。")) +
     pager(D.session_page, D.session_pages, "session_page") +
-    caption("相邻比赛间隔超过 30 分钟时，分为下一次游戏活动。") +
     "</section>"
   );
 }
@@ -2425,7 +2404,7 @@ function profileView() {
               (m) =>
                 '<div class="milestone-row"><i></i><span><b>' +
                 (m.kind === "crossing"
-                  ? "首次观测到突破 " + num(m.cups) + " 杯"
+                  ? "突破 " + num(m.cups) + " 杯"
                   : "开始记录战绩") +
                 "</b><small>" +
                 e(date(m.t)) +
@@ -2464,7 +2443,7 @@ function profileView() {
         themeAction(),
       ) +
         caption("战绩更新于 " + date(D.status.battle_at)) +
-        "<details><summary>关于 Brawl Journal</summary><p>使用 Supercell 公开的近期记录。胜率按胜场除以有效胜、负、平总数计算。本应用为独立粉丝作品，未经 Supercell 背书。游戏美术 © Supercell，素材来自 Brawlify CDN。</p></details>",
+        "<details><summary>关于 Brawl Journal</summary><p>本应用为独立粉丝作品，未经 Supercell 背书。游戏美术 © Supercell，素材来自 Brawlify CDN。</p></details>",
       "full",
     )
   );
@@ -2580,7 +2559,7 @@ async function detail(id) {
       e(date(b.played_at)) +
       " · " +
       fmtDuration(b.duration) +
-      "</p>" + cupEvidence(b);
+      "</p>";
     const actual = ordered
       .map(
         (team, i) =>
