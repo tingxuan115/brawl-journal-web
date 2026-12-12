@@ -3696,7 +3696,7 @@ main.shell {
   background:
     radial-gradient(circle, #22474133 .8px, transparent 1px) 0 0/5px 5px,
     repeating-conic-gradient(from -5deg at 60% 64%, #ffffff38 0 11deg, transparent 11deg 26deg),
-    linear-gradient(135deg, #b7f4dd, var(--mint) 55%, #2bb4b3);
+    linear-gradient(135deg, var(--pick-light,#b7f4dd), var(--mint) 55%, var(--pick-deep,#2bb4b3));
   clip-path: polygon(22% 16%, 100% 0, 100% 100%, 0 100%);
 }
 .daily-art::after {

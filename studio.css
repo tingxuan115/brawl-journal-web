@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=527a01e673f17ea0") format("woff2");
+  src:url("./media/barlow-800.woff2?v=ce9d84819fad82fe") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=527a01e673f17ea0") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=ce9d84819fad82fe") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -79,6 +79,63 @@
 .daily-art img[data-shape="tall"] {height:143%;width:94%;top:-4%}
 .daily-art img[data-shape="compact"] {height:126%;top:1%}
 .daily-art img[data-model="16000038"],.daily-art img[data-model="16000084"] {width:96%;left:4%}
+
+/* One player, one live map. The illustration keeps the same crop on each turn. */
+.daily-pick {container-type:inline-size}
+.daily-pick[data-mode] {--pool-ink:#211e29;--mint:#82c7ff;--pick-light:#d3f6ff;--pick-deep:#3460bd}
+.daily-pick[data-mode="gemGrab"] {--mint:#b576ff;--pick-light:#f1b7ff;--pick-deep:#7138cd}
+.daily-pick[data-mode^="brawlBall"] {--mint:#76db87;--pick-light:#e4fa9f;--pick-deep:#139868}
+.daily-pick[data-mode="hotZone"] {--mint:#ff7a79;--pick-light:#ffc789;--pick-deep:#df355d}
+.daily-pick[data-mode^="knockout"] {--mint:#ff9c48;--pick-light:#ffe99a;--pick-deep:#ed562f}
+.daily-pick[data-mode="bounty"] {--mint:#ffd353;--pick-light:#fff7ac;--pick-deep:#f79330}
+.daily-pick[data-mode="heist"] {--mint:#f481bd;--pick-light:#ffd5e7;--pick-deep:#c74495}
+.daily-pick[data-mode^="deathmatch"] {--mint:#83baff;--pick-light:#cddaff;--pick-deep:#5255ca}
+.daily-pick[data-mode="brawlArena"] {--mint:#5bdee1;--pick-light:#b9fcf1;--pick-deep:#158cb4}
+.pick-motif {
+  position:absolute;inset:0;overflow:hidden;
+  clip-path:polygon(22% 16%,100% 0,100% 100%,0 100%);
+}
+.pick-motif::before {
+  content:"";position:absolute;inset:-40%;
+  transform:rotate(-16deg);
+  background:var(--symbol) center/43px 43px repeat;
+  filter:grayscale(1);mix-blend-mode:multiply;opacity:.2;
+}
+.pick-context {display:grid;min-width:0;gap:3px;max-width:100%}
+.pick-mode {display:flex;align-items:center;gap:5px;font-size:13px;font-weight:680;line-height:1.2}
+.pick-rate {
+  position:absolute;right:0;bottom:9px;z-index:1;display:flex;align-items:center;gap:5px;
+  padding:4px 12px 4px 16px;clip-path:polygon(9px 0,100% 0,100% 100%,0 100%);
+  background:#20211df5;color:#fff;font-size:12px;font-weight:580;line-height:1.15;
+}
+.pick-rate b {color:var(--signal);font-size:14px;font-weight:760;font-variant-numeric:tabular-nums}
+.pick-badge {width:18px;height:18px;object-fit:contain;flex:none}
+.pick-context small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.daily-pick .daily-copy {min-width:0;grid-template-columns:minmax(0,1fr)}
+.daily-pick .daily-heading h2,.daily-pick .daily-facts,.pick-mode {white-space:nowrap}
+.daily-pick .daily-copy strong {font-size:min(28px,7.5cqi);white-space:nowrap}
+.daily-pick .daily-facts {flex-wrap:nowrap}
+@media(max-width:780px) {
+  .daily-pick .daily-link {min-height:106px}
+  .daily-pick .daily-copy strong {font-size:min(22px,7.5cqi)}
+}
+@container (max-width:340px) {
+  .daily-pick .daily-heading,.daily-pick .daily-link {padding-inline:15px}
+  .daily-pick .daily-heading h2 {font-size:16px;gap:6px}
+  .daily-pick .daily-copy {width:56%}
+  .pick-mode {font-size:12px;gap:3px;letter-spacing:-.02em}
+  .pick-rate {font-size:11px;gap:4px;padding:4px 8px 4px 13px}
+  .pick-rate b {font-size:13px}
+  .pick-badge {width:16px;height:16px}
+}
+@container (max-width:300px) {
+  .daily-pick .daily-heading,.daily-pick .daily-link {padding-inline:12px}
+  .daily-pick .daily-heading h2 {font-size:15px}
+  .daily-pick #heroPlayback {width:36px}
+  .daily-pick .daily-art {width:45%}
+  .pick-mode {font-size:11px}
+  .daily-pick .daily-facts {font-size:11.5px;gap:3px}
+}
 .cover-brawler[data-id="16000038"] img {left:0;top:3%;width:104%;height:118%}
 .cover-brawler[data-id="16000103"] img {top:5%;height:129%}
 .cover-brawler img[hidden] {display:none}
@@ -468,11 +525,11 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
   .recent-session .recent-actions {margin-top:7px}
   .analysis-recap {margin-top:12px}
 }
-@media(min-width:781px) and (max-width:960px) {
-  .daily-pick {min-height:150px}
-  .daily-pick .daily-copy {display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
-  .daily-copy small {flex-basis:100%}
-  .daily-link {padding-top:0}
+@container(min-width:560px) {
+  .daily-pick .daily-copy {width:62%;gap:6px 18px;grid-template-columns:auto minmax(0,1fr)}
+  .daily-pick .daily-copy strong {font-size:25px}
+  .daily-copy > :last-child {grid-column:2;grid-row:1 / span 2;align-self:center}
+  .daily-pick .daily-link {padding-top:0}
 }
 @media (max-width:780px) {
   .trail-legend span,.session-card .session-results {font-size:12px}

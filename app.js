@@ -1,17 +1,17 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=527a01e673f17ea0";
-import { shareDialog, shareModel } from "./souvenir.js?v=527a01e673f17ea0";
-import { teamPage, matchRanking, caseName } from "./team.js?v=527a01e673f17ea0";
-import { dailyCard } from "./daily.js?v=527a01e673f17ea0";
-import { requestData, deviceNotes } from "./transport.js?v=527a01e673f17ea0";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=527a01e673f17ea0";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=ce9d84819fad82fe";
+import { shareDialog, shareModel } from "./souvenir.js?v=ce9d84819fad82fe";
+import { teamPage, matchRanking, caseName } from "./team.js?v=ce9d84819fad82fe";
+import { dailyCard } from "./daily.js?v=ce9d84819fad82fe";
+import { requestData, deviceNotes } from "./transport.js?v=ce9d84819fad82fe";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=ce9d84819fad82fe";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=527a01e673f17ea0";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=527a01e673f17ea0";
+} from "./combat.js?v=ce9d84819fad82fe";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=ce9d84819fad82fe";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -26,7 +26,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=527a01e673f17ea0";
+} from "./routes.js?v=ce9d84819fad82fe";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -69,7 +69,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=527a01e673f17ea0")
+fetch("./media/catalog.json?v=ce9d84819fad82fe")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -1302,44 +1302,56 @@ function recentCard() {
       reviewButton(s) + posterButton("session",s.id,"分享本组") + '</div>' : "") +
     "</div></section>";
 }
-let heroSwap = 0;
-async function updateDailyHero(current, next) {
+function recommendation(next = false) {
+  return dailyCard(D, beijingDay.format(new Date()), heroName, link, next, heroPaused,
+    key => ({ label: mode(key), id: modeId(key), art: modeArt(key, "pick-badge") }));
+}
+function updateDailyHero(current, next) {
   const card = document.createElement("template");
-  const seq = ++heroSwap;
-  const data = D;
-  card.innerHTML = dailyCard(D, beijingDay.format(new Date()), heroName, link, next, heroPaused);
-  const img = card.content.querySelector(".daily-art img");
-  if (next && img) {
-    const preload = new Image();
-    preload.src = img.src;
-    await Promise.race([preload.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 750))]);
-    if (seq !== heroSwap || data !== D || !current.isConnected) return;
-  }
+  card.innerHTML = recommendation(next);
+  if (!card.content.firstElementChild) return;
   reconcile(current, card.content.firstElementChild);
+  const art = current.querySelector(".daily-art img");
+  if (art?.complete) frameHero(art);
   if (next && !systemMotion.matches) {
-    current.querySelector(".daily-art img")?.animate(
-      [{opacity:0,transform:"translateX(14px)"},{opacity:1,transform:"translateX(0)"}],
-      {duration:290,easing:"ease-out"});
+    current.querySelector(".daily-art")?.animate(
+      [{opacity:.3,transform:"translateX(20px)"},{opacity:1,transform:"translateX(0)"}],
+      {duration:300,easing:"cubic-bezier(.2,.8,.25,1)"});
     current.querySelector(".daily-copy")?.animate(
       [{opacity:.2,transform:"translateY(4px)"},{opacity:1,transform:"translateY(0)"}],
       {duration:220,easing:"ease-out"});
   }
   cardSignatures.delete(current);
 }
-let heroTimer;
+let heroTimer, expiryTimer;
 function scheduleHero() {
   clearTimeout(heroTimer);
+  clearTimeout(expiryTimer);
+  const card = document.querySelector(".daily-pick");
+  if (view === "overview" && card?.dataset.until) {
+    expiryTimer = setTimeout(() => {
+      if (!card.isConnected || view !== "overview" || !D) return;
+      updateDailyHero(card, false);
+      scheduleHero();
+    }, Math.max(0, Number(card.dataset.until) - Date.now() + 10));
+  }
   if (heroPaused || view !== "overview" || !$("heroPlayback")) return;
+  if (!document.hidden && card?.dataset.nextModel && card.getBoundingClientRect().top < innerHeight) {
+    const preview = new Image();
+    preview.fetchPriority = "low";
+    preview.src = "./media/model-" + card.dataset.nextModel + ".webp";
+  }
   heroTimer = setTimeout(() => {
     const current = $("heroPlayback")?.closest(".daily-pick");
     if (!current || !D || view !== "overview" || heroPaused) return;
     const bounds = current.getBoundingClientRect();
     const busy = document.hidden || document.querySelector("dialog[open]") ||
-      current.querySelector(".daily-link:is(:hover,:focus,:active)");
+      current.querySelector(".daily-link:is(:focus-visible,:active)") ||
+      (matchMedia("(hover:hover)").matches && current.querySelector(".daily-link:hover"));
     if (!busy && bounds.bottom > 0 && bounds.top < innerHeight)
       updateDailyHero(current, true);
     scheduleHero();
-  }, 10000);
+  }, 5000);
 }
 function overview() {
   return (
@@ -1347,7 +1359,7 @@ function overview() {
     '<h2 id="homeCurrentTitle">当前状态</h2><span class="player-name">' + e(D.profile.name) + '</span></div>' +
     scoreboardHero(D.last_played_brawler) +
     growthPair() +
-    '</section>' + dailyCard(D, renderedDay, heroName, link, false, heroPaused) +
+    '</section>' + recommendation() +
     '<section class="home-history full" aria-labelledby="homeHistoryTitle"><div class="history-toolbar">' +
     '<h2 id="homeHistoryTitle">近期表现</h2>' +
     '<div id="homePeriod" class="home-period" role="group" aria-label="近期表现的时间范围">' +
@@ -2661,7 +2673,8 @@ function profileView() {
         themeAction(),
       ) +
         caption("战绩更新于 " + date(D.status.battle_at)) +
-        "<details><summary>关于 Brawl Journal</summary><p>本应用为独立粉丝作品，未经 Supercell 背书。游戏美术 © Supercell，素材来自 Brawlify CDN。数字字体为 Barlow Semi Condensed。</p></details>",
+        '<details><summary>关于 Brawl Journal</summary><p>本应用为独立粉丝作品，未经 Supercell 背书。游戏美术 © Supercell，素材来自 Brawlify CDN。数字字体为 Barlow Semi Condensed。</p>' +
+        '<p>推荐英雄中的地图胜率来自 <a href="https://www.brawlplanet.com/maps" target="_blank" rel="noopener noreferrer">Brawl Planet</a> 的社区奖杯对局样本。每张图排除最新三位英雄后，轮换已拥有英雄中胜率最高的五位。</p></details>',
       "full",
     ) + "</div>"
   );
@@ -3352,6 +3365,7 @@ function saveSummary(data) {
     "today_elo",
     "today_play",
     "daily_pool",
+    "map_picks",
     "last_twenty",
     "last_played_brawler",
     "week_results",
@@ -3643,7 +3657,7 @@ document.addEventListener("click", (ev) => {
     }
     case "heroPlayback":
     case "nextHero": {
-      heroPaused = el.id === "nextHero" || !heroPaused;
+      if (el.id === "heroPlayback") heroPaused = !heroPaused;
       updateDailyHero(el.closest(".daily-pick"), el.id === "nextHero");
       scheduleHero();
       break;
