@@ -1,5 +1,5 @@
-import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=d56fd32a210b7f4c";
-import { choiceField } from "./choices.js?v=d56fd32a210b7f4c";
+import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=6a8d3aaf9c4029ac";
+import { choiceField } from "./choices.js?v=6a8d3aaf9c4029ac";
 
 export const roleNames = {
   Assassin: "刺客",
@@ -358,7 +358,7 @@ export function historyDetail(c, field, date) {
 }
 export function exactCombat(sample) {
   return (
-    '<details class="exact-stats"><summary>战斗数据明细</summary><div class="scroll"><table><thead><tr><th>项目</th><th>合计</th><th>场均</th><th>场数</th><th>每分钟</th><th>计时场数</th></tr></thead><tbody>' +
+    '<details class="exact-stats"><summary>战斗数据明细</summary><div class="scroll"><table><thead><tr><th>项目</th><th>合计</th><th>场均</th><th>场数</th><th>每分钟</th></tr></thead><tbody>' +
     Object.entries(sample.metrics)
       .map(
         ([k, m]) =>
@@ -372,8 +372,6 @@ export function exactCombat(sample) {
           m.n +
           "</td><td>" +
           (m.per_minute == null ? "—" : num2(m.per_minute)) +
-          "</td><td>" +
-          m.timed_n +
           "</td></tr>",
       )
       .join("") +

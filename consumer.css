@@ -3587,7 +3587,7 @@ main.shell {
   flex-direction: column;
   justify-content: space-between;
 }
-.daily-heading, .daily-heading h2, #nextHero, .daily-facts, .daily-copy strong {
+.daily-heading, .daily-heading h2, #nextHero, .daily-facts {
   display: flex;
   align-items: center;
 }
@@ -3658,14 +3658,12 @@ main.shell {
   width: 57%;
 }
 .daily-copy strong {
-  gap: 8px;
   font-weight: 850;
   letter-spacing: -.045em;
   font-size: clamp(22px, 5.9vw, 28px);
   line-height: 1.14;
   overflow-wrap: anywhere;
 }
-.daily-copy strong .icon { width: 19px; height: 19px; flex: none; }
 .daily-facts {
   color: var(--secondary);
   gap: 5px;

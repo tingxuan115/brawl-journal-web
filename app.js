@@ -1,15 +1,15 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=d56fd32a210b7f4c";
-import { dailyCard } from "./daily.js?v=d56fd32a210b7f4c";
-import { requestData, deviceNotes } from "./transport.js?v=d56fd32a210b7f4c";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=d56fd32a210b7f4c";
+import { teamPage, matchRanking, caseName } from "./team.js?v=6a8d3aaf9c4029ac";
+import { dailyCard } from "./daily.js?v=6a8d3aaf9c4029ac";
+import { requestData, deviceNotes } from "./transport.js?v=6a8d3aaf9c4029ac";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=6a8d3aaf9c4029ac";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=d56fd32a210b7f4c";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=d56fd32a210b7f4c";
+} from "./combat.js?v=6a8d3aaf9c4029ac";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=6a8d3aaf9c4029ac";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -24,7 +24,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=d56fd32a210b7f4c";
+} from "./routes.js?v=6a8d3aaf9c4029ac";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -67,7 +67,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=d56fd32a210b7f4c")
+fetch("./media/catalog.json?v=6a8d3aaf9c4029ac")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -1018,7 +1018,10 @@ function todayChangeLabel(metric, unit) {
 }
 function growthPair() {
   const play = todayData("play");
-  const { value, unit } = shortDuration(play?.seconds);
+  const countOnly = play && play.seconds == null;
+  const { value, unit } = countOnly
+    ? { value: num(play.games), unit: "局" }
+    : shortDuration(play?.seconds);
   return (
     '<div class="growth-pair"><a class="growth-tile scorecard" data-go href="' +
     e(url({ view: "trends", metric: "cups" })) +
@@ -1036,11 +1039,9 @@ function growthPair() {
     '<b>今日对战</b></div><strong class="large">' +
     value +
     (unit ? ' <span class="play-unit">' + unit + "</span>" : "") +
-    "</strong><small>" +
-    (play?.timed < play?.games
-      ? num(play.timed) + "/" + num(play.games) + " 局计时"
-      : num(play?.games) + " 局对战") +
-    "</small></div></div>"
+    "</strong>" +
+    (play && !countOnly ? "<small>共 " + num(play.games) + " 局</small>" : "") +
+    "</div></div>"
   );
 }
 function formRibbon(outcomes) {
@@ -1123,8 +1124,7 @@ function sessionFacts(s) {
   return (
     num(s.games) +
     " 局" +
-    (s.duration > 0 ? " · " + duration.value + duration.unit : "") +
-    (s.duration_n > 0 && s.duration_n < s.games ? "（" + s.duration_n + "局计时）" : "")
+    (s.duration > 0 ? " · " + duration.value + duration.unit : "")
   );
 }
 function sessionLink(s) {
@@ -1176,7 +1176,7 @@ function openReview(s) {
       row("击杀", loss.kills, win.kills) + row("阵亡", loss.deaths, win.deaths) +
       row("输出伤害", loss.damage_dealt, win.damage_dealt) +
       (kind ? row(objectiveName(kind), metric(loss), metric(win)) : "") +
-      row("时长", loss.duration, win.duration, fmtDuration) +
+      (loss.duration > 0 && win.duration > 0 ? row("时长", loss.duration, win.duration, fmtDuration) : "") +
       (group.queue === "trophy" ? row("杯变", loss.trophy_change, win.trophy_change, cupChange) : "") +
       '</div><div class="review-actions">' + open(loss, "复盘败局") + open(win, "复盘胜局") + '</div>';
   }
@@ -1298,10 +1298,9 @@ function recentCard() {
           e(activity) +
           "</b><small>" +
           e(s.mode ? date(s.start, true) : date(s.start, true).slice(0, 5)) +
-          " · " + s.games + " 局</small><small>" +
-          (s.duration ? (s.duration_n < s.games ? s.duration_n + " 局计时 " : "实战 ") +
-            fmtDuration(s.duration) : "时长未提供") +
-          '</small></span><span class="row-tail">' +
+          " · " + s.games + " 局</small>" +
+          (s.duration > 0 ? "<small>实战 " + fmtDuration(s.duration) + "</small>" : "") +
+          '</span><span class="row-tail">' +
           sessionTrophy(s) +
           "<small>" +
           sessionResults(s) +
@@ -2776,8 +2775,7 @@ async function detail(id) {
       e(b.map || "地图未知") +
       " · " +
       e(date(b.played_at)) +
-      " · " +
-      fmtDuration(b.duration) +
+      (b.duration > 0 ? " · " + fmtDuration(b.duration) : "") +
       "</p>";
     const actual = ordered
       .map(

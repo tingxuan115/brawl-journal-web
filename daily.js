@@ -1,4 +1,4 @@
-import { esc, icon, num } from "./charts.js?v=d56fd32a210b7f4c";
+import { esc, icon, num } from "./charts.js?v=6a8d3aaf9c4029ac";
 
 // Date strings are Beijing civil dates, so this also works off-line across midnight.
 const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);
@@ -55,7 +55,7 @@ export function dailyCard(data, today, heroName, link, next = false, paused = fa
     content = link(
       '<span class="daily-art" aria-hidden="true"><img src="./media/model-' + pick.id +
       '.webp" data-model="' + pick.id + '" alt="" draggable="false"></span>' +
-      '<span class="daily-copy"><strong>' + name + icon("arrow") +
+      '<span class="daily-copy"><strong>' + name +
       '</strong><span class="daily-facts">' + facts + '</span><small>' + reason + '</small></span>',
       { view: "heroes", brawler: pick.id, period: "all" }, "daily-link");
   }
