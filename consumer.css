@@ -296,7 +296,9 @@ img {
   body:not([data-view="overview"]) #profileShortcut { display: none; }
 }
 @media (min-width: 781px) {
-  body[data-view="profile"] .grid > .half { align-self: stretch; }
+  body:is([data-view="profile"],[data-view="state"],[data-view="heroes"]) .grid > .half {
+    align-self: stretch;
+  }
   body[data-view="profile"] .panel:has(.collection) {
     display: flex;
     flex-direction: column;
@@ -835,6 +837,13 @@ h2,
 }
 .hero-collection .cardhead {
   margin: 0 0 12px;
+}
+.gallery-more {
+  display:block;
+  min-height:44px;
+  margin:10px auto 0;
+  padding-inline:16px;
+  font-weight:650;
 }
 .hero-gallery {
   display: grid;
@@ -1766,6 +1775,14 @@ td:first-child {
   margin: 0 0 14px;
   padding-block: 4px;
   border-block: 2px solid var(--edge);
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.log-tools .log-actions { margin-left:auto; }
+.log-tools .archive-info .textbtn { font-size:13px; }
+@media (max-width: 640px) {
+  .log-tools { column-gap:4px; }
+  .log-tools .archive-info { order:1; flex-basis:100%; gap:0 15px; }
 }
 .log-tools > span {
   color: var(--text);
@@ -2698,7 +2715,14 @@ textarea::placeholder {
 .history-metric > span:last-child {
   min-width: 50px;
   text-align: right;
+  color: var(--change-ink, var(--text));
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
 }
+[data-change="improved"] { --change-ink: #087454; }
+[data-change="declined"] { --change-ink: #b62e42; }
+:root[data-dark=true] [data-change="improved"] { --change-ink: #70e3b8; }
+:root[data-dark=true] [data-change="declined"] { --change-ink: #ff8e99; }
 .spark {
   width: 74px;
   height: 28px;
@@ -2706,7 +2730,7 @@ textarea::placeholder {
 }
 .spark polyline {
   fill: none;
-  stroke: var(--winrate);
+  stroke: var(--change-ink, var(--winrate));
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;

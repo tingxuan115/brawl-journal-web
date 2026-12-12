@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=7cbf44319d41d135") format("woff2");
+  src:url("./media/barlow-800.woff2?v=87d56dfacdf7c262") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=7cbf44319d41d135") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=87d56dfacdf7c262") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -31,15 +31,20 @@
 #overviewUpdated {font-size:12px}
 #rangeCoverage {letter-spacing:.012em}
 :where(.panel, .recent-session, .period-results) .cardhead h2 {font-size:18px}
-.panel:not(.career,.fighter-head,.timeline-card), .period-results, .session-card,
+.panel:not(.career,.fighter-head,.timeline-card), .session-card,
 .hub-tile:not(.metric-cups), .hero-gallery, .personal-records .record-link {
   border:1px solid var(--outline);
   box-shadow:var(--paper-shadow);
   border-radius:12px;
 }
 .grid .hero-collection.panel {border:0;box-shadow:none}
+.hero-usage .statgrid {grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.hero-usage .statgrid small {font-size:clamp(11px,3vw,13px);white-space:nowrap}
+.hero-usage .statgrid strong {font-variant-numeric:tabular-nums;font-size:clamp(17px,4.8vw,22px)}
+.hero-usage .statgrid > div {min-width:0}
+.hero-usage .cardhead {margin-bottom:10px}
 .panel.career,.scoreboard,.daily-pick,.feature-card,.home-performance,
-.recent-session,.hub-tile.metric-cups,.panel.fighter-head,.panel.timeline-card {border-radius:12px}
+.recent-session,.period-results,.hub-tile.metric-cups,.panel.fighter-head,.panel.timeline-card {border-radius:12px}
 .recent-session {border-color:var(--edge)}
 .daily-pick {box-shadow:0 2px 0 var(--edge);border-width:1.5px}
 .period-results,.career .statgrid,.record-grid {font-variant-numeric:tabular-nums}
@@ -92,6 +97,7 @@
 .daily-pick[data-mode="brawlArena"] {--mint:#5bdee1;--pick-light:#b9fcf1;--pick-deep:#158cb4}
 .daily-pick[data-mode="masters"] {--mint:#efb648;--pick-light:#fff0a5;--pick-deep:#ae5326}
 .daily-pick[data-mode="masters"] .pick-motif::before {
+  content:"";position:absolute;inset:-40%;transform:rotate(-16deg);
   background:linear-gradient(145deg,#482508 22%,transparent 23%) 0 0/32px 18px,
     linear-gradient(215deg,#482508 22%,transparent 23%) 0 0/32px 18px;
   opacity:.34;
@@ -101,12 +107,7 @@
   position:absolute;inset:0;overflow:hidden;
   clip-path:polygon(22% 16%,100% 0,100% 100%,0 100%);
 }
-.pick-motif::before {
-  content:"";position:absolute;inset:-40%;
-  transform:rotate(-16deg);
-  background:var(--symbol) center/43px 43px repeat;
-  filter:grayscale(1);mix-blend-mode:multiply;opacity:.2;
-}
+.pick-motif svg {display:block;filter:grayscale(1);mix-blend-mode:multiply;opacity:.2}
 .pick-context {display:grid;min-width:0;gap:3px;max-width:100%}
 .pick-mode {display:flex;align-items:center;gap:5px;font-size:13px;font-weight:680;line-height:1.2}
 .pick-rate {

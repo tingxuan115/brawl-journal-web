@@ -1,4 +1,5 @@
-import { esc, icon, num, pct } from "./charts.js?v=7cbf44319d41d135";
+import { esc, icon, num, pct } from "./charts.js?v=87d56dfacdf7c262";
+import { mapLabel } from "./map-names.js?v=87d56dfacdf7c262";
 
 // Date strings are Beijing civil dates, so this also works off-line across midnight.
 const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);
@@ -139,13 +140,17 @@ export function dailyCard(data, today, heroName, link, next = false, paused = fa
       motif = '<span class="pick-motif"></span>';
     } else if (map) {
       const info = modeInfo(map.mode);
+      const location = esc(mapLabel(map.map, map.mode));
       const rate = pct(map.heroes.find(h => h.id === pick.id).rate);
       detail = '<span class="pick-context">' +
         '<span class="pick-mode">' + info.art + esc(info.label) + '</span>' +
-        '<small data-tip-clip>' + esc(map.map) + '</small></span>';
-      score = '<span class="pick-rate" data-tip-below data-tip-heading="' + esc(map.map) +
+        '<small data-tip-clip>' + location + '</small></span>';
+      score = '<span class="pick-rate" data-tip-below data-tip-heading="' + location +
         ' · 奖杯对局" data-tip="数据来自 Brawl Planet">社区胜率 <b>' + rate + '</b></span>';
-      motif = '<span class="pick-motif" style="--symbol:url(./media/mode-' + (48000000 + info.id) + '.webp)"></span>';
+      motif = '<span class="pick-motif"><svg width="100%" height="100%" aria-hidden="true">' +
+        '<defs><pattern id="pick-pattern" width="43" height="43" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)">' +
+        '<use href="#mode-' + Number(info.id) + '" width="40" height="40" x="1.5" y="1.5"/></pattern></defs>' +
+        '<rect width="100%" height="100%" fill="url(#pick-pattern)"/></svg></span>';
     }
     content = link(
       '<span class="daily-art" aria-hidden="true">' + motif + '<img src="./media/model-' + pick.id +

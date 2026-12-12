@@ -41,7 +41,7 @@
     <path class="detail" d="M66 45Q71 41 86 41H189Q203 41 202 60Q194 50 184 51H76Z" fill="#fffef4" opacity=".67"/>
     <path class="detail" d="M55 126L196 48Q204 55 202 69V76L60 157Z" fill="#ffffff" opacity=".1"/>
     <path d="M53 186V59Q53 38 81 38H83V179H75Q63 179 53 186Z" fill="url(#binding)"/>
-    <path class="detail" d="M59 73H78M59 83H78M59 152H78" fill="none" stroke="#ffd832" stroke-width="5"/>
+    <path class="detail" d="M59 67H78M59 150H78" fill="none" stroke="#ffd832" stroke-width="5"/>
     <path d="M141 63Q144 57 148 63L162 85L188 90Q195 91 190 98L172 119L175 146Q176 154 169 151L145 140L121 151Q113 154 114 146L117 119L98 98Q93 91 101 90L127 85Z" fill="#fffce0" stroke="#fffce0" stroke-width="13"/>
     <path d="M141 63Q144 57 148 63L162 85L188 90Q195 91 190 98L172 119L175 146Q176 154 169 151L145 140L121 151Q113 154 114 146L117 119L98 98Q93 91 101 90L127 85Z" fill="#201d31" stroke="#201d31" stroke-width="2"/>
     <path d="M127 102a6 6 0 0 1 12 0V117a6 6 0 0 1 -12 0Z M150 102a6 6 0 0 1 12 0V117a6 6 0 0 1 -12 0Z" fill="#fffef7"/>

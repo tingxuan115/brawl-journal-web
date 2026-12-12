@@ -1,17 +1,18 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=7cbf44319d41d135";
-import { shareDialog, shareModel } from "./souvenir.js?v=7cbf44319d41d135";
-import { teamPage, matchRanking, caseName } from "./team.js?v=7cbf44319d41d135";
-import { dailyCard } from "./daily.js?v=7cbf44319d41d135";
-import { requestData, deviceNotes } from "./transport.js?v=7cbf44319d41d135";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=7cbf44319d41d135";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=87d56dfacdf7c262";
+import { shareDialog, shareModel } from "./souvenir.js?v=87d56dfacdf7c262";
+import { teamPage, matchRanking, caseName } from "./team.js?v=87d56dfacdf7c262";
+import { dailyCard } from "./daily.js?v=87d56dfacdf7c262";
+import { mapLabel } from "./map-names.js?v=87d56dfacdf7c262";
+import { requestData, deviceNotes } from "./transport.js?v=87d56dfacdf7c262";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=87d56dfacdf7c262";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=7cbf44319d41d135";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=7cbf44319d41d135";
+} from "./combat.js?v=87d56dfacdf7c262";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=87d56dfacdf7c262";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -26,7 +27,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=7cbf44319d41d135";
+} from "./routes.js?v=87d56dfacdf7c262";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -69,7 +70,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=7cbf44319d41d135")
+fetch("./media/catalog.json?v=87d56dfacdf7c262")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -223,9 +224,9 @@ function art(key, label, cls = "portrait") {
 function modeArt(key, cls) {
   const id = modeId(key);
   const label = e(mode(key));
-  if (id === 0 || id === 17)
+  if (Number.isInteger(id) && $("mode-" + id))
     return '<svg class="' + cls + '" role="img" aria-label="' + label +
-      '"><use width="100%" height="100%" href="#mode-' + (id === 0 ? "gemGrab" : "hotZone") + '"/></svg>';
+      '"><use width="100%" height="100%" href="#mode-' + id + '"/></svg>';
   if (!gameModes[id])
     return '<span role="img" aria-label="' + label + '" class="' + cls + ' neutral-art">' + icon("pool") + '</span>';
   const extension = deviceNotes || D.mode_ids ? ".svg" : ".webp";
@@ -384,6 +385,7 @@ let q,
   request,
   charts = [],
   heroSearch = "",
+  galleryExpanded = false,
   arrangingHeroes = false,
   pinOrder = new Set(),
   heroScope = "all",
@@ -587,7 +589,7 @@ function scope() {
   return [
     queueLabel(q.queue),
     q.mode && mode(q.mode),
-    q.map,
+    mapLabel(q.map, q.mode),
     q.brawler && hero(q.brawler),
     q.period === "all"
       ? "全部历史"
@@ -635,7 +637,7 @@ function filterSheet() {
       ]) +
       field("地图", "map", [
         ["", "全部地图"],
-        ...D.options.map.map((k) => [k, k]),
+        ...D.options.map.map((k) => [k, mapLabel(k, q.mode)]),
       ]) +
       field("使用英雄", "brawler", heroes) +
       field("出战等级", "power", [
@@ -1111,7 +1113,7 @@ function homePerformance() {
 function sessionsHeading(s) {
   if (s.archive_only) return "仅存档";
   return (
-    [s.brawler_name && heroName(s.brawler_name, s.brawler), s.mode && mode(s.mode), s.map]
+    [s.brawler_name && heroName(s.brawler_name, s.brawler), s.mode && mode(s.mode), mapLabel(s.map, s.mode)]
       .filter(Boolean)
       .join(" · ") ||
     (s.heroes || [])
@@ -1151,7 +1153,7 @@ function reviewButton(s) {
   const { brawler, name, matches } = group;
   return '<button class="review-open" type="button" data-group="' + e(s.id) + '">' + art(brawler, "") +
     '<span><b>同图胜负对照</b><small>' + e(heroName(name, brawler)) +
-    " · " + e(group.map) + " · " + matches.length + ' 局</small></span>' + icon("arrow") + '</button>';
+    " · " + e(mapLabel(group.map, group.mode)) + " · " + matches.length + ' 局</small></span>' + icon("arrow") + '</button>';
 }
 function sessionStrip(s) {
   return ribbon(s?.timeline,s?.id,replayUI,D) || formRibbon(s?.outcomes);
@@ -1268,7 +1270,7 @@ async function lastLocalBrawler(data, signal) {
 function recentCard() {
   const s = D.sessions?.[0];
   const activity = s?.mode
-    ? [mode(s.mode), s.map].filter(Boolean).join(" · ")
+    ? [mode(s.mode), mapLabel(s.map, s.mode)].filter(Boolean).join(" · ")
     : s ? sessionTime(s, true) : "";
   const recent = s
     ? link(
@@ -1389,7 +1391,7 @@ function comparisonTable(rows, keys) {
             keys === "mode"
               ? mode(s.mode)
               : keys === "map"
-                ? s.map
+                ? mapLabel(s.map, s.mode)
                 : hero(s.brawler),
           ) +
           "</b><small>" +
@@ -1480,10 +1482,10 @@ function usage() {
       ? (100 * used.slice(0, n).reduce((v, g) => v + g.games, 0)) / total
       : null;
   return stattiles([
-    ["实际使用英雄", num(used.length)],
-    ["前三位选择占比", pct(top(3))],
-    ["前五位选择占比", pct(top(5))],
-    ["已记录选人", num(total) + " 场"],
+    ["出场英雄", num(used.length)],
+    ["前三占比", pct(top(3))],
+    ["前五占比", pct(top(5))],
+    ["选人场次", num(total)],
   ]);
 }
 function heroRows() {
@@ -1516,9 +1518,12 @@ function heroRows() {
         value(b) - value(a),
     );
   if (!list.length) return blank("没有找到符合条件的英雄");
+  const limit = Math.max(20, pins.size);
+  const canFold = list.length > limit && !arrangingHeroes && !heroSearch.trim();
+  const visible = canFold && !galleryExpanded ? list.slice(0, limit) : list;
   return (
-    '<div class="hero-gallery">' +
-    list
+    '<div class="hero-gallery" id="heroGallery">' +
+    visible
       .map((id) => {
         const b = owned.get(id),
           s = used.get(id),
@@ -1579,7 +1584,10 @@ function heroRows() {
         );
       })
       .join("") +
-    "</div>"
+    "</div>" + (canFold
+      ? '<button type="button" class="textbtn gallery-more" id="galleryMore" aria-controls="heroGallery" aria-expanded="' +
+          galleryExpanded + '">' + (galleryExpanded ? "收起图鉴" : "展开其余 " + num(list.length-limit) + " 位英雄") + "</button>"
+      : "")
   );
 }
 let roles = {},
@@ -1711,6 +1719,7 @@ function heroes() {
     );
   }
   return (
+    panel("英雄使用分布", usage(), "full hero-usage", "pool") +
     panel(
       "英雄图鉴",
       '<div class="toolbar hero-toolbar"><input id="herosearch" type="search" aria-label="搜索英雄" placeholder="搜索英雄" value="' +
@@ -1746,7 +1755,7 @@ function heroes() {
         '">' +
         (arrangingHeroes ? "完成" : "固定英雄") +
         "</button>",
-    ) + panel("英雄使用分布", usage(), "full", "pool")
+    )
   );
 }
 function heatmap() {
@@ -1772,7 +1781,7 @@ function heatmap() {
         e(
           k
             .split(" / ")
-            .map((v, i) => (i ? v : mode(v)))
+            .map((v, i, keys) => (i ? mapLabel(v, keys[0]) : mode(v)))
             .join(" / "),
         ),
       ),
@@ -1784,7 +1793,7 @@ function heatmap() {
         if (!s) return '<span class="heat low" data-tip="当前范围暂无该组合的对局">—</span>';
         const comparable = Number.isFinite(s.delta);
         const tone = !comparable ? "low" : s.delta > 0 ? "heat-up" : s.delta < 0 ? "heat-down" : "";
-        const name = hero(id) + " · " + (s.map || mode(s.mode));
+        const name = hero(id) + " · " + (mapLabel(s.map, s.mode) || mode(s.mode));
         const difference = comparable ? delta(s.delta) : "—";
         return '<button type="button" class="heat ' + tone + '" data-tip-toggle aria-pressed="false"' +
           ' aria-label="' + e(name + " · 差值 " + difference) + '" data-tip-heading="' + e(name) +
@@ -1851,7 +1860,7 @@ function mapsView() {
                 "<div><small>" +
                 e(mode(s.mode)) +
                 "</small><b>" +
-                e(s.map) +
+                e(mapLabel(s.map, s.mode)) +
                 "</b><span>" +
                 sessionResults(s) +
                 " · " +
@@ -2075,7 +2084,8 @@ function activityTile(head, params) {
   const summary = '<span class="activity-summary">' +
     metric("games-key", "对局数", num(games), "场") +
     metric("cups-key", "逐局累计", net === 0 ? "+0" : signed(net), net === null ? "" : "杯") + '</span>';
-  return link('<span class="activity-title">' + head + '<small>近 7 天</small></span>' +
+  const range = activity.length ? coveredDates([activity[0].day, activity.at(-1).day]) : "";
+  return link('<span class="activity-title">' + head + '<small>' + e(range) + '</small></span>' +
     summary + periodBars(activity, "day", true), params, "hub-tile hub-wide metric-state");
 }
 
@@ -2183,7 +2193,7 @@ function spotlightCard(pair) {
   return '<button id="spotlight" class="spot-card" type="button">' +
     '<span class="spot-title">' + icon("compare") + '同图复盘' + icon("arrow") + '</span>' +
     '<span class="spot-player">' + art(pair.brawler, "") + '<span><b>' +
-    e(heroName(pair.name,pair.brawler)) + ' · ' + e(pair.map) + '</b><small>' +
+    e(heroName(pair.name,pair.brawler)) + ' · ' + e(mapLabel(pair.map,pair.mode)) + '</b><small>' +
     e(mode(pair.mode)) + ' · ' + e(date(loss.played_at,true)) + '</small></span></span>' +
     '<span class="spot-reading">败局多打了 <b>' + num(diff) + '</b> 点伤害</span>' +
     '<span class="spot-foot">对照这两局，看看目标完成情况</span></button>';
@@ -2272,7 +2282,7 @@ function analysisHome() {
         symbol: "analysis",
         detailParams: map && { view: "battles", mode: map.mode, map: map.map, eligible: "1" },
         portrait: map ? modeArt(map.mode, "topic-mode") : "",
-        ...performanceReading(map, map?.map),
+        ...performanceReading(map, mapLabel(map?.map, map?.mode)),
       },
       {
         title: "阵容分析",
@@ -2311,7 +2321,7 @@ function filterContext(showHero = true) {
     q.team_case && caseName(q.team_case),
     showHero && q.brawler && hero(q.brawler),
     q.mode && mode(q.mode),
-    q.map,
+    mapLabel(q.map, q.mode),
     q.enemies && "对方 " + hero(q.enemies),
     q.allies && "队友 " + hero(q.allies),
     q.lineup && "阵容 " + q.lineup.split("+").map(hero).join("、"),
@@ -2335,14 +2345,14 @@ function filterContext(showHero = true) {
 }
 function battleReading(b) {
   if (b.queue === "league") return "排位";
-  return battleCupChange(b);
+  return Number.isFinite(b.trophy_change) ? battleCupChange(b) : "";
 }
 function matchRow(b, showHero) {
   const result = outcomeKey(b);
   const outcome = b.placement > 0 ? "第 " + num(b.placement) + " 名" : results[result] || "—";
   const tone = result === "victory" ? "positive" : result === "defeat" ? "negative" : "neutral";
   const modeName = e(mode(b.mode, b.mode_id));
-  const mapName = e(b.map || "地图未知");
+  const mapName = e(mapLabel(b.map,b.mode) || "地图未知");
   const name = heroName(b.brawler_name, b.brawler_id);
   const when = date(b.played_at, true);
   return (
@@ -2431,7 +2441,8 @@ function battles() {
   const tools =
     '<div class="log-tools"><span>' +
     num(D.found) +
-    ' 场已记录对局</span><div class="log-actions"><button id="onlyFavorites" class="filter-trigger" aria-pressed="' +
+    ' 场已记录对局</span>' + archiveInfo +
+    '<div class="log-actions"><button id="onlyFavorites" class="filter-trigger" aria-pressed="' +
     Boolean(q.favorite) +
     '">' +
     icon("star") +
@@ -2497,7 +2508,6 @@ function battles() {
   return (
     '<section class="full journal-section">' +
     tools +
-    archiveInfo +
     extra +
     (groups.length
       ? groups
@@ -2518,7 +2528,7 @@ function battles() {
             const context = [
               !q.brawler && s.brawler_name && heroName(s.brawler_name, s.brawler),
               !q.mode && s.mode && mode(s.mode),
-              !q.map && s.map,
+              !q.map && mapLabel(s.map,s.mode),
             ]
               .filter(Boolean)
               .join(" · ");
@@ -2578,7 +2588,7 @@ function journalRecords(c) {
     {...logs, queue:"trophy", period:"custom", from:c.best_day.day, to:c.best_day.day});
   if (c.hero) record("medal", "出场最多", heroName(D.names?.[c.hero.key], c.hero.key),
     num(c.hero.n) + " 战 · " + num(c.hero.w) + " 胜", {view:"heroes", brawler:c.hero.key, period:"all"});
-  if (c.arena) record("target", "最常玩的地图", c.arena.key,
+  if (c.arena) record("target", "最常玩的地图", mapLabel(c.arena.key),
     num(c.arena.n) + " 战 · " + num(c.arena.w) + " 胜", {...logs, map:c.arena.key, eligible:"1"});
   return '<section class="full personal-records"><div class="section-line"><h2>个人纪录</h2><small>统计期内 · ' +
     num(c.active_days) + ' 个对战日</small></div><div class="record-grid">' + tiles.join("") +
@@ -2817,6 +2827,7 @@ async function detail(id, options = {}) {
     const myTeam = ordered.find((t) => t.some((p) => p.tag === D.tag));
     const result = outcomeKey(b);
     const outcome = results[result] || "—";
+    const change = battleReading(b);
     const head =
       '<div class="match-outcome"><strong class="' +
       (result === "victory"
@@ -2826,13 +2837,13 @@ async function detail(id, options = {}) {
           : "") +
       '">' +
       e(outcome) +
-      "</strong><span>" +
-      battleReading(b) +
-      '</span></div><p class="caption">' +
+      "</strong>" +
+      (change ? "<span>" + change + "</span>" : "") +
+      '</div><p class="caption">' +
       e(mode(b.mode, b.raw?.event?.modeId)) +
       (b.placement > 0 ? " · 第 " + num(b.placement) + " 名" : "") +
       " · " +
-      e(b.map || "地图未知") +
+      e(mapLabel(b.map,b.mode) || "地图未知") +
       " · " +
       e(date(b.played_at)) +
       (b.duration > 0 ? " · " + fmtDuration(b.duration) : "") +
@@ -3528,7 +3539,7 @@ async function load(background = false) {
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./media/journal-symbol-63b9a4ecfd3479f0.svg" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
+          '<section class="empty-state"><img src="./media/journal-symbol-7d23889d06be3135.svg" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +
@@ -3587,7 +3598,7 @@ document.addEventListener("click", (ev) => {
     return openComparison(groupsFor(getSession(el.dataset.group)),replayUI);
   if (el.dataset.poster) {
     const data = el.dataset.poster === "career" ? D : getSession(el.dataset.group);
-    if (data) shareDialog(shareModel(el.dataset.poster, data, replayUI), D.profile.name, modal);
+    if (data) shareDialog(shareModel(el.dataset.poster, data, replayUI, D.health?.gaps), D.profile.name, modal);
     return;
   }
   if (el.dataset.historyField) {
@@ -3600,6 +3611,14 @@ document.addEventListener("click", (ev) => {
   if (el.classList.contains("match")) {
     const key = el.closest(".session-card")?.querySelector("[data-trail]")?.dataset.trail;
     return detail(el.dataset.id, {source:key ? getSession(key) : null});
+  }
+  if (el.id === "galleryMore") {
+    galleryExpanded = !galleryExpanded;
+    const previous = $("heroGallery").children.length;
+    $("herorows").innerHTML = heroRows();
+    if (galleryExpanded) $("heroGallery").children[previous]?.focus({preventScroll:true});
+    else $("galleryMore").focus();
+    return;
   }
   if (el.classList.contains("arrange-heroes")) {
     arrangingHeroes = !arrangingHeroes;

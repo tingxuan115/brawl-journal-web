@@ -1,7 +1,10 @@
-import {esc as e, num, pct, signed, icon} from "./charts.js?v=7cbf44319d41d135";
+import {esc as e, num, pct, signed, icon} from "./charts.js?v=87d56dfacdf7c262";
+import { mapLabel } from "./map-names.js?v=87d56dfacdf7c262";
+import { longestRun } from "./replay.js?v=87d56dfacdf7c262";
 
 const label = {victory:"胜利",defeat:"失败",draw:"平局"};
 const cap = (x,n=24) => Array.from(String(x || "")).slice(0,n).join("");
+const netCups = value => value === 0 ? "+0" : signed(value);
 function picture(src) {
   if(!src)return Promise.resolve(null);
   const img=new Image();
@@ -14,15 +17,25 @@ function picture(src) {
   });
 }
 
-export function shareModel(kind, data, ui) {
+function sessionMetric(s, gaps) {
+  if (Number.isFinite(s.trophy_change)) return ["已知净杯",netCups(s.trophy_change)];
+  if (s.duration > 0) {
+    const minutes = Math.floor(s.duration / 60), seconds = s.duration % 60;
+    return ["实战时长", minutes ? minutes + "分" + (seconds ? seconds + "秒" : "") : seconds + "秒"];
+  }
+  const matches = s.timeline || [...(s.outcomes || "")].map(v=>({result:v==="W" ? "victory" : null}));
+  return ["最高连胜", num(longestRun(matches, gaps)) + " 场"];
+}
+
+export function shareModel(kind, data, ui, gaps = []) {
   // Intentionally project only public facts. Never serialize the profile, a
   // player tag, another player, private annotations, or a link onto the canvas.
   if(kind==="game") {
     const r=data;
     return {kind, id:r.brawler_id, title:ui.heroName(r.brawler_name,r.brawler_id),
-      sub:[ui.mode(r.mode),r.map].filter(Boolean).join(" · "), date:ui.date(r.played_at,true).slice(0,5),
+      sub:[ui.mode(r.mode),mapLabel(r.map,r.mode)].filter(Boolean).join(" · "), date:ui.date(r.played_at,true).slice(0,5),
       value:r.placement?"第 "+num(r.placement)+" 名":label[r.result] || "对局记录",
-      unit:r.queue==="trophy" && r.trophy_change!=null ? signed(r.trophy_change)+" 杯" : "",
+      unit:r.queue==="trophy" && r.trophy_change!=null ? netCups(r.trophy_change)+" 杯" : "",
       stats:[["击杀",num(r.kills)],["阵亡",num(r.deaths)],["输出伤害",num(r.damage_dealt)]],
       kicker:r.archive_only?"仅存档":"单场战报", ribbon:""};
   }
@@ -33,15 +46,15 @@ export function shareModel(kind, data, ui) {
       date:data.observed_dates?.map(d=>d.replaceAll("-",".")).join(" – ") || "",
       value:num(data.profile?.trophies),unit:"账号总奖杯", kicker:"生涯记录",
       stats:[["记录场次",num(r.games)],["胜率",pct(r.games?r.wins*100/r.games:null)],["最长连胜",num(r.run?.n || 0)]],
-      ribbon:"",record:r.best_day ? "单日最高净杯  "+signed(r.best_day.change)+" 杯" :
+      ribbon:"",record:r.best_day ? "单日最高净杯  "+netCups(r.best_day.change)+" 杯" :
         "累计胜场  "+num(r.wins)+" 场"};
   }
   const s=data, star=s.heroes?.[0];
   return {kind:"session", id:star?.id,
     title:star?ui.heroName(star.name,star.id):"本组对局",
-    sub:[s.mode?ui.mode(s.mode):"多模式",s.map || "",star?"出场 "+star.games+" 局":""].filter(Boolean).join(" · "),
+    sub:[s.mode?ui.mode(s.mode):"多模式",mapLabel(s.map,s.mode),star?"出场 "+star.games+" 局":""].filter(Boolean).join(" · "),
     date:ui.date(s.start,true).slice(0,5),value:pct(s.rate),unit:"本组胜率",kicker:"本组战报",
-    stats:[["对局",num(s.games)],["胜 / 负",s.w+" / "+s.l],["已知净杯",s.trophy_change==null?"—":signed(s.trophy_change)]],
+    stats:[["对局",num(s.games)],["胜 / 负",s.w+" / "+s.l],sessionMetric(s, gaps)],
     ribbon:s.outcomes || ""};
 }
 
@@ -90,7 +103,7 @@ export async function drawCard(canvas, model, alias) {
   text(alias?cap(alias):"PLAYER RECORD",66,286,38,mint,570,alias?"":"italic");
   text(title,61,435,109,white,510);
   text(cap(sub,36),66,509,34,"#dbddd4",485,"",600);
-  text(value,53,716,174,yellow,483,"italic");
+  text(value,53,716,174,yellow,model.kind==="career" ? 458 : 483,"italic");
   text(unit,68,785,40,white,360);
   box(0,865,w,485,white);
   stats.forEach(([name,val],i)=>{

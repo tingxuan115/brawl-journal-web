@@ -1,5 +1,5 @@
-import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=7cbf44319d41d135";
-import { choiceField } from "./choices.js?v=7cbf44319d41d135";
+import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=87d56dfacdf7c262";
+import { choiceField } from "./choices.js?v=87d56dfacdf7c262";
 
 export const roleNames = {
   Assassin: "刺客",
@@ -25,7 +25,15 @@ const compact = (value) =>
       : num(value);
 const num2 = (value) =>
   new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(value);
-const small = (value) => (value == null ? "—" : num(value));
+const small = (value) => (value == null ? "—" : num2(value));
+const perMinute = value => Number.isFinite(value)
+  ? value.toLocaleString("zh-CN", {minimumFractionDigits:2, maximumFractionDigits:2}) : "—";
+
+function changeTone(field, delta) {
+  if (!Number.isFinite(delta) || Math.abs(delta) < 0.05) return "";
+  const improves = field === "deaths" ? delta < 0 : delta > 0;
+  return improves ? "improved" : "declined";
+}
 function priorities(role) {
   return role === "Support"
     ? ["healing", "damage_dealt", "damage_taken"]
@@ -41,7 +49,7 @@ export function combatSummary(combat, unit, role, modeName) {
     "<div><small>" +
     labels[key] +
     "</small><strong>" +
-    small(sample.metrics[key][unit]) +
+    (unit === "per_minute" ? perMinute : small)(sample.metrics[key][unit]) +
     "</strong></div>";
   const kd = sample.kd == null ? "—" : num2(sample.kd);
   const countLabel =
@@ -147,6 +155,7 @@ function historySection(c, role, link) {
     keys
       .map((k) => {
         const m = h.metrics[k],
+          tone = changeTone(k, m.delta),
           format = k === "kills" || k === "deaths" ? small : compact,
           complete = m.before_n === 20 && m.after_n === 20;
         const tag = m.points.length ? "button" : "div",
@@ -156,7 +165,7 @@ function historySection(c, role, link) {
         return (
           "<" +
           tag +
-          ' class="history-metric"' +
+          ' class="history-metric" data-change="' + tone + '"' +
           action +
           "><span><b>" +
           (k === "kills" || k === "deaths" ? "场均" : "每分钟") +
@@ -167,7 +176,7 @@ function historySection(c, role, link) {
           format(m.before) +
           "</small></span>" +
           spark(m.points) +
-          "<span>" +
+          "<span>" + (tone ? '<span class="sr-only">' + (tone === "improved" ? "改善 " : "回落 ") + '</span>' : "") +
           (m.delta != null
             ? signed(m.delta) + "%"
             : complete
@@ -332,7 +341,7 @@ export function historyDetail(c, field, date) {
     (field === "kills" || field === "deaths" ? "场均" : "每分钟") +
     labels[field];
   return (
-    '<div class="history-plot">' +
+    '<div class="history-plot" data-change="' + changeTone(field,m.delta) + '">' +
     spark(m.points) +
     '</div><div class="scroll"><table><thead><tr><th>区段</th><th>记录时间</th><th>' +
     e(label) +
@@ -371,7 +380,7 @@ export function exactCombat(sample) {
           "</td><td>" +
           m.n +
           "</td><td>" +
-          (m.per_minute == null ? "—" : num2(m.per_minute)) +
+          (k === "kills" || k === "deaths" ? perMinute(m.per_minute) : small(m.per_minute)) +
           "</td></tr>",
       )
       .join("") +

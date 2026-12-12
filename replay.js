@@ -1,4 +1,5 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=7cbf44319d41d135";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=87d56dfacdf7c262";
+import { mapLabel } from "./map-names.js?v=87d56dfacdf7c262";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };
@@ -27,18 +28,29 @@ function describe(m, ui) {
     m.placement ? "第 " + m.placement + " 名" : outcome[m.result] || "未计", points(m)].filter(Boolean).join(" · ");
 }
 
+function interrupted(matches, i, gaps) {
+  return i > 0 && gaps.some(([,cut])=>matches[i-1].played_at < cut && cut <= matches[i].played_at);
+}
+export function longestRun(matches, gaps = []) {
+  let run = 0, longest = 0;
+  matches.forEach((m,i)=>{
+    run = m.result === "victory" ? (interrupted(matches,i,gaps) ? 1 : run + 1) : 0;
+    longest = Math.max(longest, run);
+  });
+  return longest;
+}
+
 // Keep individual marks usable on small screens. Dragging is handled by the
 // parent so the preview follows a finger even when a mark is only a few px wide.
 export function ribbon(matches, key, ui, data) {
   if (!matches?.length) return "";
   const marked = new Set([...(data.noted || []), ...(data.bookmarks || [])]);
   const parts = [];
-  let run = 0, longest = 0, last = "";
+  const gaps = data.health?.gaps || [];
+  const longest = key === "twenty" ? 0 : longestRun(matches, gaps);
+  let last = "";
   for (const [i,m] of matches.entries()) {
-    const was = matches[i-1];
-    const cut = was && (data.health?.gaps || []).some(([a,b])=>was.played_at < b && b <= m.played_at);
-    run = m.result === "victory" ? (cut ? 1 : run + 1) : 0;
-    longest = Math.max(longest,run);
+    const cut = interrupted(matches,i,gaps);
     const noted = marked.has(m.played_at);
     const label = describe(m,ui) + (noted?" · 有记录":"");
     parts.push('<button type="button" class="play-mark mark-' + (mark[m.result] || "unknown") +
@@ -174,7 +186,7 @@ export function openComparison(groups, ui, groupIndex=0, chosen={}) {
   const selected = {};
   for(const type of ["defeat","victory"]) selected[type]=matches.find(m=>m.played_at===chosen[type] && m.result===type) ||
     matches.filter(m=>m.result===type).at(-1);
-  const title = m => ui.heroName(m.name,m.brawler) + " · " + m.map;
+  const title = m => ui.heroName(m.name,m.brawler) + " · " + mapLabel(m.map,m.mode);
   const picker=groups.length>1 ? ui.choice("同图对照",groups.map((v,i)=>[i,title(v)+" · "+ui.queue(v.queue)]),groupIndex,{id:"review-group",compact:true})
     : "<b>"+e(title(g))+"</b>";
   const description = e(ui.mode(g.mode))+" · "+e(ui.queue(g.queue))+" · "+
@@ -215,7 +227,8 @@ export function openComparison(groups, ui, groupIndex=0, chosen={}) {
       row("阵亡", loss.deaths, win.deaths) + row("击杀", loss.kills, win.kills) +
       row("输出伤害", loss.damage_dealt, win.damage_dealt) +
       (loss.duration > 0 && win.duration > 0 ? row("时长", loss.duration, win.duration, ui.duration) : "") +
-      (g.queue === "trophy" ? row("杯变", loss.trophy_change, win.trophy_change, cupChange) : "") +
+      (g.queue === "trophy" && [loss,win].some(m=>Number.isFinite(m.trophy_change))
+        ? row("杯变", loss.trophy_change, win.trophy_change, cupChange) : "") +
       '</div><div class="review-actions">' + open(loss, "复盘败局") + open(win, "复盘胜局") + '</div>'+
       '<div class="review-prompt">'+(lead?'<strong>'+e(lead)+'</strong>':'')+
       '<p>'+e(question)+'</p><button type="button" class="write-pair">'+icon("pencil")+'记下败局要点</button></div>';
