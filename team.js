@@ -1,5 +1,5 @@
-import { esc as e, num, pct, objectiveName, signed } from "./charts.js?v=89abef37e9cfb32b";
-import { choiceField } from "./choices.js?v=89abef37e9cfb32b";
+import { esc as e, num, pct, objectiveName, signed } from "./charts.js?v=527a01e673f17ea0";
+import { choiceField } from "./choices.js?v=527a01e673f17ea0";
 
 const rankNames = { 1: "第一", 2: "第二", 3: "第三", tie: "并列" };
 const seriesNames = {

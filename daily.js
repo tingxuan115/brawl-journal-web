@@ -1,4 +1,4 @@
-import { esc, icon, num } from "./charts.js?v=89abef37e9cfb32b";
+import { esc, icon, num } from "./charts.js?v=527a01e673f17ea0";
 
 // Date strings are Beijing civil dates, so this also works off-line across midnight.
 const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);

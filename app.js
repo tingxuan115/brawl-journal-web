@@ -1,17 +1,17 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=89abef37e9cfb32b";
-import { shareDialog, shareModel } from "./souvenir.js?v=89abef37e9cfb32b";
-import { teamPage, matchRanking, caseName } from "./team.js?v=89abef37e9cfb32b";
-import { dailyCard } from "./daily.js?v=89abef37e9cfb32b";
-import { requestData, deviceNotes } from "./transport.js?v=89abef37e9cfb32b";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=89abef37e9cfb32b";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=527a01e673f17ea0";
+import { shareDialog, shareModel } from "./souvenir.js?v=527a01e673f17ea0";
+import { teamPage, matchRanking, caseName } from "./team.js?v=527a01e673f17ea0";
+import { dailyCard } from "./daily.js?v=527a01e673f17ea0";
+import { requestData, deviceNotes } from "./transport.js?v=527a01e673f17ea0";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=527a01e673f17ea0";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=89abef37e9cfb32b";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=89abef37e9cfb32b";
+} from "./combat.js?v=527a01e673f17ea0";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=527a01e673f17ea0";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -26,7 +26,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=89abef37e9cfb32b";
+} from "./routes.js?v=527a01e673f17ea0";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -69,7 +69,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=89abef37e9cfb32b")
+fetch("./media/catalog.json?v=527a01e673f17ea0")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -1049,7 +1049,6 @@ function growthPair() {
 const replayUI = { date, mode, queue:queueLabel, heroName, art, choice:choiceField, duration:fmtDuration, modal, detail };
 function getSession(key) {
   if (key === "twenty") return {timeline:D.last_twenty};
-  if (key === "career") return {timeline:D.career?.last};
   return D.selected_session?.id === key ? D.selected_session : D.sessions?.find(s=>s.id === key);
 }
 installTrails($("content"), (id, key) => detail(id, {source:getSession(key)}));
@@ -2575,9 +2574,7 @@ function journalRecords(c) {
     num(c.arena.n) + " 战 · " + num(c.arena.w) + " 胜", {...logs, map:c.arena.key, eligible:"1"});
   return '<section class="full personal-records"><div class="section-line"><h2>个人纪录</h2><small>统计期内 · ' +
     num(c.active_days) + ' 个对战日</small></div><div class="record-grid">' + tiles.join("") +
-    '</div><div class="record-sample"><div><b>最近 ' + c.last.length + ' 局</b>' +
-    '<small>' + recentResults(c.last) + '</small></div>' +
-    ribbon(c.last,"career",replayUI,D) + '</div></section>';
+    '</div></section>';
 }
 
 function milestoneList(events) {
@@ -3195,7 +3192,7 @@ function finishVisuals(quiet) {
   document.querySelectorAll(".scoreboard-hero,.daily-art img").forEach(frameHero);
   if (!systemMotion.matches && !quiet) {
     document.querySelectorAll(".chart-series,.chart-area").forEach(p=>p.classList.add("plot-entrance"));
-    document.querySelectorAll(".recent-session .trail-track,.record-sample .trail-track").forEach(rail=>{
+    document.querySelectorAll(".recent-session .trail-track").forEach(rail=>{
       [...rail.children].forEach((b,i)=>b.style.setProperty("--delay",Math.min(12*i,270)+"ms"));
       rail.classList.add("appear");
     });
@@ -3485,13 +3482,12 @@ async function load(background = false) {
     contentSignature = sign;
     paintedRoute = route;
     render(sameScreen || preview || (background && !changed));
+    // Animate the new page only. Keep the persistent hit area stationary
+    // when returning from a dialog and switching tabs in quick succession.
     if (changed && !sameScreen && !preview && !systemMotion.matches)
-      $("content").animate(
-        [
-          { opacity: 0.55, transform: "translateY(3px)" },
-          { opacity: 1, transform: "none" },
-        ],
-        { duration: 180, easing: "ease-out" },
+      $("content").firstElementChild?.animate(
+        [{ opacity: 0.65 }, { opacity: 1 }],
+        { duration: 160, easing: "ease-out" },
       );
     if (changed && !sameScreen)
       window.scrollTo(0, position.get(positionKey(route)) || 0);

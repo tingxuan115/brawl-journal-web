@@ -1,4 +1,4 @@
-import {esc as e, num, pct, signed, icon} from "./charts.js?v=89abef37e9cfb32b";
+import {esc as e, num, pct, signed, icon} from "./charts.js?v=527a01e673f17ea0";
 
 const label = {victory:"胜利",defeat:"失败",draw:"平局"};
 const cap = (x,n=24) => Array.from(String(x || "")).slice(0,n).join("");
@@ -33,7 +33,8 @@ export function shareModel(kind, data, ui) {
       date:data.observed_dates?.map(d=>d.replaceAll("-",".")).join(" – ") || "",
       value:num(data.profile?.trophies),unit:"账号总奖杯", kicker:"生涯记录",
       stats:[["记录场次",num(r.games)],["胜率",pct(r.games?r.wins*100/r.games:null)],["最长连胜",num(r.run?.n || 0)]],
-      ribbon:r.last.map(g=>g.result==="victory"?"W":g.result==="defeat"?"L":"D").join("")};
+      ribbon:"",record:r.best_day ? "单日最高净杯  "+signed(r.best_day.change)+" 杯" :
+        "累计胜场  "+num(r.wins)+" 场"};
   }
   const s=data, star=s.heroes?.[0];
   return {kind:"session", id:star?.id,
@@ -105,12 +106,12 @@ export async function drawCard(canvas, model, alias) {
       box(x,1115,step-6,34,v==="W"?yellow:v==="L"?ink:v==="D"?"#9b9a91":"#d6d5ca",7);
       if(v==="L")for(let off=7;off<step-10;off+=12) box(x+off,1115,3,34,"#62665f",7);
     });
-    text(model.kind==="career"?"最近 "+runs.length+" 局":ribbon.length>32?"本组最后 32 局":"本组赛果",64,1193,26,ink,300,"",600);
+    text(ribbon.length>32?"本组最后 32 局":"本组赛果",64,1193,26,ink,300,"",600);
     const notes = ["黄 · 胜", "深色 · 负", runs.includes("D") && "灰 · 平", runs.includes("?") && "浅灰 · 未计"];
     c.textAlign="right";text(notes.filter(Boolean).join("    "),1010,1193,26,ink,610,"",600);c.textAlign="left";
   }else{
     box(64,1120,45,45,yellow,8);box(120,1120,24,45,ink,8);
-    text("MATCH REPORT",175,1158,44,ink,440,"italic");
+    text(model.record || "MATCH REPORT",175,1158,44,ink,820,model.record?"":"italic");
   }
   box(64,1226,952,3,"#d6d5ca");text(date,65,1294,35,ink,560);
   c.textAlign="right";text("非官方玩家日志  /  游戏美术 © Supercell",1014,1293,23,"#5b605a",505,"",500);

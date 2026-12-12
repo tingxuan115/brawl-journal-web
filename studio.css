@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=89abef37e9cfb32b") format("woff2");
+  src:url("./media/barlow-800.woff2?v=527a01e673f17ea0") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=89abef37e9cfb32b") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=527a01e673f17ea0") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -302,8 +302,8 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
 .career-name .share-trigger {margin-left:auto;color:#20211e;background:#fffaf0;border-color:#161912;box-shadow:2px 2px #1d211e;font-weight:700}
 .career-name .share-trigger:hover {background:#fff}
 .personal-records {min-width:0}
-.section-line,.section-line h2,.record-sample > div:first-child {display:flex;align-items:center;gap:8px}
-.section-line,.record-sample > div:first-child {justify-content:space-between}
+.section-line,.section-line h2 {display:flex;align-items:center;gap:8px}
+.section-line {justify-content:space-between}
 .section-line {margin:7px 0 14px}
 .section-line h2 {font-size:var(--section-type)}
 .section-line h2::before {content:"";width:8px;height:.9em;background:var(--signal);transform:skew(-12deg);border:1px solid var(--on-signal)}
@@ -322,8 +322,6 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
 .record-link b,.record-link small {grid-column:1/-1}
 .record-link:hover {border-color:var(--accent)}
 .record-link .record-name, .record-link small {line-height:1.45}
-.record-sample {margin-top:14px;padding:15px 20px 9px;background:var(--surface);border:1px solid var(--outline);border-radius:12px}
-.record-sample .match-trail {margin:0}
 .milestone-row {color:var(--text)}
 .milestone-row > span {flex:1;min-width:0}
 .milestone-row .icon {color:var(--secondary);width:16px}
@@ -352,7 +350,6 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
   .record-link .record-name {font-size:13px}
   .record-link .record-symbol {width:27px;height:27px;border-radius:7px}
   .record-symbol .icon {width:18px;height:18px}
-  .record-sample {padding:13px 14px 10px}
   .library-link {font-size:13px;gap:5px;padding:10px}
   .library-link .icon:last-child {display:none}
 }

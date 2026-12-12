@@ -1,4 +1,4 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=89abef37e9cfb32b";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=527a01e673f17ea0";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };
@@ -23,7 +23,7 @@ export function groupsFor(s) {
 }
 
 function describe(m, ui) {
-  return [clock(m, ui.date), nameOf(m,ui), m.map || ui.mode(m.mode),
+  return [clock(m, ui.date), nameOf(m,ui), ui.mode(m.mode, m.mode_id),
     m.placement ? "第 " + m.placement + " 名" : outcome[m.result] || "未计", points(m)].filter(Boolean).join(" · ");
 }
 
@@ -47,11 +47,11 @@ export function ribbon(matches, key, ui, data) {
       '" data-pos="' + i + '" data-stamp="' + e(m.played_at) + '"><i></i></button>');
     last = clock(m,ui.date);
   }
-  const caption = key === "twenty" || key === "career" ? "点按复盘" :
+  const caption = key === "twenty" ? "点按复盘" :
     longest >= 2 ? "最高 " + longest + " 连胜" : "逐局记录";
   const firstDay = ui.date(matches[0].played_at,true).slice(0,5);
   const lastDay = ui.date(matches.at(-1).played_at,true).slice(0,5);
-  const changes = key === "twenty" || key === "career"
+  const changes = key === "twenty"
     ? (firstDay !== lastDay ? firstDay+" – "+lastDay :
        parts.length > 1 ? clock(matches[0],ui.date) + ' – ' + last : last)
     : "点按复盘 · 滑动预览";
