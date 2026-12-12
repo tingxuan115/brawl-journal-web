@@ -1,6 +1,6 @@
-import {esc as e, num, pct, signed, icon} from "./charts.js?v=cfbf67f3ba88a66e";
-import { mapLabel } from "./map-names.js?v=cfbf67f3ba88a66e";
-import { longestRun } from "./replay.js?v=cfbf67f3ba88a66e";
+import {esc as e, num, pct, signed, icon} from "./charts.js?v=49050c1d57a8236b";
+import { mapLabel } from "./map-names.js?v=49050c1d57a8236b";
+import { longestRun } from "./replay.js?v=49050c1d57a8236b";
 
 const label = {victory:"胜利",defeat:"失败",draw:"平局"};
 const cap = (x,n=24) => Array.from(String(x || "")).slice(0,n).join("");
@@ -58,17 +58,29 @@ export function shareModel(kind, data, ui, gaps = []) {
     ribbon:s.outcomes || ""};
 }
 
-export async function drawCard(canvas, model, alias) {
-  const {title,sub,date,unit,value,stats,ribbon,kicker,id}=model;
-  const [symbol,hero] = await Promise.all([
+// Compose in 3:4 design units. Render type, paths and artwork directly at 2x.
+const width = 1080, height = 1440, scale = 2;
+const exportWidth = width * scale, exportHeight = height * scale;
+
+function loadArtwork(id) {
+  return Promise.all([
     picture(document.querySelector(".brand img").src),
     picture(/^\d+$/.test(id) ? "./media/model-"+id+".webp":null),
     document.fonts.load('italic 800 100px "BJ Display"').catch(()=>{}),
     document.fonts.load('800 64px "BJ Display"').catch(()=>{}),
   ]);
-  const w=1080, h=1350;
-  canvas.width=w;canvas.height=h;
-  const c=canvas.getContext("2d"),ink="#1e211f",yellow="#ffd229",white="#f9f7ef",mint="#71e0c9";
+}
+
+export async function drawCard(canvas, model, alias, artwork) {
+  const {title,sub,date,unit,value,stats,ribbon,kicker}=model;
+  const [symbol,hero] = artwork ?? await loadArtwork(model.id);
+  if (canvas.width !== exportWidth) canvas.width = exportWidth;
+  if (canvas.height !== exportHeight) canvas.height = exportHeight;
+  const c=canvas.getContext("2d",{alpha:false,willReadFrequently:true});
+  const ink="#1e211f",yellow="#ffd229",white="#f9f7ef",mint="#71e0c9";
+  c.setTransform(scale,0,0,scale,0,0);
+  c.textAlign="left";
+  c.imageSmoothingQuality="high";
   function box(x,y,width,height,fill,skew=0) {
     c.fillStyle=fill;c.beginPath();c.moveTo(x+skew,y);c.lineTo(x+width+skew,y);
     c.lineTo(x+width,y+height);c.lineTo(x,y+height);c.closePath();c.fill();
@@ -79,89 +91,111 @@ export async function drawCard(canvas, model, alias) {
     while(size>19 && c.measureText(s).width>max);
     c.fillText(s,x,y,max);
   }
-  box(0,0,w,h,ink);
+  box(0,0,width,height,ink);
   if(symbol)c.drawImage(symbol,64,55,89,89);
   text("BRAWL JOURNAL",172,122,63,white,500,"italic");
   c.textAlign="right";text(kicker,1010,115,39,yellow,280);c.textAlign="left";
   box(64,174,952,3,"#51544b");
+  const top=207, split=925, center=(top+split)/2;
   c.save();
-  c.beginPath();c.moveTo(717,207);c.lineTo(1080,207);c.lineTo(1080,865);c.lineTo(509,865);c.clip();
-  const g=c.createLinearGradient(720,215,835,856);g.addColorStop(0,"#fff080");g.addColorStop(1,yellow);
-  box(490,207,590,658,g);
-  for(let i=0;i<20;i++){c.beginPath();c.moveTo(865,535);
-    for(const a of [i*.314,i*.314+.14])c.lineTo(865+790*Math.cos(a),535+790*Math.sin(a));
+  c.beginPath();c.moveTo(717,top);c.lineTo(width,top);c.lineTo(width,split);c.lineTo(509,split);c.clip();
+  const g=c.createLinearGradient(720,top,835,split);g.addColorStop(0,"#fff080");g.addColorStop(1,yellow);
+  box(490,top,590,split-top,g);
+  for(let i=0;i<20;i++){c.beginPath();c.moveTo(865,center);
+    for(const a of [i*.314,i*.314+.14])c.lineTo(865+790*Math.cos(a),center+790*Math.sin(a));
     c.fillStyle="#ffffff48";c.fill();}
-  for(let x=500;x<w;x+=14)for(let y=210;y<865;y+=14){c.fillStyle="#4826112b";c.beginPath();c.arc(x,y,2,0,Math.PI*2);c.fill();}
+  for(let x=500;x<width;x+=14)for(let y=210;y<split;y+=14){c.fillStyle="#4826112b";c.beginPath();c.arc(x,y,2,0,Math.PI*2);c.fill();}
   c.restore();
-  box(481,207,10,658,yellow,208);
+  box(481,top,10,split-top,yellow,208);
+  let valueWidth=458;
   if(hero) {
-    c.save();c.beginPath();c.rect(460,198,620,667);c.clip();
+    c.save();c.beginPath();c.rect(460,top,620,split-top);c.clip();
     const ratio=Math.min(605/hero.naturalWidth,728/hero.naturalHeight);
-    const width=hero.naturalWidth*ratio,height=hero.naturalHeight*ratio;
-    c.drawImage(hero,807-width/2,Math.max(209,532-height/2),width,height);c.restore();
-  } else if(symbol)c.drawImage(symbol,702,379,315,315);
-  text(alias?cap(alias):"PLAYER RECORD",66,286,38,mint,570,alias?"":"italic");
-  text(title,61,435,109,white,510);
-  text(cap(sub,36),66,509,34,"#dbddd4",485,"",600);
-  text(value,53,716,174,yellow,model.kind==="career" ? 458 : 483,"italic");
-  text(unit,68,785,40,white,360);
-  box(0,865,w,485,white);
+    const heroWidth=hero.naturalWidth*ratio,heroHeight=hero.naturalHeight*ratio;
+    const heroLeft=807-heroWidth/2;
+    // Reserve room for italic overhang when a wide hero reaches into the score.
+    valueWidth=Math.min(valueWidth,heroLeft-53-22);
+    c.drawImage(hero,heroLeft,Math.max(top+28,center-heroHeight/2),heroWidth,heroHeight);c.restore();
+  } else if(symbol)c.drawImage(symbol,702,409,315,315);
+  text(alias?cap(alias):"PLAYER RECORD",66,301,38,mint,430,alias?"":"italic");
+  text(title,61,461,109,white,435);
+  text(cap(sub,36),66,537,34,"#dbddd4",430,"",600);
+  text(value,53,762,174,yellow,valueWidth,"italic");
+  text(unit,68,836,40,white,360);
+  box(0,split,width,height-split,white);
   stats.forEach(([name,val],i)=>{
     const x=64+330*i;
-    if(i)box(x-32,928,3,125,"#d6d5ca");
-    text(name,x,961,33,"#575d54",282,"",600);text(val,x,1054,79,ink,277);
+    if(i)box(x-32,995,3,125,"#d6d5ca");
+    text(name,x,1028,33,"#575d54",282,"",600);text(val,x,1123,79,ink,277);
   });
   const runs=ribbon.slice(-32);
   if(runs){
     const step=Math.min(85,946/runs.length);
     [...runs].forEach((v,i)=>{
       const x=64+i*step;
-      box(x,1115,step-6,34,v==="W"?yellow:v==="L"?ink:v==="D"?"#9b9a91":"#d6d5ca",7);
-      if(v==="L")for(let off=7;off<step-10;off+=12) box(x+off,1115,3,34,"#62665f",7);
+      box(x,1190,step-6,34,v==="W"?yellow:v==="L"?ink:v==="D"?"#9b9a91":"#d6d5ca",7);
+      if(v==="L")for(let off=7;off<step-10;off+=12) box(x+off,1190,3,34,"#62665f",7);
     });
-    text(ribbon.length>32?"本组最后 32 局":"本组赛果",64,1193,26,ink,300,"",600);
+    text(ribbon.length>32?"本组最后 32 局":"本组赛果",64,1271,26,ink,300,"",600);
     const notes = ["黄 · 胜", "深色 · 负", runs.includes("D") && "灰 · 平", runs.includes("?") && "浅灰 · 未计"];
-    c.textAlign="right";text(notes.filter(Boolean).join("    "),1010,1193,26,ink,610,"",600);c.textAlign="left";
+    c.textAlign="right";text(notes.filter(Boolean).join("    "),1010,1271,26,ink,610,"",600);c.textAlign="left";
   }else{
-    box(64,1120,45,45,yellow,8);box(120,1120,24,45,ink,8);
-    text(model.record || "MATCH REPORT",175,1158,44,ink,820,model.record?"":"italic");
+    box(64,1198,45,45,yellow,8);box(120,1198,24,45,ink,8);
+    text(model.record || "MATCH REPORT",175,1236,44,ink,820,model.record?"":"italic");
   }
-  box(64,1226,952,3,"#d6d5ca");text(date,65,1294,35,ink,560);
-  c.textAlign="right";text("非官方玩家日志  /  游戏美术 © Supercell",1014,1293,23,"#5b605a",505,"",500);
+  box(64,1313,952,3,"#d6d5ca");text(date,65,1384,35,ink,520);
+  c.textAlign="right";text("非官方玩家日志  /  游戏美术 © Supercell",1014,1383,23,"#5b605a",410,"",500);
 }
 
 export function shareDialog(model, player, modal, back) {
-  modal("分享战报",'<div class="poster-layout"><div class="poster-frame"><canvas width="1080" height="1350" aria-label="战报预览"></canvas></div>'+
-    '<div class="poster-tools"><b>'+e(model.kicker)+'</b><p>默认匿名。战报不会包含玩家标签、笔记或其他玩家资料。</p>'+
+  modal("分享战报",'<div class="poster-layout"><div class="poster-frame"><canvas width="'+exportWidth+'" height="'+exportHeight+'" aria-label="'+e(model.kicker)+'预览"></canvas></div>'+
+    '<div class="poster-tools"><b>'+e(model.kicker)+'</b><p>默认匿名，不含玩家标签、笔记或他人资料。</p>'+
     (player?'<label><input type="checkbox" id="includeAlias"> 显示我的昵称</label>':'')+
-    '<a class="btn primary" id="savePoster" download="Brawl-Journal-'+model.kind+'.png" aria-disabled="true">'+icon("save")+'保存图片</a>'+
-    '<button class="btn" id="sendPoster" hidden>'+icon("share")+'系统分享</button>'+
-    (back?'<button class="textbtn" id="posterBack">返回复盘</button>':'')+
-    '<small id="posterStatus" role="status">正在生成…</small></div></div>');
+    '<div class="poster-actions"><a class="btn primary" id="savePoster" download="Brawl-Journal-'+model.kind+'.png" aria-disabled="true">'+icon("save")+'保存图片</a>'+
+    '<button class="btn" id="sendPoster" hidden>'+icon("share")+'系统分享</button></div>'+
+    '<div class="poster-footer"><small id="posterStatus" role="status">正在生成…</small>'+
+    (back?'<button class="textbtn" id="posterBack">返回复盘</button>':'')+'</div></div></div>');
   const el=document.querySelector(".poster-layout"),canvas=el.querySelector("canvas"),toggle=el.querySelector("input"),
     save=el.querySelector("#savePoster"),send=el.querySelector("#sendPoster"),status=el.querySelector("#posterStatus");
+  const drawer=document.getElementById("drawer"), artwork=loadArtwork(model.id);
   let file,objectURL,generation=0;
-  const revoke=()=>{if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;};
-  document.getElementById("drawer").addEventListener("close",()=>{generation++;revoke();},{once:true});
-  if(back)el.querySelector("#posterBack").onclick=()=>{revoke();back();};
+  function release() {
+    if(objectURL)URL.revokeObjectURL(objectURL);
+    objectURL=null;
+    file=null;
+    save.removeAttribute("href");
+    save.setAttribute("aria-disabled","true");
+    send.disabled=true;
+  }
+  function dispose() {
+    drawer.removeEventListener("close",dispose);
+    generation++;
+    release();
+    canvas.width=0;
+  }
+  drawer.addEventListener("close",dispose);
+  if(back)el.querySelector("#posterBack").onclick=()=>{dispose();back();};
   async function render() {
     const seq=++generation;
-    revoke();send.hidden=true;save.removeAttribute("href");save.setAttribute("aria-disabled","true");
+    const current=()=>el.isConnected && seq===generation;
+    release();
     status.textContent="正在生成…";
-    const buffer=document.createElement("canvas");
     try {
-      await drawCard(buffer,model,toggle?.checked?player:"");
-      const blob=await new Promise(resolve=>buffer.toBlob(resolve,"image/png"));
-      if(!el.isConnected || seq!==generation)return;
+      const art=await artwork;
+      if(!current())return;
+      // One full-resolution canvas for preview and export, even on high-DPI phones.
+      await drawCard(canvas,model,toggle?.checked?player:"",art);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+      if(!current())return;
       if(!blob)throw Error("PNG");
-      canvas.getContext("2d").drawImage(buffer,0,0);
       objectURL=URL.createObjectURL(blob);save.href=objectURL;save.removeAttribute("aria-disabled");
-      status.textContent="1080 × 1350 · PNG";
+      status.textContent="3:4 · "+exportWidth+" × "+exportHeight+" · PNG";
       if(navigator.canShare && navigator.share) {
         file=new File([blob],save.download,{type:"image/png"});
         send.hidden=!navigator.canShare({files:[file]});
+        send.disabled=send.hidden;
       }
-    }catch {if(el.isConnected)status.textContent="生成失败，请重新打开战报。";}
+    }catch {if(current())status.textContent="生成失败，请重新打开战报。";}
   }
   send.onclick=async()=>{
     if (!file || send.hidden) return;

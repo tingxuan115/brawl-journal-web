@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=cfbf67f3ba88a66e") format("woff2");
+  src:url("./media/barlow-800.woff2?v=49050c1d57a8236b") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=cfbf67f3ba88a66e") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=49050c1d57a8236b") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -455,23 +455,34 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
 }
 #drawer:has(.poster-layout) {width:min(760px,100%)}
 .poster-layout {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:26px;align-items:center}
-.poster-frame {border-radius:10px;overflow:hidden;background:var(--subtle);border:1px solid var(--line)}
-.poster-frame canvas {display:block;width:100%;height:auto;aspect-ratio:4/5}
+.poster-frame {width:min(100%,max(165px,calc(66dvh - 86px)));margin:auto;border-radius:10px;overflow:hidden;background:var(--subtle);border:1px solid var(--line)}
+.poster-frame canvas {display:block;width:100%;height:auto;aspect-ratio:3/4}
 .poster-tools {display:flex;flex-direction:column;gap:10px}
 .poster-tools b {font-size:20px}
 .poster-tools p,.poster-tools small {color:var(--secondary);line-height:1.65}
 .poster-tools label {display:flex;align-items:center;gap:9px;min-height:44px}
 .poster-tools input {width:18px;height:18px;accent-color:var(--accent)}
-.poster-tools [aria-disabled=true] {pointer-events:none;opacity:.6}
+.poster-actions {display:flex;gap:10px;flex-direction:column}
+.poster-actions :is([aria-disabled=true],:disabled) {pointer-events:none;opacity:.6}
 .poster-tools .btn.primary {color:var(--on-signal);background:var(--signal)}
 .poster-tools .btn {width:100%;font-size:15px}
-.poster-tools .textbtn {font-size:14px}
-@media(max-width:600px) {
+.poster-footer {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.poster-footer .textbtn {font-size:14px;min-height:44px;flex:none;color:var(--accent)}
+@media(max-width:600px) and (orientation:portrait), (max-width:500px) {
   .poster-layout {grid-template-columns:1fr;gap:10px}
-  .poster-frame {width:min(100%,36dvh);margin:auto}
+  .poster-frame {width:min(100%,clamp(164px,calc(67.5dvh - 215px),38dvh))}
+}
+@media(max-width:600px), (max-height:520px) {
   .poster-tools {gap:5px}
   .poster-tools b {display:none}
   .poster-tools p {font-size:13px}
+  .poster-actions {flex-direction:row;gap:8px}
+  .poster-actions .btn {flex:1;min-width:0;padding-inline:4px}
+}
+@media(min-width:501px) and (max-height:520px) {
+  .poster-layout {grid-template-columns:minmax(0,1fr) minmax(260px,1.2fr);gap:14px}
+  #drawer:has(.poster-layout) #dialog-content {padding-block:8px max(8px,env(safe-area-inset-bottom))}
+  .poster-frame {width:min(100%,max(132px,calc(66dvh - 64px)))}
 }
 /* Transitions preserve the chart scale and skip warm background refreshes. */
 @media (prefers-reduced-motion:no-preference) {
