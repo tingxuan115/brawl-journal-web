@@ -1,18 +1,18 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=87d56dfacdf7c262";
-import { shareDialog, shareModel } from "./souvenir.js?v=87d56dfacdf7c262";
-import { teamPage, matchRanking, caseName } from "./team.js?v=87d56dfacdf7c262";
-import { dailyCard } from "./daily.js?v=87d56dfacdf7c262";
-import { mapLabel } from "./map-names.js?v=87d56dfacdf7c262";
-import { requestData, deviceNotes } from "./transport.js?v=87d56dfacdf7c262";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=87d56dfacdf7c262";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=d3a7ffb0c7b0612c";
+import { shareDialog, shareModel } from "./souvenir.js?v=d3a7ffb0c7b0612c";
+import { teamPage, matchRanking, caseName } from "./team.js?v=d3a7ffb0c7b0612c";
+import { dailyCard } from "./daily.js?v=d3a7ffb0c7b0612c";
+import { mapLabel } from "./map-names.js?v=d3a7ffb0c7b0612c";
+import { requestData, deviceNotes } from "./transport.js?v=d3a7ffb0c7b0612c";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=d3a7ffb0c7b0612c";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=87d56dfacdf7c262";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=87d56dfacdf7c262";
+} from "./combat.js?v=d3a7ffb0c7b0612c";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=d3a7ffb0c7b0612c";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -27,7 +27,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=87d56dfacdf7c262";
+} from "./routes.js?v=d3a7ffb0c7b0612c";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -70,7 +70,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=87d56dfacdf7c262")
+fetch("./media/catalog.json?v=d3a7ffb0c7b0612c")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);

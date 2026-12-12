@@ -1,5 +1,5 @@
-import { esc, icon, num, pct } from "./charts.js?v=87d56dfacdf7c262";
-import { mapLabel } from "./map-names.js?v=87d56dfacdf7c262";
+import { esc, icon, num, pct } from "./charts.js?v=d3a7ffb0c7b0612c";
+import { mapLabel } from "./map-names.js?v=d3a7ffb0c7b0612c";
 
 // Date strings are Beijing civil dates, so this also works off-line across midnight.
 const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);
