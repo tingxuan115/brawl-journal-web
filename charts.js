@@ -15,8 +15,8 @@ export const signed = (v) => (v == null ? "—" : (v > 0 ? "+" : "") + num(v));
 export const cupChange = (value) =>
   Number.isFinite(value) ? (value === 0 ? "+0" : signed(value)) + "杯" : "—";
 export function battleCupChange(battle) {
-  const isTrophy = battle.queue ? battle.queue === "trophy" : battle.kind === "ranked";
-  return isTrophy ? cupChange(battle.trophy_change) : "—";
+  const league = battle.queue === "league" || ["soloRanked", "teamRanked"].includes(battle.kind);
+  return league ? "—" : cupChange(battle.trophy_change);
 }
 const objectiveNames = {
   gemsHeld: "最终持有宝石",

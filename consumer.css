@@ -1806,6 +1806,52 @@ td:first-child {
   font-size: 13px;
   color: var(--secondary);
 }
+.archive-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+.cup-audit {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  background: var(--subtle);
+  border-radius: var(--radius);
+}
+.cup-audit > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 24px;
+  margin: 3px 0;
+  font-size: 13px;
+}
+.cup-audit > div b { color: var(--accent); font-size: 16px; }
+.archive-jump { display: flex; align-items: center; min-height: 38px; font-size: 13px; }
+.archive-info .textbtn { min-height: 42px; display: inline-flex; align-items: center; gap: 7px; }
+.archive-info .textbtn::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--signal);
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+}
+.archive-info .textbtn:last-child { color: var(--secondary); }
+.archive-info .textbtn:last-child::before { background: var(--subtle); border-color: var(--muted); }
+.archive-notice, .archive-tag {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.archive-notice {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: var(--subtle);
+  border-inline-start: 3px solid var(--signal);
+  border-radius: 5px;
+}
 .session-cups {
   display: block;
   white-space: nowrap;

@@ -10,10 +10,10 @@ export const pages = {
   battles: "日志",
   profile: "我的",
 };
-export const queueNames = { trophy: "奖杯对局", league: "排位对局", other: "活动及其他" };
+export const queueNames = { trophy: "奖杯对局", league: "排位对局" };
 export function normalizeQueue(value) {
   const keys = Object.keys(queueNames);
-  const requested = value.split(",");
+  const requested = value.split(",").map(k => k === "other" ? "trophy" : k);
   const selected = keys.filter(k => requested.includes(k));
   return requested.includes("all") || !selected.length || selected.length === keys.length
     ? "all" : selected.join(",");
@@ -50,6 +50,7 @@ export const localKeys = [
   "since",
   "until",
   "eligible",
+  "archive",
   "session",
   "context",
   "session_page",
@@ -67,6 +68,7 @@ export function cleanRoute(values) {
     else if (!["7", "30", "90", "all"].includes(q.period)) delete q.period;
   } else {
     if (q.queue) q.queue = normalizeQueue(q.queue);
+    if (q.view !== "battles" || !["only", "exclude"].includes(q.archive)) delete q.archive;
     if (q.view !== "trends" || !["cups", "winrate", "elo"].includes(q.metric)) delete q.metric;
     if (q.view !== "team") {
       delete q.team_window;
@@ -131,7 +133,10 @@ export function drill(current, updates) {
     ]) {
       if (!(k in updates) && current[k]) next[k] = current[k];
     }
-    if (localKeys.some((k) => k !== "page" && next[k])) next.context = "1";
+    if (localKeys.some((k) => k !== "page" && next[k])) {
+      next.context = "1";
+      if (!next.eligible && !next.session && !next.archive) next.archive = "exclude";
+    }
   }
   return href(next);
 }

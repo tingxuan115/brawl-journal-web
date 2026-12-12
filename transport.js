@@ -3,6 +3,7 @@ const root="https://raw.githubusercontent.com/tingxuan115/brawl-journal-web/feed
 const storageName="brawl-journal-device-records-v1";
 let key,localReady,privateWriteError,feed,encodedFeed,worker,ready,lastCheck=0,checking,changes={notes:{},favorites:{}},sequence=0;
 const pending=new Map();
+const packs = new Map();
 const decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const encode=b=>{let s="";for(const x of b)s+=String.fromCharCode(x);return btoa(s);};
 async function clearText(bytes){
@@ -23,7 +24,11 @@ async function refresh(){
     if(text!==encodedFeed){
       const updated=JSON.parse(text);
       if(updated.version!==2 || !Array.isArray(updated.shards))throw Error("数据版本已更新，请刷新网页。");
-      stopWorker();feed=updated;encodedFeed=text;
+      if (feed && feed.tag !== updated.tag) stopWorker();
+      const retained = new Set([...Object.values(updated.pages || {}), updated.recent,
+        ...(updated.older || []).map(entry => entry[2])]);
+      for (const file of packs.keys()) if (!retained.has(file)) packs.delete(file);
+      feed=updated;encodedFeed=text;
     }
     lastCheck=Date.now();
   })();
@@ -52,32 +57,103 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=7d80eb92eedbafd0",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=d56fd32a210b7f4c",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
-    ready=rpc({init:{feed,root,changes}}).catch(err=>{stopWorker();throw err;});
+    ready=rpc({init:{tag:feed.tag,root,changes}}).catch(err=>{stopWorker();throw err;});
   }
   return ready;
 }
+// All packs are immutable and derived by the same Python queries as the worker.
+function loadPack(file) {
+  if (!/^public-v2\/[a-f0-9]{64}\.txt$/.test(file)) throw Error("无效的数据索引");
+  if (!packs.has(file)) {
+    const value = (async () => {
+      const res = await fetch(root + file, {cache:"force-cache", referrerPolicy:"no-referrer"});
+      if (!res.ok) throw Error("预计算数据暂时不可用");
+      const stream = new Blob([decode(await res.text())]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return new Response(stream).json();
+    })();
+    packs.set(file, value);
+    value.catch(() => packs.delete(file));
+  }
+  return packs.get(file);
+}
+
+function preset(q, data) {
+  if ((q.tz || "Asia/Shanghai") !== "Asia/Shanghai" ||
+      (q.window || "100") !== "100" || (q.page || "1") !== "1") return;
+  const standard = ["view", "period", "queue", "window", "tz", "page"];
+  const only = (...keys) => Object.keys(q).every(k => standard.includes(k) || keys.includes(k));
+  const queue = q.queue || "all";
+  const period = q.period || "all";
+  if (q.view === "overview" && queue === "all" && only() && Object.hasOwn(data.periods, period))
+    return { ...data.overview, ...data.periods[period], published:data.published };
+  if (period !== "all") return;
+  if (["trends","battles"].includes(q.view) && only() && ["all","trophy","league"].includes(queue))
+    return queue === "all" ? q.view : q.view + "-" + queue;
+  if (queue !== "all") return;
+  if (["maps","heroes","profile"].includes(q.view) && only()) return q.view;
+  if (q.view === "team" && only("team_window","team_result") && (q.team_result || "all") === "all")
+    return q.team_window === "100" ? "team100" : q.team_window ? "team" : undefined;
+  if (q.view !== "battles") return;
+  if (only("session") && q.session && q.session === data.overview.sessions[0]?.id) return "session";
+  if (only("archive")) return q.archive === "only" ? "archive" : q.archive === "exclude" ? "measured" : "battles";
+  if (only("eligible","since","until") && q.eligible==="1" && q.since &&
+      q.since === data.twenty?.since && q.until === data.twenty?.until) return "twenty";
+}
+
+async function quick(route, q, data) {
+  if (data.summary_schema !== 5) return;
+  if (route === "api/battle") {
+    const file = data.recent_ids.includes(q.id) ? data.recent
+      : data.older.find(([first, last]) => first <= q.id && q.id <= last)?.[2];
+    if (!file) return;
+    const detail = (await loadPack(file))[q.id];
+    if (detail) return { ...detail, note:changes.notes?.[q.id] || {}, favorite:!!changes.favorites?.[q.id] };
+  }
+  if (route !== "api/journal") return;
+  const key = preset(q, data);
+  if (!key || typeof key === "object") return key;
+  const file = data.pages[key];
+  if (!file) return;
+  const page = await loadPack(file);
+  const { tag, status, health, profile, mode_ids } = data.overview;
+  return { tag, status, health, profile, mode_ids, ...page, published:data.published };
+}
+
+// For a known recent id the editor needs no historical data. Once a worker
+// exists, use its normal annotation path to keep SQL filters in sync.
+function recentEdit(body) {
+  const id = body?.battle;
+  if (worker || !feed.recent_ids?.includes(id)) return;
+  if (body.type === "favorite")
+    return {saved:true, group:"favorites", key:id, record:!body.delete};
+  if (body.type !== "note") return;
+  const result = {saved:true, group:"notes", key:id, record:null};
+  if (body.delete) return result;
+  const old = changes.notes?.[id] || {};
+  const record = {};
+  for (const k of ["text","tags","replay","state","action"])
+    record[k] = Array.from(String(body[k] ?? old[k] ?? "").trim()).slice(0,4000).join("");
+  if (!record.text && !record.tags) throw Error("请填写笔记或标签");
+  if (record.replay && !/^https?:/i.test(record.replay)) throw Error("回放链接须为 HTTPS 或 HTTP");
+  return {...result, record};
+}
+
 async function operate(route,query,body){
   localReady ??= loadDeviceNotes().catch(()=>{privateWriteError="此浏览器暂时无法保存私人记录。";});
   await Promise.all([refresh(),localReady]);
   if(route==="api/annotation" && privateWriteError)throw Error(privateWriteError);
-  const summaryOnly=Object.keys(query).every(k=>["view","period","queue","window","tz","page"].includes(k));
-  if(route==="api/journal" && summaryOnly && (query.view||"overview")==="overview" &&
-      (query.queue||"all")==="all" && (query.window||"100")==="100" && Number(query.page||1)===1 &&
-      (query.tz||"Asia/Shanghai")==="Asia/Shanghai" && feed.summary_schema===4){
-    const summary=feed.periods?.[query.period||"all"];
-    if(summary && feed.overview?.cup_periods?.day){
-      // The overview already carries the daily totals used by the state detail page.
-      const days=feed.overview.cup_periods.day.slice(-7);
-      // The roster is shared across periods, so the publisher includes it only once.
-      return {...summary,daily_pool:feed.overview.daily_pool,cup_periods:{day:days},published:feed.published};
-    }
+  // A missing optional pack (for example during CDN propagation) is recoverable.
+  const fast = await quick(route, query, feed).catch(() => undefined);
+  if (fast) return fast;
+  let result = route === "api/annotation" && recentEdit(body);
+  if (!result) {
+    await start();
+    result=await rpc({shards:feed.shards,request:{route,query,body}});
   }
-  await start();
-  const result=await rpc({request:{route,query,body}});
   if(route==="api/annotation"){
     changes[result.group]??={};
     changes[result.group][result.key]=result.record;

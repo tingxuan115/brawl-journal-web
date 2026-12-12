@@ -14,8 +14,8 @@ path = Path("/tmp/mobile.sqlite3")
 store.initialize(path)
 journal.init(path)
 db = store.connect(path)
-db.execute("BEGIN")
 allowed = {"profiles","battles","polls","source_checks","source_snapshots"}
+members = {}
 
 
 def import_shard(payload):
@@ -23,15 +23,37 @@ def import_shard(payload):
     table=shard["table"]
     if table not in allowed:
         raise ValueError("Unknown table")
-    columns=[r[1] for r in db.execute("pragma table_info("+table+")")]
+    schema=list(db.execute("pragma table_info("+table+")"))
+    columns=[r[1] for r in schema]
     fields=shard["fields"]
     if not fields or any(field not in columns for field in fields):
         raise ValueError("Unknown column")
+    primary = [r[1] for r in sorted(schema, key=lambda r: r[5]) if r[5]]
+    positions = [fields.index(k) for k in primary]
+    keys = []
     for row in shard["rows"]:
+        keys.append(tuple(row[i] for i in positions))
         if "raw" in fields:
             i=fields.index("raw")
             row[i]=store.pack(row[i])
     db.executemany("INSERT INTO "+table+" ("+",".join(fields)+") VALUES ("+",".join("?" for _ in fields)+")",shard["rows"])
+    return table, primary, keys
+
+
+def sync_shards(removed, added):
+    """Replace only changed chunks; keep local notes, favorites and stable rows."""
+    incoming = {}
+    with db:
+        db.execute("BEGIN")
+        for name in removed.to_py():
+            table, primary, keys = members[name]
+            where = " AND ".join(column + "=?" for column in primary)
+            db.executemany("DELETE FROM " + table + " WHERE " + where, keys)
+        for name, body in added.to_py():
+            incoming[name] = import_shard(body)
+    for name in removed.to_py():
+        del members[name]
+    members.update(incoming)
 
 
 def overlay_changes(changes):
