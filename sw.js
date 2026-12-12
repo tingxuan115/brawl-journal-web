@@ -1,9 +1,9 @@
 // Version and shell files are set together by the Pages build.
 const prefix =
   "brawl-journal-shell:" + new URL(self.registration.scope).pathname + ":";
-const cacheName = prefix + "53cb8e80e17e0a64";
-const assets = ["./pages.js?v=53cb8e80e17e0a64", "./app.js?v=53cb8e80e17e0a64", "./replay.js?v=53cb8e80e17e0a64", "./souvenir.js?v=53cb8e80e17e0a64", "./daily.js?v=53cb8e80e17e0a64", "./transport.js?v=53cb8e80e17e0a64", "./routes.js?v=53cb8e80e17e0a64", "./charts.js?v=53cb8e80e17e0a64", "./choices.js?v=53cb8e80e17e0a64", "./combat.js?v=53cb8e80e17e0a64", "./team.js?v=53cb8e80e17e0a64", "./style.css?v=53cb8e80e17e0a64", "./consumer.css?v=53cb8e80e17e0a64", "./studio.css?v=53cb8e80e17e0a64", "./manifest.webmanifest?v=53cb8e80e17e0a64", "./media/catalog.json?v=53cb8e80e17e0a64", "./media/barlow-800.woff2?v=53cb8e80e17e0a64", "./media/barlow-800i.woff2?v=53cb8e80e17e0a64", "./media/starr-drop-symbol-a999563bdd95e5e1.svg", "./media/starr-drop-tab-48-4293480ea9ac7ca5.png", "./media/starr-drop-touch-180-918b6646d776e493.png", "./media/starr-drop-app-192-ca10cd02a1245504.png", "./media/starr-drop-app-512-714ec10e8c51d1c8.png", "./favicon.ico", "./apple-touch-icon.png", "./apple-touch-icon-precomposed.png"];
-const shell = new URL("./index.html?v=53cb8e80e17e0a64", self.registration.scope).href;
+const cacheName = prefix + "7cbf44319d41d135";
+const assets = ["./pages.js?v=7cbf44319d41d135", "./app.js?v=7cbf44319d41d135", "./replay.js?v=7cbf44319d41d135", "./souvenir.js?v=7cbf44319d41d135", "./daily.js?v=7cbf44319d41d135", "./transport.js?v=7cbf44319d41d135", "./routes.js?v=7cbf44319d41d135", "./charts.js?v=7cbf44319d41d135", "./choices.js?v=7cbf44319d41d135", "./combat.js?v=7cbf44319d41d135", "./team.js?v=7cbf44319d41d135", "./style.css?v=7cbf44319d41d135", "./consumer.css?v=7cbf44319d41d135", "./studio.css?v=7cbf44319d41d135", "./manifest.webmanifest?v=7cbf44319d41d135", "./media/catalog.json?v=7cbf44319d41d135", "./media/barlow-800.woff2?v=7cbf44319d41d135", "./media/barlow-800i.woff2?v=7cbf44319d41d135", "./media/journal-symbol-63b9a4ecfd3479f0.svg", "./media/journal-tab-48-cb82823daa0a7e22.png", "./media/journal-touch-180-9cebbbaeba9fb978.png", "./media/journal-app-192-e36caa0666483882.png", "./media/journal-app-512-c6e557b1cf6439f5.png", "./favicon.ico", "./apple-touch-icon.png", "./apple-touch-icon-precomposed.png"];
+const shell = new URL("./index.html?v=7cbf44319d41d135", self.registration.scope).href;
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {

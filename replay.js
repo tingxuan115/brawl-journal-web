@@ -1,4 +1,4 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=53cb8e80e17e0a64";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=7cbf44319d41d135";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };

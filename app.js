@@ -1,17 +1,17 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=53cb8e80e17e0a64";
-import { shareDialog, shareModel } from "./souvenir.js?v=53cb8e80e17e0a64";
-import { teamPage, matchRanking, caseName } from "./team.js?v=53cb8e80e17e0a64";
-import { dailyCard } from "./daily.js?v=53cb8e80e17e0a64";
-import { requestData, deviceNotes } from "./transport.js?v=53cb8e80e17e0a64";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=53cb8e80e17e0a64";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=7cbf44319d41d135";
+import { shareDialog, shareModel } from "./souvenir.js?v=7cbf44319d41d135";
+import { teamPage, matchRanking, caseName } from "./team.js?v=7cbf44319d41d135";
+import { dailyCard } from "./daily.js?v=7cbf44319d41d135";
+import { requestData, deviceNotes } from "./transport.js?v=7cbf44319d41d135";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=7cbf44319d41d135";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=53cb8e80e17e0a64";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=53cb8e80e17e0a64";
+} from "./combat.js?v=7cbf44319d41d135";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=7cbf44319d41d135";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -26,7 +26,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=53cb8e80e17e0a64";
+} from "./routes.js?v=7cbf44319d41d135";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -69,7 +69,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=53cb8e80e17e0a64")
+fetch("./media/catalog.json?v=7cbf44319d41d135")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -3528,7 +3528,7 @@ async function load(background = false) {
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./media/starr-drop-symbol-a999563bdd95e5e1.svg" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
+          '<section class="empty-state"><img src="./media/journal-symbol-63b9a4ecfd3479f0.svg" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +

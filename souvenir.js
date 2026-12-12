@@ -1,4 +1,4 @@
-import {esc as e, num, pct, signed, icon} from "./charts.js?v=53cb8e80e17e0a64";
+import {esc as e, num, pct, signed, icon} from "./charts.js?v=7cbf44319d41d135";
 
 const label = {victory:"胜利",defeat:"失败",draw:"平局"};
 const cap = (x,n=24) => Array.from(String(x || "")).slice(0,n).join("");

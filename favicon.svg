@@ -1,30 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <title>Starr Drop</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" stroke-linejoin="round" stroke-linecap="round">
+  <title>Brawl Journal · 星章手册</title>
+  <style>
+    @media (max-width: 24px) { .detail { display: none; } }
+    @media (max-width: 20px) {
+      #handbook { display: none; }
+      #micro { display: inline; }
+    }
+  </style>
   <defs>
-    <path id="star" d="m100 2 35.7 36.5 48.9 12.7-13.6 48.8 13.6 48.8-48.9 12.7L100 198l-35.7-36.5-48.9-12.7L29 100 15.4 51.2l48.9-12.7Z"/>
-    <clipPath id="edge"><use href="#star"/></clipPath>
-    <linearGradient id="rim" x2="0" y2="1" gradientUnits="objectBoundingBox">
-      <stop stop-color="#ffffdd"/><stop offset=".48" stop-color="#fff992"/><stop offset="1" stop-color="#ffab19"/>
+    <linearGradient id="bg" x1=".3" y1="0" x2=".7" y2="1">
+      <stop offset="0.000" stop-color="#fffef6"/>
+      <stop offset="0.500" stop-color="#fff4d4"/>
+      <stop offset="1.000" stop-color="#ffdb87"/>
     </linearGradient>
-    <linearGradient id="face" gradientUnits="userSpaceOnUse" x1="94.9" y1="60.7" x2="105.9" y2="146">
-      <stop stop-color="#feff7b"/><stop offset=".18" stop-color="#fdf473"/>
-      <stop offset=".47" stop-color="#fcd861"/><stop offset=".77" stop-color="#fab84c"/>
-      <stop offset="1" stop-color="#f8a33d"/>
+    <linearGradient id="book" x1=".2" y1="0" x2=".68" y2="1">
+      <stop offset="0.000" stop-color="#ffed62"/>
+      <stop offset="0.500" stop-color="#ffcd22"/>
+      <stop offset="1.000" stop-color="#ff9d11"/>
+    </linearGradient>
+    <linearGradient id="pages" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.000" stop-color="#dfc694"/>
+      <stop offset="0.500" stop-color="#fff3d4"/>
+      <stop offset="1.000" stop-color="#fffdf3"/>
+    </linearGradient>
+    <linearGradient id="binding" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0.000" stop-color="#48405c"/>
+      <stop offset="0.500" stop-color="#252339"/>
+      <stop offset="1.000" stop-color="#3e3650"/>
     </linearGradient>
   </defs>
-  <g clip-path="url(#edge)">
-    <use href="#star" fill="#ffbd1e"/>
-    <path fill="#ffffe2" d="M100 100 12 50 64 36 100 0Z"/>
-    <path fill="#ffe858" d="M100 100V0l37 37 50 13ZM100 100l-87 51 14-51-14-50Z"/>
-    <path fill="#ee7406" d="m100 100 87 51-50 12-37 37Z"/>
-    <use href="#star" fill="none" stroke="url(#rim)" stroke-width="6" stroke-linejoin="round"/>
+  <rect id="tile" width="256" height="256" rx="56" fill="url(#bg)"/>
+  <g id="handbook" transform="rotate(10 128 128)">
+    <path d="M79 56H190Q207 56 207 75V195Q207 210 190 210H78Q53 210 53 187V81Q53 56 79 56Z" fill="url(#binding)" stroke="#201d31" stroke-width="9"/>
+    <path d="M80 171H199V196Q199 202 190 202H77C52 202 53 171 80 171Z" fill="url(#pages)"/>
+    <path class="detail" d="M81 193H197" fill="none" stroke="#ad8f6e" stroke-width="2.5"/>
+    <path class="detail" d="M88 198H196" fill="none" stroke="#ddbe91" stroke-width="1.5"/>
+    <path d="M141 187H167V222L154 214L141 222Z" fill="#ff694d" stroke="#201d31" stroke-width="5.8"/>
+    <path class="detail" d="M144 187H164V195L144 199Z" fill="#471832" opacity=".22"/>
+    <path d="M78 38H188Q206 38 206 56V164Q206 179 191 179H75Q61 179 53 188V63Q53 38 78 38Z" fill="url(#book)"/>
+    <path class="detail" d="M66 45Q71 41 86 41H189Q203 41 202 60Q194 50 184 51H76Z" fill="#fffef4" opacity=".67"/>
+    <path class="detail" d="M55 126L196 48Q204 55 202 69V76L60 157Z" fill="#ffffff" opacity=".1"/>
+    <path d="M53 186V59Q53 38 81 38H83V179H75Q63 179 53 186Z" fill="url(#binding)"/>
+    <path class="detail" d="M59 73H78M59 83H78M59 152H78" fill="none" stroke="#ffd832" stroke-width="5"/>
+    <path d="M141 63Q144 57 148 63L162 85L188 90Q195 91 190 98L172 119L175 146Q176 154 169 151L145 140L121 151Q113 154 114 146L117 119L98 98Q93 91 101 90L127 85Z" fill="#fffce0" stroke="#fffce0" stroke-width="13"/>
+    <path d="M141 63Q144 57 148 63L162 85L188 90Q195 91 190 98L172 119L175 146Q176 154 169 151L145 140L121 151Q113 154 114 146L117 119L98 98Q93 91 101 90L127 85Z" fill="#201d31" stroke="#201d31" stroke-width="2"/>
+    <path d="M127 102a6 6 0 0 1 12 0V117a6 6 0 0 1 -12 0Z M150 102a6 6 0 0 1 12 0V117a6 6 0 0 1 -12 0Z" fill="#fffef7"/>
+    <path d="M78 38H188Q206 38 206 56V164Q206 179 191 179H75Q61 179 53 188V63Q53 38 78 38Z" fill="none" stroke="#201d31" stroke-width="9"/>
   </g>
-  <use href="#star" fill="none" stroke="#000" stroke-width="1.9" stroke-linejoin="round"/>
-  <circle cx="100" cy="100" r="54.8" fill="#ffffb6"/>
-  <circle cx="100" cy="100" r="53.3"/>
-  <circle cx="100" cy="100" r="47.4" fill="url(#face)"/>
-  <ellipse cx="84.6" cy="68.7" rx="14.8" ry="9.1" transform="rotate(-25 84.6 68.7)" fill="#fff"/>
-  <circle cx="78.2" cy="92.8" r="14.2"/>
-  <circle cx="121.8" cy="92.8" r="14.2"/>
-  <path d="M86.9 114.9h27.7q2 0 2.1 2.4c1.5 10.7-5.5 19.3-16 19.3s-17.5-8.6-16-19.3q.2-2.4 2.2-2.4Z"/>
+  <g class="detail" transform="translate(54 50) rotate(12) scale(0.85)">
+    <path d="M0 -20C3 -5 5 -3 19 0C5 3 3 5 0 20C-3 5 -5 3 -19 0C-5 -3 -3 -5 0 -20Z" fill="#ffaf18"/>
+  </g>
+  <g class="detail" transform="translate(214 176) rotate(0) scale(0.5)">
+    <path d="M0 -20C3 -5 5 -3 19 0C5 3 3 5 0 20C-3 5 -5 3 -19 0C-5 -3 -3 -5 0 -20Z" fill="#ffaf18"/>
+  </g>
+  <!-- The tiniest tab gets pixel-aligned eyes and a single page edge. -->
+  <g id="micro" display="none" transform="scale(16)">
+    <path fill="#201d31" d="M4 1H12.5Q14 1 14 2.5V13Q14 14 13 14H4Q2 14 2 12V3Q2 1 4 1Z"/>
+    <path fill="url(#book)" d="M4 2H12Q13 2 13 3V11H4Z"/>
+    <path fill="#fffef7" d="M4 12H13V13H4Q3 13 3 12.5T4 12Z"/>
+    <path fill="#ff6247" d="M9 12H11V15L10 14.5L9 15Z"/>
+    <path fill="#201d31" d="M8.5 2.5L10 5L13 5.5L11 7.5L11.5 10.5L8.5 9L5.5 10.5L6 7.5L4 5.5L7 5Z"/>
+    <path fill="#fffef7" d="M7 6H8V8H7Z M9 6H10V8H9Z"/>
+  </g>
 </svg>

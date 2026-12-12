@@ -9,17 +9,17 @@
   "theme_color": "#22231f",
   "icons": [
     {
-      "src": "./media/starr-drop-symbol-a999563bdd95e5e1.svg",
+      "src": "./media/journal-symbol-63b9a4ecfd3479f0.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     },
     {
-      "src": "./media/starr-drop-app-192-ca10cd02a1245504.png",
+      "src": "./media/journal-app-192-e36caa0666483882.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "./media/starr-drop-app-512-714ec10e8c51d1c8.png",
+      "src": "./media/journal-app-512-c6e557b1cf6439f5.png",
       "sizes": "512x512",
       "type": "image/png"
     }
