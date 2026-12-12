@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <link rel="manifest" href="./manifest.webmanifest?v=d5cd1d015f81f66f" />
+    <link rel="manifest" href="./manifest.webmanifest?v=0f0a45d4d18aaab6" />
     <link rel="apple-touch-icon" sizes="180x180" href="./media/starr-drop-touch-180-918b6646d776e493.png" />
     <meta name="theme-color" content="#22231f" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,11 +14,11 @@
     <title>Brawl Journal · 竞技概览</title>
     <link rel="icon" type="image/svg+xml" sizes="any" href="./media/starr-drop-symbol-a999563bdd95e5e1.svg" />
     <link rel="icon" type="image/png" sizes="48x48" href="./media/starr-drop-tab-48-4293480ea9ac7ca5.png" />
-    <link rel="preload" as="fetch" href="./media/catalog.json?v=d5cd1d015f81f66f" crossorigin />
-    <link rel="stylesheet" href="./style.css?v=d5cd1d015f81f66f" />
-    <link rel="stylesheet" href="./consumer.css?v=d5cd1d015f81f66f" />
-    <script type="module" src="./pages.js?v=d5cd1d015f81f66f"></script>
-  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin><link rel="modulepreload" href="./app.js?v=d5cd1d015f81f66f"><link rel="modulepreload" href="./transport.js?v=d5cd1d015f81f66f"><link rel="modulepreload" href="./routes.js?v=d5cd1d015f81f66f"></head>
+    <link rel="preload" as="fetch" href="./media/catalog.json?v=0f0a45d4d18aaab6" crossorigin />
+    <link rel="stylesheet" href="./style.css?v=0f0a45d4d18aaab6" />
+    <link rel="stylesheet" href="./consumer.css?v=0f0a45d4d18aaab6" />
+    <script type="module" src="./pages.js?v=0f0a45d4d18aaab6"></script>
+  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin><link rel="modulepreload" href="./app.js?v=0f0a45d4d18aaab6"><link rel="modulepreload" href="./transport.js?v=0f0a45d4d18aaab6"><link rel="modulepreload" href="./routes.js?v=0f0a45d4d18aaab6"></head>
   <body data-phase="loading">
     <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
       <symbol id="mode-gemGrab" viewBox="0 0 159 171">
@@ -89,8 +89,10 @@
           <small id="rangeCoverage" hidden></small>
         </div>
       </div>
-      <div id="subnav"></div>
-      <section id="filters" aria-label="筛选条件"></section>
+      <div class="filter-bar">
+        <div id="subnav"></div>
+        <section id="filters" aria-label="筛选条件"></section>
+      </div>
       <span class="sr-only" id="switchStatus" role="status"></span>
       <p id="message" class="notice" role="status" hidden></p>
       <div id="content" aria-busy="true">
@@ -129,18 +131,20 @@
         </div>
       </div>
     </main>
-    <dialog id="drawer">
+    <dialog id="drawer" aria-labelledby="dialog-title">
       <div class="dialog-head">
         <h2 id="dialog-title"></h2>
-        <button id="close" aria-label="关闭">×</button>
+        <button id="close" type="button" class="dialog-close" aria-label="关闭">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
       </div>
       <div id="dialog-content"></div>
     </dialog>
     <dialog id="choiceSheet" aria-labelledby="choiceTitle">
       <div class="choice-head">
         <h2 id="choiceTitle">选择</h2>
-        <button id="choiceClose" type="button" aria-label="关闭选择器">
-          ×
+        <button id="choiceClose" type="button" class="dialog-close" aria-label="关闭选择器">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
       <div id="choiceBody"></div>

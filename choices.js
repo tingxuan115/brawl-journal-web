@@ -1,4 +1,4 @@
-import { esc, icon } from "./charts.js?v=d5cd1d015f81f66f";
+import { esc, icon } from "./charts.js?v=0f0a45d4d18aaab6";
 
 export function installTooltips() {
   const tip = document.createElement("div");
@@ -212,7 +212,8 @@ function close(accepted = false) {
   if (resolve) resolve(accepted);
 }
 window.addEventListener("popstate", () => close());
-document.getElementById("drawer").addEventListener("close", () => {
+const drawer = document.getElementById("drawer");
+drawer.addEventListener("close", () => {
   if (sheet.open && trigger?.closest("#drawer")) close();
 });
 sheet.addEventListener("cancel", (e) => {
@@ -220,17 +221,37 @@ sheet.addEventListener("cancel", (e) => {
   close();
 });
 document.getElementById("choiceClose").onclick = () => close();
-sheet.addEventListener("click", (e) => {
-  if (e.target !== sheet) return;
-  const r = sheet.getBoundingClientRect();
-  if (
-    e.clientX < r.left ||
-    e.clientX > r.right ||
-    e.clientY < r.top ||
-    e.clientY > r.bottom
-  )
-    close();
-});
+
+// Dismiss on click, not on pointerdown. The underlying page never receives the
+// release. Scroll, text selection, dragging out of the panel and pinch are safe.
+function dismissOnBackdrop(dialog, dismiss) {
+  let start;
+  function outside(e) {
+    if (e.target !== dialog) return false;
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX >= r.right ||
+      e.clientY < r.top || e.clientY >= r.bottom;
+  }
+  dialog.addEventListener("pointerdown", e => {
+    start = e.isPrimary && e.button === 0 && outside(e)
+      ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+  });
+  dialog.addEventListener("pointermove", e => {
+    if (start && e.pointerId === start.id &&
+        Math.hypot(start.x - e.clientX, start.y - e.clientY) > 10) start = null;
+  });
+  dialog.addEventListener("pointercancel", () => { start = null; });
+  dialog.addEventListener("click", e => {
+    const tap = start;
+    start = null;
+    if (!tap || !dialog.open || !outside(e) ||
+        Math.hypot(tap.x - e.clientX, tap.y - e.clientY) > 10) return;
+    e.stopPropagation();
+    dismiss();
+  });
+}
+dismissOnBackdrop(sheet, () => close());
+dismissOnBackdrop(drawer, () => { if (!sheet.open) drawer.close(); });
 export function confirmRemoval(anchor) {
   return new Promise((resolve) => {
     body.onkeydown = null;

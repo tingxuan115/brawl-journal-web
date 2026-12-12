@@ -1,15 +1,15 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=d5cd1d015f81f66f";
-import { dailyCard } from "./daily.js?v=d5cd1d015f81f66f";
-import { requestData, deviceNotes } from "./transport.js?v=d5cd1d015f81f66f";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=d5cd1d015f81f66f";
+import { teamPage, matchRanking, caseName } from "./team.js?v=0f0a45d4d18aaab6";
+import { dailyCard } from "./daily.js?v=0f0a45d4d18aaab6";
+import { requestData, deviceNotes } from "./transport.js?v=0f0a45d4d18aaab6";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=0f0a45d4d18aaab6";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=d5cd1d015f81f66f";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=d5cd1d015f81f66f";
+} from "./combat.js?v=0f0a45d4d18aaab6";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=0f0a45d4d18aaab6";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -24,7 +24,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=d5cd1d015f81f66f";
+} from "./routes.js?v=0f0a45d4d18aaab6";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -54,6 +54,11 @@ function positionKey(search) {
   params.sort();
   return params.toString();
 }
+function trendDataKey(search) {
+  const key = new URLSearchParams(positionKey(search));
+  key.delete("metric");
+  return key.toString();
+}
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 let teamTrend = "first_loss";
 let paintedRoute = "",
@@ -62,7 +67,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=d5cd1d015f81f66f")
+fetch("./media/catalog.json?v=0f0a45d4d18aaab6")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -390,6 +395,7 @@ let requestId = 0;
 let theme = localStorage.getItem("journal-theme") || "light";
 const pins = new Set(JSON.parse(localStorage.getItem("journal-pins") || "[]"));
 const systemMotion = matchMedia("(prefers-reduced-motion:reduce)");
+let heroPaused = systemMotion.matches;
 if (theme === "system") {
   theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   localStorage.setItem("journal-theme", theme);
@@ -566,9 +572,12 @@ function stattiles(items) {
     "</div>"
   );
 }
+let detailId = 0;
 function modal(title, body) {
+  ++detailId;
   $("dialog-title").textContent = title;
   $("dialog-content").innerHTML = body;
+  $("dialog-content").scrollTop = 0;
   if (!$("drawer").open) $("drawer").showModal();
 }
 function scope() {
@@ -678,6 +687,16 @@ function filterSheet() {
     });
   };
 }
+function trendSwitch() {
+  const current = q.metric || "winrate";
+  return '<div class="trend-switch" role="navigation" aria-label="切换趋势">' +
+    [["cups", "奖杯", "trophy"], ["winrate", "胜率", "trend"], ["elo", "排位", "ranked"]]
+      .map(([key, label, symbol]) =>
+        '<a data-go href="' + e(url({ metric: key })) + '"' +
+        (key === current ? ' aria-current="page"' : "") + '>' +
+        icon(symbol) + label + '</a>'
+      ).join("") + '</div>';
+}
 function filters() {
   if (["overview", "profile", "analysis", "battles"].includes(view)) return "";
   if (view === "trends" && ["cups", "elo"].includes(q.metric))
@@ -720,6 +739,7 @@ function periodButtons() {
   );
 }
 function updateFilters() {
+  setMarkup($("subnav"), view === "trends" ? trendSwitch() : "");
   setMarkup($("filters"), filters());
   const home = view === "overview" && $("homePeriod");
   if (home) setMarkup(home, periodButtons());
@@ -1112,11 +1132,10 @@ function openReview(s) {
   matches.forEach((m, i) => picks[m.result].push(i));
   if (!picks.defeat.length || !picks.victory.length) return;
   const selectMatch = (result, label) => {
-    const options = picks[result].map(i =>
-      '<option value="' + i + '">' + e(date(matches[i].played_at, true)) + '</option>'
-    ).join("");
-    return '<label class="' + result + '">' + label + ' · ' + picks[result].length +
-      ' 局<select id="review-' + result + '" aria-label="选择' + label + '">' + options + '</select></label>';
+    const options = picks[result].map(i => [i, date(matches[i].played_at, true)]);
+    return '<div class="' + result + '">' + label + ' · ' + options.length + ' 局' +
+      choiceField("选择" + label, options, picks[result][0],
+        { id: "review-" + result, compact: true }) + '</div>';
   };
   modal("同图胜负对照",
     '<div class="review-head">' + art(brawler, heroName(name, brawler)) +
@@ -1287,13 +1306,34 @@ function recentCard() {
     recent + formRibbon(s?.outcomes) + reviewButton(s) +
     "</div></section>";
 }
+function updateDailyHero(current, next) {
+  const card = document.createElement("template");
+  card.innerHTML = dailyCard(D, beijingDay.format(new Date()), heroName, link, next, heroPaused);
+  reconcile(current, card.content.firstElementChild);
+  cardSignatures.delete(current);
+}
+let heroTimer;
+function scheduleHero() {
+  clearTimeout(heroTimer);
+  if (heroPaused || view !== "overview" || !$("heroPlayback")) return;
+  heroTimer = setTimeout(() => {
+    const current = $("heroPlayback")?.closest(".daily-pick");
+    if (!current || !D || view !== "overview" || heroPaused) return;
+    const bounds = current.getBoundingClientRect();
+    const busy = document.hidden || document.querySelector("dialog[open]") ||
+      current.querySelector(".daily-link:is(:hover,:focus,:active)");
+    if (!busy && bounds.bottom > 0 && bounds.top < innerHeight)
+      updateDailyHero(current, true);
+    scheduleHero();
+  }, 10000);
+}
 function overview() {
   return (
     '<section class="home-current scoreboard full" aria-labelledby="homeCurrentTitle"><div class="home-heading">' +
     '<h2 id="homeCurrentTitle">当前状态</h2><span class="player-name">' + e(D.profile.name) + '</span></div>' +
     scoreboardHero(D.last_played_brawler) +
     growthPair() +
-    '</section>' + dailyCard(D, renderedDay, heroName, link) +
+    '</section>' + dailyCard(D, renderedDay, heroName, link, false, heroPaused) +
     '<section class="home-history full" aria-labelledby="homeHistoryTitle"><div class="history-toolbar">' +
     '<h2 id="homeHistoryTitle">近期表现</h2>' +
     '<div id="homePeriod" class="home-period" role="group" aria-label="近期表现的时间范围">' +
@@ -2584,7 +2624,10 @@ function textArea(label, key, value = "") {
     "</textarea></label>"
   );
 }
-async function save(obj) {
+// Keep unsubmitted notes only in memory, keyed by the archived match.
+const noteDrafts = new Map();
+async function save(obj, form) {
+  const pending = noteDrafts.get(obj.battle);
   const res = await requestData("/api/annotation", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -2592,43 +2635,75 @@ async function save(obj) {
   });
   const val = await res.json();
   if (!res.ok) throw Error(val.error || "保存失败");
+  if (pending === noteDrafts.get(obj.battle)) noteDrafts.delete(obj.battle);
+  if (!form.isConnected || !$("drawer").open) return;
   $("drawer").close();
   await load();
 }
 function formEvents(type, extra, removable) {
   const form = $("editor");
+  const id = extra.battle;
+  const draft = noteDrafts.get(id);
+  const status = form.querySelector(".draft-status");
+  const revert = form.querySelector(".draft-revert");
+  const fields = ["text", "tags", "replay"].map(k => form.elements.namedItem(k));
+  function track() {
+    const dirty = fields.some(f => f.value !== f.defaultValue);
+    if (dirty) noteDrafts.set(id, Object.fromEntries(fields.map(f => [f.name, f.value])));
+    else noteDrafts.delete(id);
+    status.textContent = dirty ? "草稿未保存 · 刷新后清除" : "";
+    revert.hidden = !dirty;
+  }
+  form.addEventListener("input", track);
+  revert.onclick = () => {
+    form.reset();
+    track();
+    fields[0].focus({ preventScroll: true });
+  };
+  if (draft) {
+    for (const field of fields) field.value = draft[field.name];
+    track();
+    form.closest("details").open = true;
+    form.scrollIntoView({ block: "nearest" });
+  }
+  async function submit(obj) {
+    const submitButton = form.querySelector(".primary");
+    if (submitButton.disabled) return;
+    submitButton.disabled = true;
+    for (const field of fields) field.readOnly = true;
+    revert.disabled = true;
+    try {
+      await save(obj, form);
+    } catch (err) {
+      form.querySelector("#formerr").textContent = err.message;
+    } finally {
+      submitButton.disabled = false;
+      for (const field of fields) field.readOnly = false;
+      revert.disabled = false;
+    }
+  }
   form.onsubmit = async (ev) => {
     ev.preventDefault();
-    try {
-      await save({ type, ...extra, ...Object.fromEntries(new FormData(form)) });
-    } catch (err) {
-      $("formerr").textContent = err.message;
-    }
+    await submit({ type, ...extra, ...Object.fromEntries(new FormData(form)) });
   };
   if (removable)
     $("removeEntry").onclick = async () => {
-      if (await confirmRemoval($("removeEntry"))) {
-        try {
-          await save({ type, ...extra, delete: true });
-        } catch (err) {
-          $("formerr").textContent = err.message;
-        }
-      }
+      if (await confirmRemoval($("removeEntry"))) await submit({ type, ...extra, delete: true });
     };
 }
 function formEnd(removable) {
   return (
     '</div><div class="actions"><button class="btn primary">保存</button>' +
+    '<button class="draft-revert textbtn" type="button" hidden>撤销编辑</button>' +
     (removable
       ? '<button type="button" class="btn" id="removeEntry">删除</button>'
       : "") +
-    '<span id="formerr" role="status"></span></div></form>'
+    '<span id="formerr" role="status"></span></div><small class="draft-status" role="status"></small></form>'
   );
 }
-let detailId = 0;
 async function detail(id) {
-  const serial = ++detailId;
   modal("单场复盘", blank("正在读取已归档对局…"));
+  const serial = detailId;
   try {
     const res = await requestData("/api/battle?" + new URLSearchParams({ id }));
     if (!res.ok) throw Error("读取对局失败");
@@ -2684,7 +2759,7 @@ async function detail(id) {
                 s = p.stats || {},
                 obj = s.modeStat;
               return (
-                '<div class="squad-player">' +
+                '<div class="squad-player' + (p.tag === D.tag ? ' is-self' : '') + '">' +
                 art(h.id, heroName(h.name, h.id)) +
                 "<b>" +
                 e(heroName(h.name, h.id)) +
@@ -2835,7 +2910,8 @@ async function detail(id) {
     };
     formEvents("note", { battle: id }, Object.keys(n).length > 0);
   } catch (err) {
-    $("dialog-content").textContent = err.message;
+    if (serial === detailId && $("drawer").open)
+      $("dialog-content").textContent = err.message;
   }
 }
 function bindCharts() {
@@ -2901,7 +2977,7 @@ function bindCharts() {
         kind: cfg.kind,
         unit: cfg.unit,
         interactive: !cfg.compact,
-        formatDate: (t) => date(t, true),
+        timeZone: q.tz,
         inspect,
       }),
     );
@@ -2998,13 +3074,12 @@ function shellChrome() {
   if (view === "overview")
     $("account").textContent = beijingDateLabel.format(new Date());
   else $("overviewUpdated").hidden = true;
-  $("profileShortcut").hidden = view !== "overview";
   $("backSection").hidden = !child;
   if (child) {
     $("backSection").href = topLink(tab);
     $("backSection").textContent = "‹ " + views[tab];
   }
-  setMarkup($("subnav"), "");
+  setMarkup($("subnav"), view === "trends" ? trendSwitch() : "");
 }
 let renderedDay;
 function render(quiet = false) {
@@ -3017,12 +3092,12 @@ function render(quiet = false) {
   const range = $("rangeCoverage");
   range.hidden = view === "profile" || !coverage;
   range.textContent = coverage ? periodName() + " · " + coverage : "";
+  setMarkup(
+    $("profileShortcut"),
+    art("profile-" + D.profile.icon?.id, "", "avatar-img") +
+      '<span class="rail-label">' + e(D.profile.name || "我的档案") + '</span>',
+  );
   if (view === "overview") {
-    setMarkup(
-      $("profileShortcut"),
-      art("profile-" + D.profile.icon?.id, "", "avatar-img") +
-        '<span class="rail-label">' + e(D.profile.name || "我的档案") + '</span>',
-    );
     const updated = $("overviewUpdated");
     const stamp = D.status.battle_at;
     updated.hidden = !stamp;
@@ -3105,6 +3180,7 @@ function render(quiet = false) {
   }
   $("content").setAttribute("aria-busy", "false");
   bindCharts();
+  scheduleHero();
 }
 const SUMMARY_TAG = "#8RGR8UJP";
 function summaryKey() {
@@ -3174,6 +3250,18 @@ async function load(background = false) {
   request?.abort();
   request = new AbortController();
   const sameScreen = Boolean(D) && screenKey(paintedRoute) === screenKey(route);
+  // All three metrics are already in the trends response. Reuse only when the
+  // period, win-rate filters, window and every other request parameter agree.
+  if (!background && D && view === "trends" && !sameScreen &&
+      trendDataKey(paintedRoute) === trendDataKey(route)) {
+    failedTarget = "";
+    delete $("filters").dataset.pending;
+    $("switchStatus").textContent = "";
+    paintedRoute = route;
+    render();
+    window.scrollTo(0, position.get(positionKey(route)) || 0);
+    return;
+  }
   const switching =
     sameScreen && positionKey(route) !== positionKey(paintedRoute);
   let preview = false;
@@ -3411,12 +3499,11 @@ document.addEventListener("click", (ev) => {
     return;
   }
   switch (el.id) {
+    case "heroPlayback":
     case "nextHero": {
-      const current = el.closest(".daily-pick");
-      const card = document.createElement("template");
-      card.innerHTML = dailyCard(D, beijingDay.format(new Date()), heroName, link, true);
-      reconcile(current, card.content.firstElementChild);
-      cardSignatures.delete(current);
+      heroPaused = el.id === "nextHero" || !heroPaused;
+      updateDailyHero(el.closest(".daily-pick"), el.id === "nextHero");
+      scheduleHero();
       break;
     }
     case "jumpHeat":
@@ -3487,6 +3574,7 @@ document.addEventListener("click", (ev) => {
   }
 });
 window.addEventListener("popstate", () => {
+  if ($("drawer").open) $("drawer").close();
   position.set(positionKey(paintedRoute), scrollY);
   load();
 });

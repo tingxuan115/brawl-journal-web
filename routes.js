@@ -67,7 +67,7 @@ export function cleanRoute(values) {
     else if (!["7", "30", "90", "all"].includes(q.period)) delete q.period;
   } else {
     if (q.queue) q.queue = normalizeQueue(q.queue);
-    if (q.view !== "trends") delete q.metric;
+    if (q.view !== "trends" || !["cups", "winrate", "elo"].includes(q.metric)) delete q.metric;
     if (q.view !== "team") {
       delete q.team_window;
       delete q.team_result;

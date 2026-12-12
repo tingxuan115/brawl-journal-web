@@ -165,10 +165,61 @@ export function periodBars(buckets, cadence, compact = false) {
     '<div class="period-frame">' + axis(gameStep, false) +
     '<div class="period-scroll">' + columns + '</div>' + axis(cupStep, true) + '</div></div>';
 }
+// Round the axis, never the observations. Give a flat or single-point series
+// enough space without inventing fractional trophies or ranking points.
+export function scoreScale(values) {
+  const min = Math.min(...values), max = Math.max(...values);
+  const step = integerTick((max - min) / 4);
+  let lo = Math.floor(min / step) * step;
+  let hi = Math.ceil(max / step) * step;
+  if (hi - lo < 2 * step) {
+    lo -= 2 * step;
+    hi += 2 * step;
+  }
+  lo = Math.max(0, lo);
+  return { lo, hi, step, intervals: (hi - lo) / step };
+}
+
+// Use the viewer's calendar rather than a minimum 24 h interval between ticks.
+export function timeTicks(first, last, limit, timeZone) {
+  const format = new Intl.DateTimeFormat("en-GB", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  });
+  const at = (v) => {
+    const parts = Object.fromEntries(format.formatToParts(v).map(p => [p.type, p.value]));
+    return {
+      year: parts.year, day: parts.month + "/" + parts.day,
+      clock: parts.hour + ":" + parts.minute, seconds: parts.second,
+    };
+  };
+  const a = at(first), b = at(last);
+  const crossYear = a.year !== b.year;
+  const crossDay = crossYear || a.day !== b.day;
+  const duration = last - first;
+  const short = duration < 60000 * (limit - 1);
+  const count = duration === 0 ? 1 : Math.min(limit, Math.floor(duration / 1000) + 1);
+  const ticks = Array.from({ length: count }, (_, i) => {
+    const fraction = count === 1 ? 0.5 : i / (count - 1);
+    const p = at(first + fraction * duration);
+    return {
+      fraction,
+      date: (crossYear ? p.year.slice(-2) + "/" : "") + p.day,
+      clock: p.clock + (short ? ":" + p.seconds : ""),
+    };
+  });
+  const sameDate = new Set(ticks.map(t => t.date)).size < ticks.length;
+  return ticks.map(t => ({
+    fraction: t.fraction,
+    label: crossDay ? t.date : t.clock,
+    detail: crossDay && (sameDate || duration < 86400000) ? t.clock : "",
+  }));
+}
+
 let shadeId = 0;
 export function chart(
   node,
-  { points, kind, formatDate, unit, inspect, interactive = true },
+  { points, kind, timeZone, unit, inspect, interactive = true },
 ) {
   const plot = node.querySelector(".trend-plot");
   const rate = kind === "winrate";
@@ -211,37 +262,38 @@ export function chart(
     if (!w || !h || !points.length) return;
     plot.setAttribute("viewBox", `0 0 ${w} ${h}`);
     const values = points.map(p => p.value);
-    const min = Math.min(...values), max = Math.max(...values);
-    const pad = Math.max(2, Math.ceil((max - min) * 0.14));
-    const lo = rate ? 0 : Math.max(0, min - pad), hi = rate ? 100 : max + pad;
+    const { lo, hi, intervals, step } = rate
+      ? { lo: 0, hi: 100, intervals: interactive ? 4 : 2, step: interactive ? 25 : 50 }
+      : scoreScale(values);
     probe.textContent = rate ? "100%" : num(hi);
     const left = Math.max(38, Math.ceil(probe.getComputedTextLength()) + 10);
-    const right = w - 9, top = 10, bottom = h - 25;
+    const right = w - 9, top = 10;
+    const xs = points.map(p => rate ? p.i : Date.parse(p.t));
+    const span = xs.at(-1) - xs[0];
+    const maxTicks = right - left < 190 ? 2 : w < 500 ? 3 : 5;
+    const count = Math.min(maxTicks, span + 1);
+    const labels = rate ? Array.from({ length: count }, (_, i) => {
+      const index = xs[0] + (count === 1 ? 0 : Math.round(span * i / (count - 1)));
+      return { fraction: span ? (index - xs[0]) / span : .5, label: "第 " + num(index) + " 局" };
+    }) : timeTicks(xs[0], xs.at(-1), maxTicks, timeZone);
+    const bottom = h - (labels.some(t => t.detail) ? 39 : 25);
     const ticks = [];
-    const intervals = rate && interactive ? 4 : 2;
     for (let i = 0; i <= intervals; i++) {
       const f = i / intervals, y = bottom - (bottom - top) * f;
       const dash = rate && f === 0.5 ? ' stroke-dasharray="3 4"' : "";
-      const label = rate ? f * 100 + "%" : num(Math.round(lo + (hi - lo) * f));
+      const label = rate ? f * 100 + "%" : num(lo + step * i);
       ticks.push(`<line x1="${left}" x2="${right}" y1="${y}" y2="${y}" stroke="var(--grid)"${dash}/>
         <text x="${left - 7}" y="${y + 3}" text-anchor="end">${esc(label)}</text>`);
     }
-    const xs = points.map(p => rate ? p.i : Date.parse(p.t));
-    const span = xs.at(-1) - xs[0];
     coords = points.map((p, i) => [
       span ? left + (right - left) * (xs[i] - xs[0]) / span : (left + right) / 2,
       bottom - (bottom - top) * (p.value - lo) / (hi - lo),
     ]);
-    const maxTicks = w < 500 ? 3 : 5;
-    const count = span ? (rate ? Math.min(maxTicks, span + 1) : maxTicks) : 1;
-    const dayLabel = !rate && span >= Math.max(1, count - 1) * 86400000;
-    for (let i = 0; i < count; i++) {
-      const f = count === 1 ? 0.5 : i / (count - 1);
-      const x = left + (right - left) * f, v = xs[0] + span * f;
-      const anchor = count === 1 ? "middle" : i === 0 ? "start" : i === count - 1 ? "end" : "middle";
-      const label = rate ? "第 " + num(Math.round(v)) + " 局"
-        : dayLabel ? formatDate(v).slice(0, 5) : formatDate(v).slice(-5);
-      ticks.push(`<text x="${x}" y="${h - 5}" text-anchor="${anchor}">${esc(label)}</text>`);
+    for (const { fraction, label, detail } of labels) {
+      const x = left + (right - left) * fraction;
+      const anchor = fraction === 0 ? "start" : fraction === 1 ? "end" : "middle";
+      ticks.push(`<text class="time-tick" x="${x}" y="${bottom + 20}" text-anchor="${anchor}">${esc(label)}</text>`);
+      if (detail) ticks.push(`<text class="time-detail" x="${x}" y="${h - 5}" text-anchor="${anchor}">${esc(detail)}</text>`);
     }
     axes.innerHTML = ticks.join("");
     const starts = points.map((p, i) => i === 0 || p.gap ||
