@@ -73,6 +73,9 @@ export function cleanRoute(values) {
     if (q.view !== "team") {
       delete q.team_window;
       delete q.team_result;
+    } else {
+      if (!["100","all"].includes(q.team_window)) delete q.team_window;
+      if (!["victory","defeat","all"].includes(q.team_result)) delete q.team_result;
     }
     if (q.view !== "heroes" || !q.brawler) delete q.compare_mode;
     if (q.view !== "battles")

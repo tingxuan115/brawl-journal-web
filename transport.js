@@ -57,7 +57,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=d3a7ffb0c7b0612c",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=e8564f6b5c6729c4",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
@@ -95,6 +95,8 @@ function preset(q, data) {
     return queue === "all" ? q.view : q.view + "-" + queue;
   if (queue !== "all") return;
   if (["maps","heroes","profile"].includes(q.view) && only()) return q.view;
+  if (q.view === "team" && q.team_views === "1" && only("team_views"))
+    return "team-views";
   if (q.view === "team" && only("team_window","team_result") && (q.team_result || "all") === "all")
     return q.team_window === "100" ? "team100" : q.team_window ? "team" : undefined;
   if (q.view !== "battles") return;

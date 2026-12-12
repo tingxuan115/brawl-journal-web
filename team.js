@@ -1,5 +1,5 @@
-import { esc as e, num, pct, objectiveName, signed } from "./charts.js?v=d3a7ffb0c7b0612c";
-import { choiceField } from "./choices.js?v=d3a7ffb0c7b0612c";
+import { esc as e, num, pct, objectiveName, signed } from "./charts.js?v=e8564f6b5c6729c4";
+import { choiceField } from "./choices.js?v=e8564f6b5c6729c4";
 
 const rankNames = { 1: "第一", 2: "第二", 3: "第三", tie: "并列" };
 const seriesNames = {
@@ -136,31 +136,20 @@ export function teamPage(
     "</div>";
   if (!t?.games)
     return panel(
-      "团队贡献",
+      "我的队内位置",
       switcher +
         '<p class="quiet-empty">暂无 3v3 ' +
         (selectedResult ? group : "比赛") +
-        "。</p>",
+        "。</p>", "full team-main",
     );
   const s = t.all,
     l = t.losses,
     w = t.wins;
-  const jump = (label, team_case, extra = {}) =>
-    link(
-      e(label),
-      {
-        view: "battles",
-        since: t.start,
-        until: t.end,
-        team_case,
-        eligible: "1",
-        result: selectedResult,
-        noted: "",
-        session: "",
-        ...extra,
-      },
-      "textbtn",
-    );
+  const sample = (team_case, extra) => ({
+    view: "battles", since: t.start, until: t.end, team_case,
+    eligible: "1", result: selectedResult, noted: "", session: "", ...extra,
+  });
+  const jump = (label, team_case, extra) => link(e(label), sample(team_case, extra), "textbtn");
   const ordered = Object.entries(s.ranks).sort((a, b) => b[1] - a[1]);
   const frequent =
     ordered[0][1] > 0 && ordered[0][1] > ordered[1][1]
@@ -194,8 +183,8 @@ export function teamPage(
       frequent +
       '<div class="rank-list">' +
       Object.entries(rankNames)
-        .filter(([k]) => k !== "tie" || s.ranks.tie)
-        .map(([k, v]) => jump(v + " · " + s.ranks[k] + " 场", "rank-" + k))
+        .map(([k, v]) => link("<span>" + v + "</span><b>" + num(s.ranks[k]) + " 场</b>",
+          sample("rank-" + k), "textbtn"))
         .join("") +
       "</div>",
     "full team-main",
