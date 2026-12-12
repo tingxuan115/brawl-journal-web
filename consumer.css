@@ -1531,15 +1531,14 @@ td:first-child {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
-.home-heading,
-.history-toolbar {
+.home-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
 }
 .home-heading h2,
-.history-toolbar h2 {
+.history-title {
   font-size: var(--section-type);
   font-weight: 650;
 }
@@ -1551,13 +1550,13 @@ td:first-child {
 .boot-history {
   padding-top: 6px;
 }
-.history-toolbar > h2,
+.history-title,
 .analysis-heading h2 {
   display: flex;
   align-items: center;
   gap: 9px;
 }
-.history-toolbar > h2::before,
+.history-title::before,
 .analysis-heading h2::before {
   content: "";
   width: 8px;
@@ -1566,22 +1565,7 @@ td:first-child {
   border: 1px solid var(--on-signal);
   transform: skewX(-12deg);
 }
-.history-toolbar {
-  align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-.home-period {
-  position: relative;
-}
-.home-period .seg {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.home-period .seg button {
-  min-width: 52px;
-  padding-inline: 8px;
-}
+.history-title { margin-bottom: 12px; }
 .history-panels {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
@@ -2204,24 +2188,6 @@ body[data-phase="error"] footer,
   gap: 9px;
 }
 
-.boot-period {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 50px;
-  border-radius: 10px;
-  background: var(--line);
-  padding: 3px;
-  width: 220px;
-}
-.boot-period i {
-  flex: 1;
-  height: 100%;
-  border-radius: 7px;
-}
-.boot-period i:last-child {
-  background: var(--signal);
-}
 .boot-reading {
   display: block;
   color: var(--secondary);
@@ -2238,22 +2204,15 @@ body[data-phase="error"] footer,
   margin-top: var(--gap);
 }
 body[data-view]:not([data-view="overview"]) .boot-current,
-body[data-view]:not([data-view="overview"]) .boot-history :is(.history-toolbar, .boot-session) {
+body[data-view]:not([data-view="overview"]) .boot-history :is(.history-title, .boot-session) {
   display: none;
 }
 body[data-view]:not([data-view="overview"]) .boot-history .history-panels {
   display: block;
 }
 @media (max-width: 600px) {
-  .history-toolbar {
-    margin-bottom: 10px;
-  }
-  .history-toolbar h2 {
+  .history-title {
     font-size: 18px;
-  }
-  .home-period .seg button {
-    min-width: 40px;
-    padding-inline: 6px;
   }
   .scoreboard .home-heading {
     gap: 8px;
@@ -2505,8 +2464,7 @@ textarea::placeholder {
 #filters .browse-tools {
   position: relative;
 }
-#filters[data-pending="true"] .browse-tools:after,
-.home-period[data-pending="true"]:after {
+#filters[data-pending="true"] .browse-tools:after {
   content: "";
   position: absolute;
   bottom: -2px;
@@ -2575,8 +2533,7 @@ textarea::placeholder {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #filters[data-pending="true"] .browse-tools:after,
-  .home-period[data-pending="true"]:after {
+  #filters[data-pending="true"] .browse-tools:after {
     animation: pending-filter 0.2s 0.25s both;
   }
   @keyframes pending-filter {
@@ -3947,7 +3904,8 @@ main.shell {
   #drawer:has(.review-head) { width: 530px; }
 }
 @media (max-width: 780px) {
-  .home-history { padding-top: 0; }
+  .home-history, .boot-history { padding-top: 0; }
+  .history-title { margin-bottom: 10px; }
   .recent-session { padding-top: 7px; }
   .review-open { margin-top: 12px; }
   .recent-session .home-heading { padding-bottom: 3px; }
@@ -3957,10 +3915,7 @@ main.shell {
   .recent-session .form-ribbon { height: 9px; }
 }
 @media (max-width: 360px) {
-  .history-toolbar { gap: 6px; }
-  .history-toolbar h2 { font-size: 16px; gap: 6px; }
-  .home-period .seg { gap: 1px; }
-  .home-period .seg button { min-width: 36px; padding-inline: 3px; }
+  .history-title { font-size: 16px; gap: 6px; }
   .recent-session .home-heading h2 { font-size: 15px; }
   .recent-session .session-entry { gap: 6px; }
   .recent-session .row-tail small { font-size: 11px; }

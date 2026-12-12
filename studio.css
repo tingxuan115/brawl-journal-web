@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=e15c1bc4e50a50f6") format("woff2");
+  src:url("./media/barlow-800.woff2?v=53cb8e80e17e0a64") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=e15c1bc4e50a50f6") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=53cb8e80e17e0a64") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -58,7 +58,6 @@
 .cardhead .icon,.hub-tile-title .icon,.home-heading .icon,.home-trend-link .icon {stroke-width:2.1}
 .tile-record,.squad-player small,.recent-session .row-body small {font-size:12px}
 .squad-player summary {min-height:38px}
-.history-toolbar {margin-bottom:12px}
 .seg {border-color:var(--outline);border-radius:9px}
 .seg button.on {border-radius:6px}
 .seg button {font-size:14px}
@@ -200,7 +199,6 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
   .daily-art img[data-shape="tall"] {height:142%;top:-7%}
   .daily-art img[data-shape="wide"] {top:-4%}
   .home-heading small,.home-journal-link {font-size:12px}
-  .history-toolbar {margin-bottom:10px}
   .recent-session {padding:5px 15px 13px}
   .recent-session .home-heading {padding-bottom:1px}
   .recent-session .session-entry {padding-block:9px}
@@ -209,7 +207,6 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
   .topic-tile .topic-index {min-height:41px;margin-block:-11px -2px}
   .topic-tile .hub-reading {margin-top:7px}
   .topic-tile .hub-tile-foot {gap:1px}
-  .home-period .seg button {font-size:13px}
 }
 @media(max-width:360px) {
   .fighter-head .statgrid {gap:6px}

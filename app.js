@@ -1,17 +1,17 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=e15c1bc4e50a50f6";
-import { shareDialog, shareModel } from "./souvenir.js?v=e15c1bc4e50a50f6";
-import { teamPage, matchRanking, caseName } from "./team.js?v=e15c1bc4e50a50f6";
-import { dailyCard } from "./daily.js?v=e15c1bc4e50a50f6";
-import { requestData, deviceNotes } from "./transport.js?v=e15c1bc4e50a50f6";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=e15c1bc4e50a50f6";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=53cb8e80e17e0a64";
+import { shareDialog, shareModel } from "./souvenir.js?v=53cb8e80e17e0a64";
+import { teamPage, matchRanking, caseName } from "./team.js?v=53cb8e80e17e0a64";
+import { dailyCard } from "./daily.js?v=53cb8e80e17e0a64";
+import { requestData, deviceNotes } from "./transport.js?v=53cb8e80e17e0a64";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=53cb8e80e17e0a64";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=e15c1bc4e50a50f6";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=e15c1bc4e50a50f6";
+} from "./combat.js?v=53cb8e80e17e0a64";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=53cb8e80e17e0a64";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -26,7 +26,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=e15c1bc4e50a50f6";
+} from "./routes.js?v=53cb8e80e17e0a64";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -69,7 +69,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=e15c1bc4e50a50f6")
+fetch("./media/catalog.json?v=53cb8e80e17e0a64")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -742,9 +742,7 @@ function periodButtons() {
 function updateFilters() {
   setMarkup($("subnav"), view === "trends" ? trendSwitch() : "");
   setMarkup($("filters"), filters());
-  const home = view === "overview" && $("homePeriod");
-  if (home) setMarkup(home, periodButtons());
-  return home || $("filters");
+  return $("filters");
 }
 function seg(id, values, value) {
   return (
@@ -1361,14 +1359,11 @@ function overview() {
     scoreboardHero(D.last_played_brawler) +
     growthPair() +
     '</section>' + recommendation() +
-    '<section class="home-history full" aria-labelledby="homeHistoryTitle"><div class="history-toolbar">' +
-    '<h2 id="homeHistoryTitle">近期表现</h2>' +
-    '<div id="homePeriod" class="home-period" role="group" aria-label="近期表现的时间范围">' +
-    periodButtons() +
-    '</div></div><div class="history-panels">' +
+    '<section class="home-history full" aria-labelledby="homeHistoryTitle">' +
+    '<h2 id="homeHistoryTitle" class="history-title">近期表现</h2><div class="history-panels">' +
     homePerformance() +
     '<div class="history-aside">' + recentCard() +
-    periodResults(D.week_results ?? D.week ?? (q.period === "7" ? D.summary : null)) +
+    periodResults(D.week_results ?? D.week) +
     "</div></div></section>"
   );
 }
@@ -3544,7 +3539,6 @@ async function load(background = false) {
   } finally {
     if (serial === requestId) {
       delete $("filters").dataset.pending;
-      $("homePeriod")?.removeAttribute("data-pending");
       $("switchStatus").textContent = "";
       if (!background) $("content").setAttribute("aria-busy", "false");
     }

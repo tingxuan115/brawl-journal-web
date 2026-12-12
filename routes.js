@@ -64,8 +64,8 @@ export function cleanRoute(values) {
   if (["overview", "analysis", "profile"].includes(q.view)) {
     for (const k of Object.keys(q))
       if (!["view", "period", "tz"].includes(k)) delete q[k];
-    if (q.view === "profile") delete q.period;
-    else if (!["7", "30", "90", "all"].includes(q.period)) delete q.period;
+    // Overview always reads the all-history summary, including old bookmarked URLs.
+    if (q.view !== "analysis" || !["7", "30", "90", "all"].includes(q.period)) delete q.period;
   } else {
     if (q.queue) q.queue = normalizeQueue(q.queue);
     if (q.view !== "battles" || !["only", "exclude"].includes(q.archive)) delete q.archive;
