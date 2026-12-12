@@ -1,4 +1,4 @@
-import { esc, icon } from "./charts.js?v=ce9d84819fad82fe";
+import { esc, icon } from "./charts.js?v=225a172b66706231";
 
 export function installTooltips() {
   const tip = document.createElement("div");
@@ -6,10 +6,13 @@ export function installTooltips() {
   tip.setAttribute("role", "tooltip");
   tip.hidden = true;
   document.body.append(tip);
-  let anchor, described, timer;
+  let anchor, described, timer, pending;
+  const clipped = el => el.scrollWidth > el.clientWidth + 1;
+  const hasContent = el => el?.isConnected && (el.hasAttribute("data-tip") || clipped(el));
 
   function hide() {
     clearTimeout(timer);
+    pending = null;
     if (described) {
       const ids = (described.getAttribute("aria-describedby") || "").split(/\s+/)
         .filter(id => id && id !== tip.id);
@@ -21,7 +24,7 @@ export function installTooltips() {
     anchor = described = null;
   }
   function show(el) {
-    if (!el?.isConnected) return;
+    if (!hasContent(el)) return;
     hide();
     anchor = el;
     if (el.hasAttribute("data-tip-toggle")) el.setAttribute("aria-pressed", "true");
@@ -34,7 +37,7 @@ export function installTooltips() {
       tip.append(head);
     }
     const summary = document.createElement("span");
-    summary.textContent = info.tip;
+    summary.textContent = info.tip ?? el.textContent;
     tip.append(summary);
     if (info.tipRate !== undefined) {
       const facts = document.createElement("dl");
@@ -56,29 +59,42 @@ export function installTooltips() {
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
     const clip = anchor.closest(".scroll, .period-scroll")?.getBoundingClientRect();
-    if (!anchor.isConnected || rect.bottom <= 0 || rect.top >= innerHeight ||
+    if (!hasContent(anchor) || rect.bottom <= 0 || rect.top >= innerHeight ||
         rect.right <= 0 || rect.left >= innerWidth || (clip && (rect.right <= clip.left || rect.left >= clip.right))) {
       hide();
       return;
     }
-    const x = rect.left + (rect.width - tip.offsetWidth) / 2;
-    const above = rect.top - tip.offsetHeight - 7;
-    tip.style.left = Math.max(8, Math.min(x, innerWidth - tip.offsetWidth - 8)) + "px";
-    tip.style.top = Math.max(8, Math.min(above >= 8 ? above : rect.bottom + 7, innerHeight - tip.offsetHeight - 8)) + "px";
+    const bounds = anchor.closest("[data-tip-boundary]")?.getBoundingClientRect() || rect;
+    const width = tip.offsetWidth, height = tip.offsetHeight;
+    const center = rect.left + rect.width / 2;
+    const ideal = bounds.width >= width
+      ? Math.max(bounds.left, Math.min(center - width / 2, bounds.right - width))
+      : center - width / 2;
+    const left = Math.max(10, Math.min(ideal, innerWidth - width - 10));
+    const above = bounds.top - height - 10, below = bounds.bottom + 10;
+    const fitsBelow = below + height <= innerHeight - 10;
+    const down = fitsBelow ? anchor.hasAttribute("data-tip-below") || above < 10
+      : above < 10 && innerHeight - bounds.bottom > bounds.top;
+    tip.dataset.side = down ? "bottom" : "top";
+    tip.style.setProperty("--tip-x", Math.max(13, Math.min(center - left, width - 13)) + "px");
+    tip.style.left = left + "px";
+    tip.style.top = Math.max(10, Math.min(down ? below : above, innerHeight - height - 10)) + "px";
   }
-  const target = el => el?.closest?.("[data-tip]");
+  const target = el => el?.closest?.("[data-tip],[data-tip-clip]");
   document.addEventListener("pointerover", ev => {
     if (ev.pointerType === "touch") return;
     const el = target(ev.target);
-    if (!el || anchor === el) return;
+    if (!el || anchor === el || pending === el) return;
     hide();
-    timer = setTimeout(() => show(el), 200);
+    pending = el;
+    timer = setTimeout(() => { pending = null; show(el); }, 240);
   });
   document.addEventListener("pointerout", ev => {
     if (ev.pointerType !== "touch" && target(ev.target) !== target(ev.relatedTarget)) hide();
   });
   document.addEventListener("focusin", ev => {
-    if (ev.target.matches(":focus-visible")) show(target(ev.target) || ev.target.querySelector("[data-tip]"));
+    if (ev.target.matches(":focus-visible")) show(target(ev.target) || ev.target.querySelector("[data-tip]") ||
+      [...ev.target.querySelectorAll("[data-tip-clip]")].find(clipped));
   });
   document.addEventListener("focusout", hide);
   document.addEventListener("pointerdown", hide);
@@ -92,7 +108,10 @@ export function installTooltips() {
   document.addEventListener("scroll", place, true);
   document.addEventListener("close", hide, true);
   window.addEventListener("resize", place);
-  return hide;
+  window.addEventListener("blur", hide);
+  return within => {
+    if (!within || within.contains(anchor) || within.contains(pending)) hide();
+  };
 }
 
 export function choiceField(

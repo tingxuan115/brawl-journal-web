@@ -1,4 +1,4 @@
-import { esc, icon, num, pct } from "./charts.js?v=ce9d84819fad82fe";
+import { esc, icon, num, pct } from "./charts.js?v=225a172b66706231";
 
 // Date strings are Beijing civil dates, so this also works off-line across midnight.
 const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);
@@ -119,11 +119,11 @@ export function dailyCard(data, today, heroName, link, next = false, paused = fa
     if (map) {
       const info = modeInfo(map.mode);
       const rate = pct(map.heroes.find(h => h.id === pick.id).rate);
-      const title = esc(map.map + " · Brawl Planet 社区奖杯局胜率 " + rate);
-      detail = '<span class="pick-context" title="' + title + '">' +
+      detail = '<span class="pick-context">' +
         '<span class="pick-mode">' + info.art + esc(info.label) + '</span>' +
-        '<small>' + esc(map.map) + '</small></span>';
-      score = '<span class="pick-rate" title="' + title + '">社区胜率 <b>' + rate + '</b></span>';
+        '<small data-tip-clip>' + esc(map.map) + '</small></span>';
+      score = '<span class="pick-rate" data-tip-below data-tip-heading="' + esc(map.map) +
+        ' · 奖杯对局" data-tip="数据来自 Brawl Planet">社区胜率 <b>' + rate + '</b></span>';
       motif = '<span class="pick-motif" style="--symbol:url(./media/mode-' + (48000000 + info.id) + '.webp)"></span>';
     }
     content = link(
@@ -135,7 +135,7 @@ export function dailyCard(data, today, heroName, link, next = false, paused = fa
   }
   const attrs = (map ? ' data-mode="' + esc(map.mode) + '" data-until="' + Date.parse(map.end) + '"' : "") +
     (rotate && Number.isInteger(upcoming?.id) ? ' data-next-model="' + upcoming.id + '"' : "");
-  return '<section class="daily-pick full" aria-labelledby="dailyTitle"' + attrs + '>' +
+  return '<section class="daily-pick full" data-tip-boundary aria-labelledby="dailyTitle"' + attrs + '>' +
     heading + '<div aria-live="' + (rotate && !paused ? "off" : "polite") +
     '" aria-atomic="true">' + content + '</div></section>';
 }

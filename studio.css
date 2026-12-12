@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=ce9d84819fad82fe") format("woff2");
+  src:url("./media/barlow-800.woff2?v=225a172b66706231") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=ce9d84819fad82fe") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=225a172b66706231") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -253,9 +253,7 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
 .trail-legend span:last-child {font-weight:600}
 .trail-preview {
   position:absolute;bottom:calc(100% - 2px);inset-inline:0;margin:auto;width:fit-content;
-  max-width:100%;padding:7px 10px;color:var(--cover-text);background:var(--cover);
-  border:1px solid var(--cover-line);box-shadow:0 4px 10px #0002;border-radius:7px;
-  pointer-events:none;text-align:center;line-height:1.45;font-size:12px;overflow-wrap:anywhere;
+  max-width:100%;padding:7px 11px;text-align:center;font-size:12px;
 }
 .match-trail:has(.trail-preview:not([hidden])) {z-index:3}
 .short-form {margin-top:12px;min-height:38px;padding-top:11px}

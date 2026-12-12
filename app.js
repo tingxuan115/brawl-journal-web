@@ -1,17 +1,17 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=ce9d84819fad82fe";
-import { shareDialog, shareModel } from "./souvenir.js?v=ce9d84819fad82fe";
-import { teamPage, matchRanking, caseName } from "./team.js?v=ce9d84819fad82fe";
-import { dailyCard } from "./daily.js?v=ce9d84819fad82fe";
-import { requestData, deviceNotes } from "./transport.js?v=ce9d84819fad82fe";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=ce9d84819fad82fe";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=225a172b66706231";
+import { shareDialog, shareModel } from "./souvenir.js?v=225a172b66706231";
+import { teamPage, matchRanking, caseName } from "./team.js?v=225a172b66706231";
+import { dailyCard } from "./daily.js?v=225a172b66706231";
+import { requestData, deviceNotes } from "./transport.js?v=225a172b66706231";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=225a172b66706231";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=ce9d84819fad82fe";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=ce9d84819fad82fe";
+} from "./combat.js?v=225a172b66706231";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=225a172b66706231";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -26,7 +26,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=ce9d84819fad82fe";
+} from "./routes.js?v=225a172b66706231";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -69,7 +69,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=ce9d84819fad82fe")
+fetch("./media/catalog.json?v=225a172b66706231")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -1310,6 +1310,7 @@ function updateDailyHero(current, next) {
   const card = document.createElement("template");
   card.innerHTML = recommendation(next);
   if (!card.content.firstElementChild) return;
+  dismissTooltip(current);
   reconcile(current, card.content.firstElementChild);
   const art = current.querySelector(".daily-art img");
   if (art?.complete) frameHero(art);
@@ -2355,9 +2356,9 @@ function matchRow(b, showHero) {
     (showHero ? art(b.brawler_id, name, "match-portrait") : "") +
     '<time datetime="' + e(b.played_at) + '">' + e(when.slice(-5)) + '</time></span>' +
     '<span class="row-body"><b class="match-heading ' + tone + '">' +
-    '<span class="match-mode" data-tip="' + modeName + '">' + modeName + '</span>' +
+    '<span class="match-mode" data-tip-clip>' + modeName + '</span>' +
     '<span class="match-result">· ' + e(outcome) + '</span></b>' +
-    '<small class="match-map" data-tip="' + mapName + '">' + mapName + '</small></span>' +
+    '<small class="match-map" data-tip-clip>' + mapName + '</small></span>' +
     '<span class="row-tail">' + battleReading(b) +
     (b.archive_only ? '<small class="archive-tag">仅存档</small>' : '') + '</span>' +
     '<span class="chev" aria-hidden="true">›</span></button>'

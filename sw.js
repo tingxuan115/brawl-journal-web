@@ -1,9 +1,9 @@
 // Version and shell files are set together by the Pages build.
 const prefix =
   "brawl-journal-shell:" + new URL(self.registration.scope).pathname + ":";
-const cacheName = prefix + "ce9d84819fad82fe";
-const assets = ["./pages.js?v=ce9d84819fad82fe", "./app.js?v=ce9d84819fad82fe", "./replay.js?v=ce9d84819fad82fe", "./souvenir.js?v=ce9d84819fad82fe", "./daily.js?v=ce9d84819fad82fe", "./transport.js?v=ce9d84819fad82fe", "./routes.js?v=ce9d84819fad82fe", "./charts.js?v=ce9d84819fad82fe", "./choices.js?v=ce9d84819fad82fe", "./combat.js?v=ce9d84819fad82fe", "./team.js?v=ce9d84819fad82fe", "./style.css?v=ce9d84819fad82fe", "./consumer.css?v=ce9d84819fad82fe", "./studio.css?v=ce9d84819fad82fe", "./manifest.webmanifest?v=ce9d84819fad82fe", "./media/catalog.json?v=ce9d84819fad82fe", "./media/barlow-800.woff2?v=ce9d84819fad82fe", "./media/barlow-800i.woff2?v=ce9d84819fad82fe", "./media/starr-drop-symbol-a999563bdd95e5e1.svg", "./media/starr-drop-tab-48-4293480ea9ac7ca5.png", "./media/starr-drop-touch-180-918b6646d776e493.png", "./media/starr-drop-app-192-ca10cd02a1245504.png", "./media/starr-drop-app-512-714ec10e8c51d1c8.png", "./favicon.ico", "./apple-touch-icon.png", "./apple-touch-icon-precomposed.png"];
-const shell = new URL("./index.html?v=ce9d84819fad82fe", self.registration.scope).href;
+const cacheName = prefix + "225a172b66706231";
+const assets = ["./pages.js?v=225a172b66706231", "./app.js?v=225a172b66706231", "./replay.js?v=225a172b66706231", "./souvenir.js?v=225a172b66706231", "./daily.js?v=225a172b66706231", "./transport.js?v=225a172b66706231", "./routes.js?v=225a172b66706231", "./charts.js?v=225a172b66706231", "./choices.js?v=225a172b66706231", "./combat.js?v=225a172b66706231", "./team.js?v=225a172b66706231", "./style.css?v=225a172b66706231", "./consumer.css?v=225a172b66706231", "./studio.css?v=225a172b66706231", "./manifest.webmanifest?v=225a172b66706231", "./media/catalog.json?v=225a172b66706231", "./media/barlow-800.woff2?v=225a172b66706231", "./media/barlow-800i.woff2?v=225a172b66706231", "./media/starr-drop-symbol-a999563bdd95e5e1.svg", "./media/starr-drop-tab-48-4293480ea9ac7ca5.png", "./media/starr-drop-touch-180-918b6646d776e493.png", "./media/starr-drop-app-192-ca10cd02a1245504.png", "./media/starr-drop-app-512-714ec10e8c51d1c8.png", "./favicon.ico", "./apple-touch-icon.png", "./apple-touch-icon-precomposed.png"];
+const shell = new URL("./index.html?v=225a172b66706231", self.registration.scope).href;
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
