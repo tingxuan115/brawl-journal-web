@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=225a172b66706231") format("woff2");
+  src:url("./media/barlow-800.woff2?v=e15c1bc4e50a50f6") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=225a172b66706231") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=e15c1bc4e50a50f6") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -91,6 +91,13 @@
 .daily-pick[data-mode="heist"] {--mint:#f481bd;--pick-light:#ffd5e7;--pick-deep:#c74495}
 .daily-pick[data-mode^="deathmatch"] {--mint:#83baff;--pick-light:#cddaff;--pick-deep:#5255ca}
 .daily-pick[data-mode="brawlArena"] {--mint:#5bdee1;--pick-light:#b9fcf1;--pick-deep:#158cb4}
+.daily-pick[data-mode="masters"] {--mint:#efb648;--pick-light:#fff0a5;--pick-deep:#ae5326}
+.daily-pick[data-mode="masters"] .pick-motif::before {
+  background:linear-gradient(145deg,#482508 22%,transparent 23%) 0 0/32px 18px,
+    linear-gradient(215deg,#482508 22%,transparent 23%) 0 0/32px 18px;
+  opacity:.34;
+}
+.pick-mode .icon {width:18px;height:18px;color:var(--trophy);stroke-width:2.3}
 .pick-motif {
   position:absolute;inset:0;overflow:hidden;
   clip-path:polygon(22% 16%,100% 0,100% 100%,0 100%);

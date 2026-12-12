@@ -1,17 +1,17 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=225a172b66706231";
-import { shareDialog, shareModel } from "./souvenir.js?v=225a172b66706231";
-import { teamPage, matchRanking, caseName } from "./team.js?v=225a172b66706231";
-import { dailyCard } from "./daily.js?v=225a172b66706231";
-import { requestData, deviceNotes } from "./transport.js?v=225a172b66706231";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=225a172b66706231";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=e15c1bc4e50a50f6";
+import { shareDialog, shareModel } from "./souvenir.js?v=e15c1bc4e50a50f6";
+import { teamPage, matchRanking, caseName } from "./team.js?v=e15c1bc4e50a50f6";
+import { dailyCard } from "./daily.js?v=e15c1bc4e50a50f6";
+import { requestData, deviceNotes } from "./transport.js?v=e15c1bc4e50a50f6";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=e15c1bc4e50a50f6";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=225a172b66706231";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=225a172b66706231";
+} from "./combat.js?v=e15c1bc4e50a50f6";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=e15c1bc4e50a50f6";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -26,7 +26,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=225a172b66706231";
+} from "./routes.js?v=e15c1bc4e50a50f6";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -69,7 +69,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=225a172b66706231")
+fetch("./media/catalog.json?v=e15c1bc4e50a50f6")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -2675,7 +2675,8 @@ function profileView() {
       ) +
         caption("战绩更新于 " + date(D.status.battle_at)) +
         '<details><summary>关于 Brawl Journal</summary><p>本应用为独立粉丝作品，未经 Supercell 背书。游戏美术 © Supercell，素材来自 Brawlify CDN。数字字体为 Barlow Semi Condensed。</p>' +
-        '<p>推荐英雄中的地图胜率来自 <a href="https://www.brawlplanet.com/maps" target="_blank" rel="noopener noreferrer">Brawl Planet</a> 的社区奖杯对局样本。每张图排除最新三位英雄后，轮换已拥有英雄中胜率最高的五位。</p></details>',
+        '<p>地图胜率来自 <a href="https://www.brawlplanet.com/maps" target="_blank" rel="noopener noreferrer">Brawl Planet</a> 的社区奖杯对局。排除最新三位英雄后，每张图从已拥有且胜率高于 50% 的英雄中取前 10 位，等概率轮换。</p>' +
+        '<p>宝石争霸占 50%，其他地图和久未出场的英雄平分 45%。另外 5% 来自 <a href="https://www.brawlplanet.com/powerleague/masters" target="_blank" rel="noopener noreferrer">大师及以上排位榜</a>，按场均段位达到大师 I 的全模式胜率选取前十。其他推荐缺数据时，优先由当前宝石图补位。</p></details>',
       "full",
     ) + "</div>"
   );
@@ -3367,6 +3368,7 @@ function saveSummary(data) {
     "today_play",
     "daily_pool",
     "map_picks",
+    "ranked_picks",
     "last_twenty",
     "last_played_brawler",
     "week_results",

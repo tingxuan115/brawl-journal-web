@@ -1,4 +1,4 @@
-import { esc, icon, num, pct } from "./charts.js?v=225a172b66706231";
+import { esc, icon, num, pct } from "./charts.js?v=e15c1bc4e50a50f6";
 
 // Date strings are Beijing civil dates, so this also works off-line across midnight.
 const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);
@@ -25,66 +25,79 @@ function shuffled(values, random) {
   return list;
 }
 
-// Every round visits each active map once. Over five rounds, each of its
-// five picks appears exactly once, regardless of rate or map sample size.
-export function mapCycle(maps, random = Math.random) {
-  const hands = maps.map(m => shuffled(m.heroes.map(h => h.id), random));
-  const turns = [];
-  for (let i = 0; i < 5; i++) {
-    const round = shuffled(maps.map((_, j) => j), random);
-    if (round.length > 1 && round[0] === turns.at(-1)?.map)
-      [round[0], round[1]] = [round[1], round[0]];
-    for (const map of round) turns.push({ map, id: hands[map][i] });
-  }
-  return turns;
-}
-
 export function activePicks(data, now) {
   const owned = new Set(data.daily_pool.map(h => h.id));
-  return (data.map_picks || []).filter(m =>
-    Date.parse(m.start) <= now && now < Date.parse(m.end) &&
-    m.heroes?.length === 5 && new Set(m.heroes.map(h => h.id)).size === 5 &&
-    m.heroes.every(h => owned.has(h.id) && Number.isFinite(h.rate) && h.rate >= 0 && h.rate <= 100));
+  const maps = [];
+  let missing = 0;
+  for (const m of data.map_picks || []) {
+    if (!(Date.parse(m.start) <= now)) continue;
+    const candidates = now < Date.parse(m.end) && Array.isArray(m.heroes) ? m.heroes : [];
+    const heroes = candidates.filter(h => owned.has(h?.id) && Number.isFinite(h.rate) &&
+      h.rate > 50 && h.rate <= 100).sort((a,b) => b.rate - a.rate || a.id - b.id).slice(0,10);
+    if (heroes.length && new Set(heroes.map(h => h.id)).size === heroes.length)
+      maps.push({...m, heroes});
+    else if (m.mode !== "gemGrab") missing++;
+  }
+  const gem = maps.find(m => m.mode === "gemGrab");
+  if (gem && missing) gem.fallbacks = (gem.fallbacks || 0) + missing;
+  const ranked = data.ranked_picks;
+  if (ranked && Date.parse(ranked.start) <= now && now < Date.parse(ranked.end) &&
+      Array.isArray(ranked.heroes)) {
+    const heroes = ranked.heroes.filter(h => owned.has(h?.id) && Number.isFinite(h.low) &&
+      Number.isFinite(h.high) && h.low > 50 && h.low <= h.high && h.high <= 100).slice(0,10);
+    if (heroes.length && new Set(heroes.map(h=>h.id)).size === heroes.length)
+      maps.push({...ranked, mode:"masters", heroes});
+  }
+  return maps;
+}
+
+// A random starting phase keeps short visits unbiased. Every 20 turns contain
+// 10 Gem Grab, 1 Masters and 9 from the same continuing, equally shuffled pool.
+export function drawPick(maps, personal, state, previous, random = Math.random) {
+  const gem = maps.findIndex(m=>m.mode === "gemGrab");
+  const ranked = maps.findIndex(m=>m.mode === "masters");
+  const rest = maps.map((_,i)=>i).filter(i=>i !== gem && i !== ranked);
+  if (personal.length) rest.push(-1);
+  if (gem >= 0) {
+    const missing = maps[gem].fallbacks;
+    const replacements = (Number.isInteger(missing) ? missing : 0) + Number(!personal.length);
+    for (let i=0; i<replacements; i++) rest.push(gem);
+  }
+  const phase = state.phase ?? Math.floor(random()*20);
+  state.phase = (phase+1)%20;
+  let map;
+  if (phase === 19 && ranked >= 0) map = ranked;
+  else if ((phase % 2 === 0 || phase === 19) && gem >= 0) map = gem;
+  else if (rest.length) {
+    if (!state.rest?.length) state.rest = shuffled(rest,random);
+    map = state.rest.pop();
+  } else if (ranked >= 0) map = ranked;
+  else return null;
+  if (!state.hands[map]?.length) {
+    state.hands[map] = map < 0 ? personal.map(h => h.id) :
+      shuffled(maps[map].heroes.map(h => h.id), random);
+  }
+  const hand = state.hands[map];
+  if (hand.length > 1 && hand[0] === previous) [hand[0], hand[1]] = [hand[1], hand[0]];
+  const id = hand.shift();
+  return map < 0 ? {id} : {map, id};
 }
 
 let rotation;
 function choose(data, today, maps, personal, next) {
   const key = "bj.recommend:" + data.tag;
-  const signature = JSON.stringify([key, today, personal.map(h => h.id),
-    maps.map(m => [m.mode, m.map, m.start, m.heroes.map(h => h.id)])]);
+  const signature = JSON.stringify([3, key, today, personal.map(h => h.id),
+    maps.map(m => [m.mode, m.map, m.start, m.fallbacks, m.heroes.map(h => h.id)])]);
   if (rotation?.signature !== signature) {
     let last;
     try { last = JSON.parse(localStorage.getItem(key)); } catch {}
-    rotation = { signature, turns: [], index: 0, streak: 0 };
-    if (last?.signature === signature && last.current && Array.isArray(last.turns) &&
-        Number.isInteger(last.index) && last.index >= 0 && last.index <= Math.max(0, personal.length-1)) {
-      rotation = last;
-    }
+    rotation = last?.signature === signature && last.current && last.hands
+      ? last : { signature, hands: {} };
   }
   const state = rotation;
   if (!next && state.current) return state;
-  function draw(previous) {
-    if (personal.length && (!maps.length || state.streak === 3)) {
-      if (personal.length > 1 && personal[state.index].id === previous)
-        state.index = (state.index + 1) % personal.length;
-      const id = personal[state.index].id;
-      state.index = (state.index + 1) % personal.length;
-      state.streak = 0;
-      return { id };
-    }
-    if (!maps.length) return null;
-    if (!state.turns.length) state.turns = mapCycle(maps);
-    // Prefer a different portrait, swapping within this map's remaining hand.
-    const first = state.turns.shift();
-    if (first.id === previous) {
-      const other = state.turns.find(t => t.map === first.map && t.id !== previous);
-      if (other) [other.id, first.id] = [first.id, other.id];
-    }
-    state.streak = (state.streak + 1) % 4;
-    return first;
-  }
-  state.current = state.upcoming || draw();
-  state.upcoming = draw(state.current?.id);
+  state.current = state.upcoming || drawPick(maps, personal, state);
+  state.upcoming = drawPick(maps, personal, state, state.current?.id);
   try { localStorage.setItem(key, JSON.stringify(state)); } catch {}
   return state;
 }
@@ -96,7 +109,7 @@ export function dailyCard(data, today, heroName, link, next = false, paused = fa
   const {current:turn, upcoming} = choose(data, today, maps, personal, next);
   const pick = data.daily_pool.find(h => h.id === turn?.id);
   const map = maps[turn?.map];
-  const rotate = maps.length > 0 || personal.length > 1;
+  const rotate = personal.length + maps.reduce((n, m) => n + m.heroes.length, 0) > 1;
   const playback = rotate
     ? '<button type="button" id="heroPlayback" aria-label="' + (paused ? "播放推荐" : "暂停推荐") +
       '"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' +
@@ -116,7 +129,15 @@ export function dailyCard(data, today, heroName, link, next = false, paused = fa
       Number.isFinite(pick.power) && "等级 " + num(pick.power),
     ].filter(Boolean).join("<i></i>");
     let detail = '<small>' + reason + '</small>', motif = "", score = "";
-    if (map) {
+    if (map?.mode === "masters") {
+      const {low,high} = map.heroes.find(h=>h.id === pick.id);
+      detail = '<span class="pick-context"><span class="pick-mode">' + icon("medal") +
+        '大师 I 及以上</span><small>全模式排位</small></span>';
+      score = '<span class="pick-rate" data-tip-below data-tip-heading="本档胜率 ' +
+        pct(low) + ' – ' + pct(high) + '" data-tip="Brawl Planet · 截至 ' + esc(map.through) +
+        '">全局胜率 <b>TOP 10</b></span>';
+      motif = '<span class="pick-motif"></span>';
+    } else if (map) {
       const info = modeInfo(map.mode);
       const rate = pct(map.heroes.find(h => h.id === pick.id).rate);
       detail = '<span class="pick-context">' +

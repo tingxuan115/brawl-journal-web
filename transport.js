@@ -57,7 +57,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=225a172b66706231",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=e15c1bc4e50a50f6",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
@@ -168,7 +168,10 @@ export async function requestData(address,options={}){
   const u=new URL(address,"https://local.invalid/");
   const result=await operate(u.pathname.slice(1),Object.fromEntries(u.searchParams),options.body?JSON.parse(options.body):null);
   if (u.pathname === "/api/journal") {
-    if (result.daily_pool) result.map_picks ??= feed.overview.map_picks || [];
+    if (result.daily_pool) {
+      result.map_picks ??= feed.overview.map_picks || [];
+      result.ranked_picks ??= feed.overview.ranked_picks;
+    }
     // Private markers stay in memory. They are not part of a public data pack.
     result.noted = Object.keys(changes.notes || {}).filter(t => changes.notes[t]);
     result.bookmarks = Object.keys(changes.favorites || {}).filter(t => changes.favorites[t]);

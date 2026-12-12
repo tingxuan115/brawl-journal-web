@@ -6,11 +6,11 @@ async function init({tag, root, changes}) {
   server = root;
   python = await loadPyodide({indexURL:new URL("./runtime/",self.location).href});
   await python.loadPackage(["sqlite3","tzdata"]);
-  const zip = await fetch("./analysis.zip?v=225a172b66706231");
+  const zip = await fetch("./analysis.zip?v=e15c1bc4e50a50f6");
   if (!zip.ok) throw Error("分析模块加载失败");
   python.unpackArchive(await zip.arrayBuffer(),"zip",{extractDir:"/home/pyodide"});
   python.globals.set("player_tag",tag);
-  const source = await fetch("./browser.py?v=225a172b66706231");
+  const source = await fetch("./browser.py?v=e15c1bc4e50a50f6");
   await python.runPythonAsync(await source.text());
   python.globals.set("local_changes",JSON.stringify(changes));
   python.runPython("overlay_changes(json.loads(local_changes))");
