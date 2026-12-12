@@ -1,15 +1,15 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=0f0a45d4d18aaab6";
-import { dailyCard } from "./daily.js?v=0f0a45d4d18aaab6";
-import { requestData, deviceNotes } from "./transport.js?v=0f0a45d4d18aaab6";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=0f0a45d4d18aaab6";
+import { teamPage, matchRanking, caseName } from "./team.js?v=7d80eb92eedbafd0";
+import { dailyCard } from "./daily.js?v=7d80eb92eedbafd0";
+import { requestData, deviceNotes } from "./transport.js?v=7d80eb92eedbafd0";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=7d80eb92eedbafd0";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=0f0a45d4d18aaab6";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=0f0a45d4d18aaab6";
+} from "./combat.js?v=7d80eb92eedbafd0";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=7d80eb92eedbafd0";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -24,7 +24,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=0f0a45d4d18aaab6";
+} from "./routes.js?v=7d80eb92eedbafd0";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -67,7 +67,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=0f0a45d4d18aaab6")
+fetch("./media/catalog.json?v=7d80eb92eedbafd0")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -577,8 +577,9 @@ function modal(title, body) {
   ++detailId;
   $("dialog-title").textContent = title;
   $("dialog-content").innerHTML = body;
-  $("dialog-content").scrollTop = 0;
   if (!$("drawer").open) $("drawer").showModal();
+  // A closed dialog has no scroll box in WebKit.
+  $("dialog-content").scrollTop = 0;
 }
 function scope() {
   return [
@@ -2701,6 +2702,21 @@ function formEnd(removable) {
     '<span id="formerr" role="status"></span></div><small class="draft-status" role="status"></small></form>'
   );
 }
+// Activating any player's disclosure compares the whole field, including rivals.
+$("dialog-content").addEventListener("click", (event) => {
+  const summary = event.target.closest(".squad-player > details > summary");
+  if (!summary) return;
+  event.preventDefault();
+  const panel = event.currentTarget;
+  const expand = !summary.parentElement.open;
+  const top = summary.getBoundingClientRect().top;
+  for (const stats of panel.querySelectorAll(".squad-player > details"))
+    stats.open = expand;
+  // Keep the tapped row in place when the team above it changes height.
+  const shift = summary.getBoundingClientRect().top - top;
+  if (shift) panel.scrollTop += shift;
+});
+
 async function detail(id) {
   modal("单场复盘", blank("正在读取已归档对局…"));
   const serial = detailId;
@@ -2777,7 +2793,7 @@ async function detail(id) {
                 num(s.kills) +
                 " 击杀 · " +
                 num(s.deaths) +
-                " 阵亡</small><details><summary>表现</summary><small>输出 " +
+                ' 阵亡</small><details><summary aria-description="展开或收起全场所有人的表现">表现</summary><small>输出 ' +
                 num(s.damageDealt) +
                 "<br>承伤 " +
                 num(s.damageTaken) +

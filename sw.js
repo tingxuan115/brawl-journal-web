@@ -1,9 +1,9 @@
 // Version and shell files are set together by the Pages build.
 const prefix =
   "brawl-journal-shell:" + new URL(self.registration.scope).pathname + ":";
-const cacheName = prefix + "0f0a45d4d18aaab6";
-const assets = ["./pages.js?v=0f0a45d4d18aaab6", "./app.js?v=0f0a45d4d18aaab6", "./daily.js?v=0f0a45d4d18aaab6", "./transport.js?v=0f0a45d4d18aaab6", "./routes.js?v=0f0a45d4d18aaab6", "./charts.js?v=0f0a45d4d18aaab6", "./choices.js?v=0f0a45d4d18aaab6", "./combat.js?v=0f0a45d4d18aaab6", "./team.js?v=0f0a45d4d18aaab6", "./style.css?v=0f0a45d4d18aaab6", "./consumer.css?v=0f0a45d4d18aaab6", "./manifest.webmanifest?v=0f0a45d4d18aaab6", "./media/catalog.json?v=0f0a45d4d18aaab6", "./media/starr-drop-symbol-a999563bdd95e5e1.svg", "./media/starr-drop-tab-48-4293480ea9ac7ca5.png", "./media/starr-drop-touch-180-918b6646d776e493.png", "./media/starr-drop-app-192-ca10cd02a1245504.png", "./media/starr-drop-app-512-714ec10e8c51d1c8.png", "./favicon.ico", "./apple-touch-icon.png", "./apple-touch-icon-precomposed.png"];
-const shell = new URL("./index.html?v=0f0a45d4d18aaab6", self.registration.scope).href;
+const cacheName = prefix + "7d80eb92eedbafd0";
+const assets = ["./pages.js?v=7d80eb92eedbafd0", "./app.js?v=7d80eb92eedbafd0", "./daily.js?v=7d80eb92eedbafd0", "./transport.js?v=7d80eb92eedbafd0", "./routes.js?v=7d80eb92eedbafd0", "./charts.js?v=7d80eb92eedbafd0", "./choices.js?v=7d80eb92eedbafd0", "./combat.js?v=7d80eb92eedbafd0", "./team.js?v=7d80eb92eedbafd0", "./style.css?v=7d80eb92eedbafd0", "./consumer.css?v=7d80eb92eedbafd0", "./manifest.webmanifest?v=7d80eb92eedbafd0", "./media/catalog.json?v=7d80eb92eedbafd0", "./media/starr-drop-symbol-a999563bdd95e5e1.svg", "./media/starr-drop-tab-48-4293480ea9ac7ca5.png", "./media/starr-drop-touch-180-918b6646d776e493.png", "./media/starr-drop-app-192-ca10cd02a1245504.png", "./media/starr-drop-app-512-714ec10e8c51d1c8.png", "./favicon.ico", "./apple-touch-icon.png", "./apple-touch-icon-precomposed.png"];
+const shell = new URL("./index.html?v=7d80eb92eedbafd0", self.registration.scope).href;
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
