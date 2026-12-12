@@ -1,8 +1,33 @@
-import { esc, icon, num, pct } from "./charts.js?v=e8564f6b5c6729c4";
-import { mapLabel } from "./map-names.js?v=e8564f6b5c6729c4";
+import { esc, icon, num, pct } from "./charts.js?v=cfbf67f3ba88a66e";
+import { mapLabel } from "./map-names.js?v=cfbf67f3ba88a66e";
 
 // Date strings are Beijing civil dates, so this also works off-line across midnight.
 const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);
+
+// The feed can outlive a rolling boundary. Apply only expired aggregate
+// changes and keep the link anchored to the sample currently displayed.
+export const lineupRanks = [
+  ["frequent_ally","allies","最常遇到"], ["frequent_opponent","enemies","最常遇到"],
+  ["highest_ally","allies","我方胜率最高"], ["highest_opponent","enemies","我方胜率最高"],
+  ["lowest_ally","allies","我方胜率最低"], ["lowest_opponent","enemies","我方胜率最低"],
+];
+export function recentTopics(tiles, now = Date.now()) {
+  const samples = {asof:tiles.topic_asof, next:Infinity};
+  if (!tiles.topic_asof) return samples;
+  for (const key of ["frequent_hero","frequent_map",...lineupRanks.map(([key])=>key)]) {
+    samples[key] = tiles[key];
+    for (const [at, value] of tiles.topic_changes?.[key] || []) {
+      const boundary = Date.parse(at);
+      if (boundary > now) {
+        samples.next = Math.min(samples.next, boundary);
+        break;
+      }
+      samples[key] = value;
+      if (at > samples.asof) samples.asof = at;
+    }
+  }
+  return samples;
+}
 
 export function dailyOrder(pool, today) {
   const available = pool.filter(h => /^\d+$/.test(h.id) && (!h.last || h.last < today));

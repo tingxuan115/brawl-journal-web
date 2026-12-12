@@ -59,6 +59,7 @@ export const localKeys = [
 ];
 export function cleanRoute(values) {
   const q = { ...values };
+  if (!["24h","168h"].includes(q.period)) delete q.asof;
   if (q.view === "practice" || q.view === "insights") q.view = "analysis";
   q.view = Object.hasOwn(pages, q.view) ? q.view : "overview";
   if (["overview", "analysis", "profile"].includes(q.view)) {
@@ -115,7 +116,7 @@ export function drill(current, updates) {
   const target = updates.view || current.view;
   const cross = section(target) !== section(current.view);
   const base = cross
-    ? { period: current.period, queue: current.queue, tz: current.tz }
+    ? { period: current.period, asof: current.asof, queue: current.queue, tz: current.tz }
     : current;
   const next = {
     ...base,

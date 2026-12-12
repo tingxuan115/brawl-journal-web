@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=e8564f6b5c6729c4") format("woff2");
+  src:url("./media/barlow-800.woff2?v=cfbf67f3ba88a66e") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=e8564f6b5c6729c4") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=cfbf67f3ba88a66e") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -149,8 +149,38 @@
 .hero-gallery .tile-image {border-radius:18%;overflow:hidden}
 .tile-image img, .collection img, .squad .portrait {background:var(--subtle)}
 .tile-image img {transition:opacity .16s}
+.hub-tile.topic-tile {grid-template-columns:minmax(0,1fr)}
 .topic-tile .topic-index {border-bottom:1px solid var(--line);margin-bottom:0}
 .topic-tile .topic-index > span:last-child {margin-left:auto}
+.topic-tile.topic-person[data-side="allies"] {--illustration: #4ac9ad}
+.topic-person[data-side="allies"] .tile-context {color:var(--mint-ink)}
+.topic-person[data-side="enemies"] .tile-context {color:#a1442e}
+:root[data-dark=true] .topic-person[data-side="enemies"] .tile-context {color:#ffa892}
+.topic-person:has(#swapLineup) .topic-index {padding-right:34px}
+.topic-criterion {
+  font-size:12px;color:var(--secondary);line-height:1.25;
+  margin-top:4px;margin-bottom:auto;align-self:flex-start;
+}
+.topic-person .topic-detail .hub-reading {margin-bottom:0}
+#swapLineup {
+  position:absolute;right:clamp(2px,1vw,14px);top:clamp(4px,1.5vw,16px);width:40px;height:40px;z-index:1;
+  display:grid;place-items:center;border-radius:9px;color:var(--secondary);
+}
+#swapLineup .icon {width:15px;height:15px}
+.topic-detail .hub-tile-foot > small {font-variant-numeric:tabular-nums}
+@media(max-width:780px) {
+  #swapLineup {top:0;right:1px}
+  .topic-criterion {font-size:11px;margin-top:2px}
+  .topic-person .hub-tile-foot {margin-top:0}
+}
+@container (max-width:420px) {
+  .topic-person .topic-criterion {margin-top:2px;font-size:11px}
+  .topic-person .topic-detail .hub-reading {margin-top:7px}
+  .topic-person .topic-detail .hub-tile-foot {margin-top:2px}
+}
+@media(max-width:360px) {
+  .topic-person:has(#swapLineup) .hub-tile-title .icon {display:none}
+}
 .topic-detail .hub-reading {align-self:start;line-height:1.1}
 .topic-tile .hub-tile-foot {gap:4px}
 .topic-tile .tile-context {font-size:14px}
@@ -224,6 +254,8 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
   .topic-tile .hub-tile-foot small {font-size:11px}
 }
 @media(max-width:340px) {
+  .topic-person .topic-detail .hub-reading {margin-top:2px}
+  .topic-person .topic-criterion {margin-top:0}
   .hub-tile.metric-elo .hub-reading strong {font-size:25px}
   .career .statgrid strong {font-size:18px}
   .career .statgrid > div {padding-left:6px}

@@ -1,18 +1,18 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=e8564f6b5c6729c4";
-import { shareDialog, shareModel } from "./souvenir.js?v=e8564f6b5c6729c4";
-import { teamPage, matchRanking, caseName } from "./team.js?v=e8564f6b5c6729c4";
-import { dailyCard } from "./daily.js?v=e8564f6b5c6729c4";
-import { mapLabel } from "./map-names.js?v=e8564f6b5c6729c4";
-import { requestData, deviceNotes } from "./transport.js?v=e8564f6b5c6729c4";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=e8564f6b5c6729c4";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=cfbf67f3ba88a66e";
+import { shareDialog, shareModel } from "./souvenir.js?v=cfbf67f3ba88a66e";
+import { teamPage, matchRanking, caseName } from "./team.js?v=cfbf67f3ba88a66e";
+import { dailyCard, lineupRanks, recentTopics } from "./daily.js?v=cfbf67f3ba88a66e";
+import { mapLabel } from "./map-names.js?v=cfbf67f3ba88a66e";
+import { requestData, deviceNotes } from "./transport.js?v=cfbf67f3ba88a66e";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=cfbf67f3ba88a66e";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=e8564f6b5c6729c4";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=e8564f6b5c6729c4";
+} from "./combat.js?v=cfbf67f3ba88a66e";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=cfbf67f3ba88a66e";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -27,7 +27,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=e8564f6b5c6729c4";
+} from "./routes.js?v=cfbf67f3ba88a66e";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -94,7 +94,7 @@ const chartObservers = new Map(),
   chartInputs = new WeakMap(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=e8564f6b5c6729c4")
+fetch("./media/catalog.json?v=cfbf67f3ba88a66e")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -615,13 +615,7 @@ function scope() {
     q.mode && mode(q.mode),
     mapLabel(q.map, q.mode),
     q.brawler && hero(q.brawler),
-    q.period === "all"
-      ? "全部历史"
-      : q.period === "custom"
-        ? q.from + " 至 " + q.to
-        : q.period === "season"
-          ? "本赛季"
-          : "近 " + q.period + " 天",
+    q.period === "custom" ? q.from + " 至 " + q.to : periodName(),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -637,6 +631,7 @@ function filterSheet() {
     "筛选",
     '<form id="sheetFilters"><div class="formgrid">' +
       field("时间", "period", [
+        ...(["24h","168h"].includes(q.period) ? [[q.period,periodName()]] : []),
         ["7", "近一周"],
         ["30", "近一月"],
         ["90", "近三月"],
@@ -749,7 +744,8 @@ function filters() {
   );
 }
 function periodName() {
-  return { all: "全部历史", season: "本赛季", custom: "自选日期" }[q.period] || "近" + q.period + "天";
+  return { all: "全部历史", season: "本赛季", custom: "自选日期",
+    "24h":"过去 24 小时", "168h":"过去 168 小时" }[q.period] || "近" + q.period + "天";
 }
 function coveredDates(dates) {
   if (!dates?.length) return "";
@@ -2127,6 +2123,10 @@ function analysisTile({
   range = [],
   rangeChange = null,
   detailParams,
+  side = "",
+  rank = "",
+  criterion = "",
+  nextLabel = "",
 }) {
   const head =
     '<span class="hub-tile-title">' +
@@ -2175,10 +2175,14 @@ function analysisTile({
     );
   }
   if (detailParams) {
-    return '<div class="hub-tile topic-tile topic-' + symbol + '">' +
-      link(head + '<span aria-hidden="true">›</span>', params, "topic-index") +
+    const swap = nextLabel ? '<button id="swapLineup" type="button" aria-label="切换到' +
+      e(nextLabel) + '">' + icon("refresh") + '</button>' : "";
+    return '<div class="hub-tile topic-tile topic-' + symbol + '"' +
+      (side ? ' data-side="' + side + '" data-rank="' + rank + '"' : "") + '>' +
+      link(head + '<span aria-hidden="true">' + (swap ? "" : "›") + '</span>', params, "topic-index") + swap +
       link('<span class="topic-figure" aria-hidden="true">' + portrait + '</span>' +
-        reading + foot, detailParams, "topic-detail") + "</div>";
+        reading + (criterion ? '<span class="topic-criterion">' + criterion + '</span>' : '') +
+        foot, detailParams, "topic-detail") + "</div>";
   }
   return link(
     head + (portrait ? '<span class="topic-figure" aria-hidden="true">' + portrait + '</span>' : "") +
@@ -2198,15 +2202,81 @@ function analysisSection(title, tiles, note = "", extra = "") {
     "</div>" + extra + "</section>"
   );
 }
-function performanceReading(sample, name) {
+function performanceReading(sample, name, hours) {
   return sample
     ? {
         value: num(sample.rate),
         unit: "%",
         note: name,
-        basis: sample.w + " 胜 / " + sample.n + " 局",
+        basis: hours + "h · " + sample.w + " 胜 / " + sample.n + " 局",
       }
-    : { value: "—", note: "暂无排行" };
+    : { value: "—", note: "暂无对局", basis: "过去 " + hours + " 小时" };
+}
+let lineupRank = "frequent_ally", lineupTimer, topicExpiry;
+function lineupOrder(topics) {
+  const options = lineupRanks.filter(([key])=>topics[key]);
+  const index = Math.max(0,options.findIndex(([key])=>key===lineupRank));
+  return [options[index], options.length>1 ? options[(index+1)%options.length] : null];
+}
+function lineupTopic(topics) {
+  const [current,next] = lineupOrder(topics);
+  const [rank,side,criterion] = current || [];
+  const pick = topics[rank];
+  const role = key => key==="allies" ? "队友" : "对手";
+  return {
+    title:"阵容分析", params:{view:"matchups"}, symbol:"person", side, rank, criterion,
+    nextLabel:next ? role(next[1])+" · "+next[2] : "",
+    detailParams: pick && {view:"battles", [side]:pick.hero, period:"168h", asof:topics.asof, eligible:"1"},
+    ...performanceReading(pick,role(side) + " · " + heroName(pick?.name, pick?.hero),168),
+    portrait: pick ? art(pick.hero, "", "tile-portrait") : "",
+  };
+}
+function swapLineup() {
+  const tile = $("swapLineup")?.closest(".topic-person");
+  if (!tile || view !== "analysis" || !D) return;
+  const topics = recentTopics(D.analysis_tiles);
+  const [,next] = lineupOrder(topics);
+  if (!next) return render(true);
+  lineupRank = next[0];
+  const template = document.createElement("template");
+  template.innerHTML = analysisTile(lineupTopic(topics));
+  reconcile(tile, template.content.firstElementChild);
+  cardSignatures.delete(tile.closest(".analysis-section"));
+  if (!systemMotion.matches) {
+    tile.querySelectorAll(".topic-detail > span").forEach(el=>el.animate(
+      [{opacity:0.5,translate:"0 5px"},{opacity:1,translate:"0 0"}],
+      {duration:210,easing:"ease-out"}));
+  }
+  scheduleTopics();
+}
+function scheduleTopics() {
+  clearTimeout(lineupTimer);
+  clearTimeout(topicExpiry);
+  if (view !== "analysis" || !D?.analysis_tiles) return;
+  const topics = recentTopics(D.analysis_tiles);
+  if (Number.isFinite(topics.next)) {
+    topicExpiry = setTimeout(()=>{
+      if (view === "analysis" && D && paintedRoute === location.search) render(true);
+    }, Math.max(0,topics.next-Date.now()+5));
+  }
+  const tile = $("swapLineup")?.closest(".topic-person");
+  if (!tile) return;
+  const [,next] = lineupOrder(topics);
+  const other = next && topics[next[0]];
+  if (other && media.has(String(other.hero))) {
+    const img = new Image();
+    img.src = "./media/" + other.hero + ".webp";
+  }
+  if (systemMotion.matches) return;
+  lineupTimer = setTimeout(()=>{
+    if (view !== "analysis" || !tile.isConnected || !D) return;
+    const bounds = tile.getBoundingClientRect();
+    const busy = document.hidden || document.querySelector("dialog[open]") ||
+      tile.querySelector(".topic-detail:is(:active,:focus-visible)") ||
+      (matchMedia("(hover:hover)").matches && tile.querySelector(".topic-detail:hover"));
+    if (!busy && bounds.bottom > 0 && bounds.top < innerHeight) swapLineup();
+    else scheduleTopics();
+  },3000);
 }
 function spotlightCard(pair) {
   if (!pair) return recentCard();
@@ -2231,10 +2301,8 @@ function analysisHome() {
   const window = win.length ? a.win.window : null,
     winValue = window ? win.at(-1).value : s.rate;
   const period = periodName();
-  // Older stored summaries retain their original sample until the next refresh.
-  const best = a.frequent_hero ?? a.best_hero;
-  const map = a.frequent_map ?? a.best_map;
-  const opponent = a.frequent_opponent ?? a.hard_matchup;
+  const topics = recentTopics(a);
+  const best = topics.frequent_hero, map = topics.frequent_map;
   const trends = analysisSection(
     "竞技趋势",
     [
@@ -2295,26 +2363,19 @@ function analysisHome() {
         title: "英雄表现",
         params: { view: "heroes" },
         symbol: "pool",
-        detailParams: best && { view: "heroes", brawler: best.brawler },
-        ...performanceReading(best, "我用" + heroName(best?.brawler_name, best?.brawler)),
+        detailParams: best && { view: "heroes", brawler: best.brawler, period:"24h", asof:topics.asof },
+        ...performanceReading(best, "我用" + heroName(best?.brawler_name, best?.brawler),24),
         portrait: best ? art(best.brawler, "", "tile-portrait") : "",
       },
       {
         title: "地图与模式",
         params: { view: "maps" },
         symbol: "analysis",
-        detailParams: map && { view: "battles", mode: map.mode, map: map.map, eligible: "1" },
+        detailParams: map && { view: "battles", mode: map.mode, map: map.map, eligible: "1",period:"24h",asof:topics.asof },
         portrait: map ? modeArt(map.mode, "topic-mode") : "",
-        ...performanceReading(map, mapLabel(map?.map, map?.mode)),
+        ...performanceReading(map, mapLabel(map?.map, map?.mode),24),
       },
-      {
-        title: "阵容分析",
-        params: { view: "matchups" },
-        symbol: "person",
-        detailParams: opponent && { view: "battles", enemies: opponent.hero, eligible: "1" },
-        ...performanceReading(opponent, "面对" + heroName(opponent?.name, opponent?.hero)),
-        portrait: opponent ? art(opponent.hero, "", "tile-portrait") : "",
-      },
+      lineupTopic(topics),
       {
         title: "团队贡献",
         params: { view: "team", team_window: "100" },
@@ -3236,7 +3297,11 @@ function setHidden(el, hidden) {
 }
 function showRange(dates) {
   const range = $("rangeCoverage");
-  const coverage = coveredDates(dates);
+  let coverage = coveredDates(dates);
+  const end = Date.parse(q.asof);
+  if (Number.isFinite(end) && ["24h","168h"].includes(q.period)) {
+    coverage = date(end-parseInt(q.period)*3600000,true)+" – "+date(end,true);
+  }
   setHidden(range, view === "profile");
   setText(range, view === "profile" ? "" : periodName() + (coverage ? " · " + coverage : ""));
 }
@@ -3396,6 +3461,7 @@ function render(quiet = false) {
   bindCharts();
   finishVisuals(quiet);
   scheduleHero();
+  scheduleTopics();
 }
 const SUMMARY_TAG = "#8RGR8UJP";
 function summaryKey() {
@@ -3747,6 +3813,9 @@ document.addEventListener("click", (ev) => {
     return;
   }
   switch (el.id) {
+    case "swapLineup":
+      swapLineup();
+      break;
     case "spotlight": {
       const pair = D.analysis_tiles.spotlight;
       openComparison([pair], replayUI, 0, {defeat:pair.loss,victory:pair.win});
