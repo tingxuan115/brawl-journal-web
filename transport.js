@@ -52,7 +52,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=a7ca9cca7b295dca",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=d5cd1d015f81f66f",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
@@ -72,7 +72,8 @@ async function operate(route,query,body){
     if(summary && feed.overview?.cup_periods?.day){
       // The overview already carries the daily totals used by the state detail page.
       const days=feed.overview.cup_periods.day.slice(-7);
-      return {...summary,cup_periods:{day:days},published:feed.published};
+      // The roster is shared across periods, so the publisher includes it only once.
+      return {...summary,daily_pool:feed.overview.daily_pool,cup_periods:{day:days},published:feed.published};
     }
   }
   await start();

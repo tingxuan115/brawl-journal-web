@@ -1,12 +1,12 @@
-import { esc as e, num, pct } from "./charts.js?v=a7ca9cca7b295dca";
-import { choiceField } from "./choices.js?v=a7ca9cca7b295dca";
+import { esc as e, num, pct, objectiveName, signed } from "./charts.js?v=d5cd1d015f81f66f";
+import { choiceField } from "./choices.js?v=d5cd1d015f81f66f";
 
 const rankNames = { 1: "第一", 2: "第二", 3: "第三", tie: "并列" };
 const seriesNames = {
   win: "胜率",
   star: "明星率",
-  first_loss: "败局队内第一率",
-  first: "队内第一率",
+  first_loss: "败局队内第一率（估算）",
+  first: "队内第一率（估算）",
 };
 const caseNames = {
   star: "我获得乱斗明星",
@@ -182,7 +182,7 @@ export function teamPage(
       " 场 3v3 · " +
       group +
       "</p>" +
-      '<div class="team-kpis"><div><small>队内第一率</small><strong>' +
+      '<div class="team-kpis"><div><small>估算队内第一率</small><strong>' +
       pct(s.first.rate) +
       "</strong>" +
       jump(fraction(s.first) + " ›", "first") +
@@ -218,13 +218,7 @@ export function teamPage(
             '<p class="caption">' +
             e(mode(o.mode)) +
             " · " +
-            e(
-              {
-                hotZoneTime: "占区记录",
-                gemsHeld: "最终持有宝石",
-                goalsScored: "进球",
-              }[o.kind] || o.kind,
-            ) +
+            objectiveName(o.kind) +
             "占比 " +
             pct(o.mean) +
             "（" +
@@ -407,14 +401,16 @@ export function matchRanking(players, heroName) {
   const mine = players.find((p) => p.side === "我");
   if (!mine) return "";
   return (
-    '<details class="match-estimate"><summary>我在队内' +
+    '<details class="match-estimate"><summary>队内估算 · 我排' +
     (mine.team_tie ? "并列" : "") +
     "第 " +
     mine.team_rank +
     ' 名</summary>' +
-    (mine.model === "gemsHeld"
-      ? '<p class="caption">最终持有宝石 ' + num(mine.objective_value) + ' 颗</p>'
-      : "") +
+    '<p class="caption">基础分 ' + num(mine.base_score) +
+    (mine.model !== "base" ? " · " + objectiveName(mine.model) + " " +
+      num(mine.objective_value) + (mine.model === "gemsHeld" ? " 颗" : "") +
+      " · 模式修正 " + signed(mine.score - mine.base_score)
+      : " · 本场未计模式修正") + "</p>" +
     '<div class="estimate-table"><div><b>全场</b><b>英雄</b><b>队内</b><b>评分</b></div>' +
     players
       .map(

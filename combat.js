@@ -1,5 +1,5 @@
-import { esc as e, num, pct, signed } from "./charts.js?v=a7ca9cca7b295dca";
-import { choiceField } from "./choices.js?v=a7ca9cca7b295dca";
+import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=d5cd1d015f81f66f";
+import { choiceField } from "./choices.js?v=d5cd1d015f81f66f";
 
 export const roleNames = {
   Assassin: "刺客",
@@ -16,12 +16,6 @@ const labels = {
   damage_dealt: "输出伤害",
   damage_taken: "承受伤害",
   healing: "治疗",
-};
-const objectiveNames = {
-  gemsHeld: "持有宝石",
-  hotZoneTime: "占区时间",
-  goalsScored: "进球",
-  damageToSafe: "金库伤害",
 };
 const compact = (value) =>
   value == null
@@ -62,7 +56,7 @@ export function combatSummary(combat, unit, role, modeName) {
             '<div class="combat-row"><span>' +
             e(modeName(o.mode)) +
             " · " +
-            e(objectiveNames[o.metric] || o.metric) +
+            objectiveName(o.metric) +
             "<small>场均 · " +
             o.n +
             " 场" +

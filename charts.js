@@ -16,7 +16,19 @@ export const cupChange = (value) =>
   Number.isFinite(value) ? (value === 0 ? "+0" : signed(value)) + "杯" : "—";
 export function battleCupChange(battle) {
   const isTrophy = battle.queue ? battle.queue === "trophy" : battle.kind === "ranked";
-  return isTrophy ? cupChange(battle.trophy_change ?? (battle.result === "defeat" ? 0 : null)) : "—";
+  return isTrophy ? cupChange(battle.trophy_change) : "—";
+}
+const objectiveNames = {
+  gemsHeld: "最终持有宝石",
+  hotZoneTime: "占区时间",
+  goals: "进球",
+  goalsScored: "进球",
+  damageToSafe: "金库伤害",
+  safeDamage: "金库伤害",
+  bountyStars: "赏金星数",
+};
+export function objectiveName(kind) {
+  return Object.hasOwn(objectiveNames, kind) ? objectiveNames[kind] : "模式目标";
 }
 export const icons = {
   home: "M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10",
@@ -153,16 +165,23 @@ export function periodBars(buckets, cadence, compact = false) {
     '<div class="period-frame">' + axis(gameStep, false) +
     '<div class="period-scroll">' + columns + '</div>' + axis(cupStep, true) + '</div></div>';
 }
+let shadeId = 0;
 export function chart(
   node,
   { points, kind, formatDate, unit, inspect, interactive = true },
 ) {
   const plot = node.querySelector(".trend-plot");
   const rate = kind === "winrate";
+  const shade = "plot-shade-" + (++shadeId);
   plot.style.color = `var(--${kind})`;
   plot.innerHTML = `
     <text visibility="hidden"></text>
     <g class="chart-axes" fill="var(--muted)"></g>
+    <defs><linearGradient id="${shade}" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="currentColor" stop-opacity=".19"/>
+      <stop offset="100%" stop-color="currentColor" stop-opacity=".01"/>
+    </linearGradient></defs>
+    <path class="chart-area" fill="url(#${shade})"/>
     <path class="chart-series" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
     <g class="chart-dots" fill="currentColor"></g>
     <line class="chart-cursor" stroke="var(--muted)" visibility="hidden"/>
@@ -173,6 +192,7 @@ export function chart(
   const probe = plot.querySelector("text");
   const axes = plot.querySelector(".chart-axes");
   const series = plot.querySelector(".chart-series");
+  const area = plot.querySelector(".chart-area");
   const dots = plot.querySelector(".chart-dots");
   const cursor = plot.querySelector(".chart-cursor");
   const point = plot.querySelector(".chart-point");
@@ -227,6 +247,11 @@ export function chart(
     const starts = points.map((p, i) => i === 0 || p.gap ||
       p.season !== points[i - 1].season || (!rate && xs[i] - xs[i - 1] > 129600000));
     series.setAttribute("d", coords.map(([x, y], i) => `${starts[i] ? "M" : "L"}${x} ${y}`).join(" "));
+    // Keep the same breaks as the line, including seasons and missing data.
+    area.setAttribute("d", coords.map(([x, y], i) =>
+      (starts[i] ? `M${x} ${bottom}` : "") + `L${x} ${y}` +
+      (starts[i + 1] || i === coords.length - 1 ? `L${x} ${bottom}Z` : "")
+    ).join(" "));
     dots.innerHTML = coords.map(([x, y], i) =>
       starts[i] && (i === coords.length - 1 || starts[i + 1]) ? `<circle cx="${x}" cy="${y}" r="2"/>` : ""
     ).join("");

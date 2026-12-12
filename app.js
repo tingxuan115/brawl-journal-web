@@ -1,14 +1,15 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=a7ca9cca7b295dca";
-import { requestData, deviceNotes } from "./transport.js?v=a7ca9cca7b295dca";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=a7ca9cca7b295dca";
+import { teamPage, matchRanking, caseName } from "./team.js?v=d5cd1d015f81f66f";
+import { dailyCard } from "./daily.js?v=d5cd1d015f81f66f";
+import { requestData, deviceNotes } from "./transport.js?v=d5cd1d015f81f66f";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=d5cd1d015f81f66f";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=a7ca9cca7b295dca";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=a7ca9cca7b295dca";
+} from "./combat.js?v=d5cd1d015f81f66f";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=d5cd1d015f81f66f";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -23,7 +24,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=a7ca9cca7b295dca";
+} from "./routes.js?v=d5cd1d015f81f66f";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -61,7 +62,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=a7ca9cca7b295dca")
+fetch("./media/catalog.json?v=d5cd1d015f81f66f")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -381,7 +382,7 @@ let q,
   heroScope = "all",
   sortHero = "games",
   mapSort = "games",
-  minN = 0,
+  matchupSort = "games",
   heatType = "map",
   activity = "games",
   cadence = "day";
@@ -998,21 +999,41 @@ function growthPair() {
     '</small></a>' +
     '<div class="growth-tile today-play"><div class="metric-title">' +
     icon("time") +
-    '<b>今日游玩</b></div><strong class="large">' +
+    '<b>今日对战</b></div><strong class="large">' +
     value +
     (unit ? ' <span class="play-unit">' + unit + "</span>" : "") +
     "</strong><small>" +
-    num(play?.games) +
-    " 局对战</small></div></div>"
+    (play?.timed < play?.games
+      ? num(play.timed) + "/" + num(play.games) + " 局计时"
+      : num(play?.games) + " 局对战") +
+    "</small></div></div>"
   );
+}
+function formRibbon(outcomes) {
+  if (!outcomes) return "";
+  const labels = { W: "胜", L: "负", D: "平", "?": "未计" };
+  const marks = [...outcomes].map(k => '<i class="mark-' +
+    (k === "?" ? "unknown" : e(k)) + '"></i>').join("");
+  return '<span class="form-ribbon" role="img" aria-label="从早到晚，' +
+    [...outcomes].map(k => labels[k]).join("、") + '">' + marks + '</span>';
+}
+function lastTwenty(roll) {
+  const recent = roll.recent?.slice(-20);
+  if (!recent?.length) return "";
+  const strip = recent.map(m => m.result === "victory" ? "W" : m.result === "defeat" ? "L" : "D").join("");
+  const results = sessionResults({
+    w: recent.filter(m => m.result === "victory").length,
+    l: recent.filter(m => m.result === "defeat").length,
+    d: recent.filter(m => m.result === "draw").length,
+  });
+  return link('<span>最近 ' + recent.length + ' 局<b>' + results + '</b>' + icon("arrow") +
+    '</span>' + formRibbon(strip), { view: "battles", period: "all", eligible: "1",
+      since: recent[0].t, until: recent.at(-1).t }, "short-form");
 }
 function homePerformance() {
   const s = D.summary,
     r = D.roll,
     last = r.last;
-  const baseline = r.baseline ?? (last && s.n === r.total && s.n <= 1000
-    ? { n: s.n, delta: last.value - s.rate } : null);
-  const diff = baseline ? Math.round(baseline.delta * 10) / 10 : null;
   const value = last ? last.value : s.rate;
   const label = last ? "最近 100 局胜率" : periodName() + "胜率";
   const progress = Math.min(100, r.total);
@@ -1035,12 +1056,9 @@ function homePerformance() {
     "</strong>" +
     (value != null ? "<span>%</span>" : "") +
     "</div>" +
-    (last && Number.isFinite(diff)
-      ? '<span class="window-change baseline-change" data-tip="近 ' + num(baseline.n) +
-        ' 场胜率 ' + pct(baseline.rate ?? s.rate) + '"><strong class="' + changeTone(diff) + '">' +
-        signed(diff) + ' 个百分点</strong></span>' : "") +
+    (last ? windowChange(last, r.size) : "") +
     "</div>" +
-    spark +
+    spark + (last ? lastTwenty(r) : "") +
     "</section>"
   );
 }
@@ -1070,11 +1088,66 @@ function sessionFacts(s) {
   return (
     num(s.games) +
     " 局" +
-    (s.duration > 0 ? " · " + duration.value + " " + duration.unit : "")
+    (s.duration > 0 ? " · " + duration.value + duration.unit : "") +
+    (s.duration_n > 0 && s.duration_n < s.games ? "（" + s.duration_n + "局计时）" : "")
   );
 }
 function sessionLink(s) {
   return { view: "battles", session: s.id, session_page: "", page: "" };
+}
+function reviewButton(s) {
+  if (!s?.review?.matches?.length) return "";
+  const { brawler, name, matches } = s.review;
+  return '<button class="review-open" type="button">' + art(brawler, "") +
+    '<span><b>同图胜负对照</b><small>' + e(heroName(name, brawler)) +
+    " · " + e(s.review.map) + " · " + matches.length + ' 局</small></span>' + icon("arrow") + '</button>';
+}
+
+// All choices are part of the latest summary. Only opening a full match needs the archive.
+function openReview(s) {
+  const group = s?.review;
+  if (!group) return;
+  const { brawler, name, map, matches } = group;
+  const picks = { defeat: [], victory: [] };
+  matches.forEach((m, i) => picks[m.result].push(i));
+  if (!picks.defeat.length || !picks.victory.length) return;
+  const selectMatch = (result, label) => {
+    const options = picks[result].map(i =>
+      '<option value="' + i + '">' + e(date(matches[i].played_at, true)) + '</option>'
+    ).join("");
+    return '<label class="' + result + '">' + label + ' · ' + picks[result].length +
+      ' 局<select id="review-' + result + '" aria-label="选择' + label + '">' + options + '</select></label>';
+  };
+  modal("同图胜负对照",
+    '<div class="review-head">' + art(brawler, heroName(name, brawler)) +
+    '<div><b>' + e(heroName(name, brawler)) + ' · ' + e(map) + '</b><small>' +
+    e(mode(group.mode)) + ' · ' + e(queueLabel(group.queue)) + '</small></div></div>' +
+    '<div class="review-select">' + selectMatch("defeat", "败局") + selectMatch("victory", "胜局") +
+    '</div><div id="review-values" aria-live="polite"></div>');
+  function compare() {
+    const loss = matches[+$("review-defeat").value];
+    const win = matches[+$("review-victory").value];
+    const row = (label, a, b, format = num) => {
+      const max = Math.max(a, b);
+      const bar = v => format === num && v >= 0 && max > 0 && a != null && b != null
+        ? '<i style="width:' + (100 * v / max) + '%"></i>' : "";
+      return '<div><strong>' + format(a) + bar(a) + '</strong><span>' + label +
+        '</span><strong>' + format(b) + bar(b) + '</strong></div>';
+    };
+    const kind = loss.objective?.type || win.objective?.type;
+    const metric = (m) => m.objective?.type === kind ? m.objective.value : null;
+    const open = (m, title) => '<button type="button" class="match btn" data-id="' +
+      e(m.played_at) + '">' + title + ' ›</button>';
+    $("review-values").innerHTML = '<div class="review-metrics">' +
+      row("击杀", loss.kills, win.kills) + row("阵亡", loss.deaths, win.deaths) +
+      row("输出伤害", loss.damage_dealt, win.damage_dealt) +
+      (kind ? row(objectiveName(kind), metric(loss), metric(win)) : "") +
+      row("时长", loss.duration, win.duration, fmtDuration) +
+      (group.queue === "trophy" ? row("杯变", loss.trophy_change, win.trophy_change, cupChange) : "") +
+      '</div><div class="review-actions">' + open(loss, "复盘败局") + open(win, "复盘胜局") + '</div>';
+  }
+  $("review-defeat").onchange = $("review-victory").onchange = compare;
+  compare();
 }
 function sessionAvatar(s) {
   // The session summary already sorts by appearances, then by most recent use.
@@ -1131,9 +1204,16 @@ function scoreboardHero(hero) {
   const name = heroName(hero.name, hero.id);
   return '<figure class="cover-brawler" data-id="' + id + '">' +
     '<img class="scoreboard-hero" src="./media/model-' + id + '.webp" alt="最近一场使用的英雄 · ' +
-    e(name) + '" loading="eager" fetchpriority="high" draggable="false"></figure>';
+    e(name) + '" loading="eager" fetchpriority="high" draggable="false">' +
+    '<figcaption><span>上场</span> ' + e(name) + '</figcaption></figure>';
 }
 document.addEventListener("error", ({ target }) => {
+  if (target.matches?.("img[data-model]")) {
+    const id = target.dataset.model;
+    delete target.dataset.model;
+    target.src = "./media/" + id + ".webp";
+    return;
+  }
   if (target.matches?.("img[data-face-id]") && target.getAttribute("src").endsWith(".svg")) {
     target.src = "./media/" + target.dataset.faceId + ".webp";
     return;
@@ -1172,20 +1252,21 @@ async function lastLocalBrawler(data, signal) {
   }
   return battle?.brawler_id ? { id: battle.brawler_id, name: battle.brawler_name } : null;
 }
-function overview() {
+function recentCard() {
   const s = D.sessions?.[0];
   const activity = s?.mode
     ? [mode(s.mode), s.map].filter(Boolean).join(" · ")
-    : "游戏活动";
+    : s ? sessionTime(s, true) : "";
   const recent = s
     ? link(
         sessionAvatar(s) +
           '<span class="row-body"><b>' +
           e(activity) +
           "</b><small>" +
-          e(date(s.start, true)) +
-          " · " +
-          e(sessionFacts(s)) +
+          e(s.mode ? date(s.start, true) : date(s.start, true).slice(0, 5)) +
+          " · " + s.games + " 局</small><small>" +
+          (s.duration ? (s.duration_n < s.games ? s.duration_n + " 局计时 " : "实战 ") +
+            fmtDuration(s.duration) : "时长未提供") +
           '</small></span><span class="row-tail">' +
           sessionTrophy(s) +
           "<small>" +
@@ -1195,26 +1276,31 @@ function overview() {
         "session-entry",
       )
     : caption("当前日期范围没有记录");
-  return (
-    '<section class="home-current scoreboard full" aria-labelledby="homeCurrentTitle"><div class="home-heading">' +
-    '<h2 id="homeCurrentTitle">当前状态</h2></div>' +
-    scoreboardHero(D.last_played_brawler) +
-    growthPair() +
-    '</section><section class="home-history full" aria-labelledby="homeHistoryTitle"><div class="history-toolbar">' +
-    '<h2 id="homeHistoryTitle">近期表现</h2>' +
-    '<div id="homePeriod" class="home-period" role="group" aria-label="近期表现的时间范围">' +
-    periodButtons() +
-    '</div></div><div class="history-panels">' +
-    homePerformance() +
-    '<div class="history-aside"><section class="recent-session"><div class="home-heading"><h2>最近一次游戏</h2>' +
+  return '<section class="recent-session"><div class="home-heading"><h2>' +
+    icon("book") + '最近一次游戏</h2>' +
     link(
       "全部日志 ›",
       { view: "battles", period: "all" },
       "home-journal-link",
     ) +
     '</div><div class="recent-session-body">' +
-    recent +
-    "</div></section>" +
+    recent + formRibbon(s?.outcomes) + reviewButton(s) +
+    "</div></section>";
+}
+function overview() {
+  return (
+    '<section class="home-current scoreboard full" aria-labelledby="homeCurrentTitle"><div class="home-heading">' +
+    '<h2 id="homeCurrentTitle">当前状态</h2><span class="player-name">' + e(D.profile.name) + '</span></div>' +
+    scoreboardHero(D.last_played_brawler) +
+    growthPair() +
+    '</section>' + dailyCard(D, renderedDay, heroName, link) +
+    '<section class="home-history full" aria-labelledby="homeHistoryTitle"><div class="history-toolbar">' +
+    '<h2 id="homeHistoryTitle">近期表现</h2>' +
+    '<div id="homePeriod" class="home-period" role="group" aria-label="近期表现的时间范围">' +
+    periodButtons() +
+    '</div></div><div class="history-panels">' +
+    homePerformance() +
+    '<div class="history-aside">' + recentCard() +
     periodResults(D.week_results ?? D.week ?? (q.period === "7" ? D.summary : null)) +
     "</div></div></section>"
   );
@@ -1266,13 +1352,17 @@ function comparisonTable(rows, keys) {
 }
 function matchups() {
   return (
+    '<div class="full matchup-order">' +
+    seg("matchupSort", { games: "遇到次数", rate: "胜率从低到高" }, matchupSort) +
+    "</div>" +
     ["enemies", "allies"]
       .map((side) =>
         panel(
           side === "enemies" ? "面对这些英雄时" : "和这些英雄做队友时",
           shortList(
             [...D.co[side]].sort((a, b) =>
-              (a.rate ?? Infinity) - (b.rate ?? Infinity) || b.n - a.n || Number(a.hero) - Number(b.hero)
+              (matchupSort === "rate" ? (a.rate ?? Infinity) - (b.rate ?? Infinity) : 0) ||
+              b.n - a.n || b.last.localeCompare(a.last) || Number(a.hero) - Number(b.hero)
             ).map((s) =>
               link(
                 art(s.hero, hero(s.hero)) +
@@ -1305,7 +1395,7 @@ function matchups() {
                 '<span class="row-body"><b>' +
                   e(s.key.split("+").map(hero).join(" · ")) +
                   "</b><small>" +
-                  s.n +
+                  sessionResults(s) + " · " + s.n +
                   " 场</small></span><b>" +
                   pct(s.rate) +
                   "</b> ›",
@@ -1649,9 +1739,9 @@ function aggregateModes() {
   return D.hero_modes || [];
 }
 function mapsView() {
-  let list = D.maps.filter((s) => s.n >= minN);
+  const list = [...D.maps];
   if (mapSort === "rate")
-    list = list.filter((s) => s.n >= 10).sort((a, b) => b.rate - a.rate);
+    list.sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || b.n - a.n);
   return (
     panel(
       "模式表现",
@@ -1685,21 +1775,12 @@ function mapsView() {
           "mapsort",
           [
             ["games", "出战次数"],
-            ["rate", "胜率（10 场起）"],
+            ["rate", "胜率"],
           ],
           mapSort,
           "排序",
         ) +
-        subSelect(
-          "minn",
-          [
-            [0, "全部"],
-            [10, "10 场"],
-            [30, "30 场"],
-          ],
-          minN,
-          "场次",
-        ) +
+        '<button class="textbtn" id="jumpHeat">地图与英雄 ↓</button>' +
         '</div><div class="map-gallery">' +
         list
           .map((s) => {
@@ -1710,8 +1791,8 @@ function mapsView() {
                 "</small><b>" +
                 e(s.map) +
                 "</b><span>" +
-                s.games +
-                " 场 · 胜率 " +
+                sessionResults(s) +
+                " · " +
                 pct(s.rate) +
                 '</span></div><span class="chev">›</span>',
               { view: "battles", map: s.map, mode: s.mode },
@@ -1931,7 +2012,7 @@ function activityTile(head, params) {
   }
   const summary = '<span class="activity-summary">' +
     metric("games-key", "对局数", num(games), "场") +
-    metric("cups-key", "对局净杯", net === 0 ? "+0" : signed(net), net === null ? "" : "杯") + '</span>';
+    metric("cups-key", "逐局累计", net === 0 ? "+0" : signed(net), net === null ? "" : "杯") + '</span>';
   return link('<span class="activity-title">' + head + '<small>近 7 天</small></span>' +
     summary + periodBars(activity, "day", true), params, "hub-tile hub-wide metric-state");
 }
@@ -1950,6 +2031,7 @@ function analysisTile({
   portrait = "",
   range = [],
   rangeChange = null,
+  detailParams,
 }) {
   const head =
     '<span class="hub-tile-title">' +
@@ -1968,7 +2050,6 @@ function analysisTile({
     '<span class="hub-tile-foot ' +
     noteTone +
     '"><span class="tile-context">' +
-    portrait +
     "<span>" +
     e(note) +
     "</span></span>" +
@@ -1990,7 +2071,7 @@ function analysisTile({
             timestamps[0] +
             (rangeChange == null
               ? ""
-              : "<span>区间 " + cupChange(rangeChange) + "</span>") +
+              : "<span>账号净增 " + cupChange(rangeChange) + "</span>") +
             (timestamps[1] || "") +
             "</span>"
           : ""),
@@ -1998,13 +2079,20 @@ function analysisTile({
       "hub-tile hub-wide metric-cups",
     );
   }
+  if (detailParams) {
+    return '<div class="hub-tile topic-tile topic-' + symbol + '">' +
+      link(head + '<span aria-hidden="true">›</span>', params, "topic-index") +
+      link('<span class="topic-figure" aria-hidden="true">' + portrait + '</span>' +
+        reading + foot, detailParams, "topic-detail") + "</div>";
+  }
   return link(
-    head + reading + curve + foot,
+    head + (portrait ? '<span class="topic-figure" aria-hidden="true">' + portrait + '</span>' : "") +
+      reading + curve + foot,
     params,
     "hub-tile " + (tone || "topic-tile"),
   );
 }
-function analysisSection(title, tiles, note = "") {
+function analysisSection(title, tiles, note = "", extra = "") {
   return (
     '<section class="analysis-section full"><div class="analysis-heading"><h2>' +
     e(title) +
@@ -2012,16 +2100,16 @@ function analysisSection(title, tiles, note = "") {
     (note ? "<small>" + e(note) + "</small>" : "") +
     '</div><div class="analysis-tiles">' +
     tiles.map(analysisTile).join("") +
-    "</div></section>"
+    "</div>" + extra + "</section>"
   );
 }
-function performanceReading(sample, title, name) {
+function performanceReading(sample, name) {
   return sample
     ? {
         value: num(sample.rate),
         unit: "%",
         note: name,
-        basis: title + " · " + sample.w + " 胜 / " + sample.n + " 局",
+        basis: sample.w + " 胜 / " + sample.n + " 局",
       }
     : { value: "—", note: "暂无排行" };
 }
@@ -2035,7 +2123,10 @@ function analysisHome() {
   const window = win.length ? a.win.window : null,
     winValue = window ? win.at(-1).value : s.rate;
   const period = periodName();
-  const { best_hero: best, best_map: map, hard_matchup: opponent } = a;
+  // Older stored summaries retain their original sample until the next refresh.
+  const best = a.frequent_hero ?? a.best_hero;
+  const map = a.frequent_map ?? a.best_map;
+  const opponent = a.frequent_opponent ?? a.hard_matchup;
   const trends = analysisSection(
     "竞技趋势",
     [
@@ -2096,34 +2187,40 @@ function analysisHome() {
         title: "英雄表现",
         params: { view: "heroes" },
         symbol: "pool",
-        ...performanceReading(best, "最佳英雄", heroName(best?.brawler_name, best?.brawler)),
-        portrait: best ? art(best.brawler, "", "tile-mini-portrait") : "",
+        detailParams: best && { view: "heroes", brawler: best.brawler },
+        ...performanceReading(best, "我用" + heroName(best?.brawler_name, best?.brawler)),
+        portrait: best ? art(best.brawler, "", "tile-portrait") : "",
       },
       {
         title: "地图与模式",
         params: { view: "maps" },
         symbol: "analysis",
-        ...performanceReading(map, "擅长地图", map?.map),
+        detailParams: map && { view: "battles", mode: map.mode, map: map.map, eligible: "1" },
+        portrait: map ? modeArt(map.mode, "topic-mode") : "",
+        ...performanceReading(map, map?.map),
       },
       {
         title: "阵容分析",
         params: { view: "matchups" },
         symbol: "person",
-        ...performanceReading(opponent, "最低胜率", heroName(opponent?.name, opponent?.hero)),
-        portrait: opponent ? art(opponent.hero, "", "tile-mini-portrait") : "",
+        detailParams: opponent && { view: "battles", enemies: opponent.hero, eligible: "1" },
+        ...performanceReading(opponent, "面对" + heroName(opponent?.name, opponent?.hero)),
+        portrait: opponent ? art(opponent.hero, "", "tile-portrait") : "",
       },
       {
         title: "团队贡献",
-        params: { view: "team" },
+        params: { view: "team", team_window: "100" },
         symbol: "star",
+        tone: "topic-tile topic-star",
+        portrait: icon("star"),
         value: a.star_games ? num((100 * a.stars) / a.star_games) : "—",
         unit: a.star_games ? "%" : "",
         note: a.star_games ? "乱斗明星率" : "暂无明星记录",
         basis: a.star_games
-          ? num(a.stars) + " 次 / " + num(a.star_games) + " 局"
+          ? "近 " + num(a.star_games) + " 场 3v3 · " + num(a.stars) + " 次"
           : "",
       },
-    ])
+    ], "点击数字查看明细", '<div class="analysis-recap">' + recentCard() + '</div>')
   );
 }
 function trends() {
@@ -2169,7 +2266,7 @@ function battleReading(b) {
 }
 function matchRow(b, showHero) {
   const result = outcomeKey(b);
-  const outcome = results[result] || "—";
+  const outcome = b.placement > 0 ? "第 " + num(b.placement) + " 名" : results[result] || "—";
   const tone = result === "victory" ? "positive" : result === "defeat" ? "negative" : "neutral";
   const modeName = e(mode(b.mode, b.mode_id));
   const mapName = e(b.map || "地图未知");
@@ -2203,8 +2300,7 @@ function sessionTime(s, withinDay = false) {
   );
 }
 function sessionTrophy(s) {
-  const allTrophyDefeats = (s.queue || q.queue) === "trophy" && s.games > 0 && s.l === s.games;
-  const change = s.trophy_change ?? (allTrophyDefeats ? 0 : null);
+  const change = s.trophy_change;
   return change == null
     ? ""
     : '<b class="session-cups ' +
@@ -2212,6 +2308,15 @@ function sessionTrophy(s) {
         '">' +
         cupChange(change) +
         "</b>";
+}
+function sessionContext(s) {
+  const all = s.all_results;
+  if (!all) return "";
+  const cups = all.trophy_change == null ? "" : " · " + cupChange(all.trophy_change);
+  return link(
+    "同组 " + all.games + " 局 · " + sessionResults(all) + cups + " ›",
+    { ...sessionLink(s), result: "" }, "session-context",
+  );
 }
 function sessionMeta(s) {
   return (
@@ -2221,7 +2326,7 @@ function sessionMeta(s) {
     e(sessionFacts(s)) +
     "</span><span>" +
     sessionResults(s) +
-    (s.rate == null ? "" : " · " + pct(s.rate) + " 胜率") +
+    (s.rate == null || s.all_results ? "" : " · " + pct(s.rate) + " 胜率") +
     "</span>" +
     sessionTrophy(s) +
     "</div>"
@@ -2285,7 +2390,7 @@ function battles() {
       extra +
       panel(
         e(sessionsHeading(s)),
-        sessionMeta(s) +
+        sessionMeta(s) + formRibbon(s.outcomes) + sessionContext(s) + reviewButton(s) +
           sessionRows(D.battles, s) +
           half +
           pager(D.page, D.pages, "page"),
@@ -2348,13 +2453,16 @@ function battles() {
               e(sessionFacts(s)) +
               '</small></span><span class="row-tail">' +
               sessionTrophy(s) +
-              (s.rate == null
+              (s.all_results
+                ? "<small>匹配 " + s.games + " 局</small>"
+                : s.rate == null
                 ? ""
                 : "<small>" + pct(s.rate) + " 胜率</small>") +
               '</span><span class="chev">⌄</span></summary>' +
               '<div class="session-results">' +
               e(sessionResults(s)) +
               "</div>" +
+              (s.all_results ? sessionContext(s) : formRibbon(s.outcomes)) +
               sessionRows(s.preview, s) +
               link(
                 "复盘本组 " + num(s.games) + " 局 ›",
@@ -2600,8 +2708,8 @@ async function detail(id) {
                 num(s.damageTaken) +
                 "<br>治疗 " +
                 num(s.healing) +
-                "<br>目标 " +
-                e(obj?.type || "—") +
+                "<br>" +
+                objectiveName(obj?.type) +
                 " " +
                 num(obj?.value) +
                 "</small></details></div>"
@@ -3038,6 +3146,7 @@ function saveSummary(data) {
     "today_cups",
     "today_elo",
     "today_play",
+    "daily_pool",
     "last_played_brawler",
     "week_results",
     "observed_dates",
@@ -3225,7 +3334,6 @@ document.addEventListener("change", (ev) => {
     heroscope: () => (heroScope = el.value),
     herosort: () => (sortHero = el.value),
     mapsort: () => (mapSort = el.value),
-    minn: () => (minN = +el.value),
   };
   if (handlers[el.id]) {
     handlers[el.id]();
@@ -3247,6 +3355,8 @@ document.addEventListener("submit", (ev) => {
 document.addEventListener("click", (ev) => {
   const el = ev.target.closest("button");
   if (!el) return;
+  if (el.classList.contains("review-open"))
+    return openReview(D.selected_session || D.sessions?.[0]);
   if (el.dataset.historyField) {
     modal(
       "历史表现变化",
@@ -3284,6 +3394,9 @@ document.addEventListener("click", (ev) => {
       case "heatType":
         heatType = v;
         break;
+      case "matchupSort":
+        matchupSort = v;
+        break;
       case "activity":
         activity = v;
         break;
@@ -3298,6 +3411,18 @@ document.addEventListener("click", (ev) => {
     return;
   }
   switch (el.id) {
+    case "nextHero": {
+      const current = el.closest(".daily-pick");
+      const card = document.createElement("template");
+      card.innerHTML = dailyCard(D, beijingDay.format(new Date()), heroName, link, true);
+      reconcile(current, card.content.firstElementChild);
+      cardSignatures.delete(current);
+      break;
+    }
+    case "jumpHeat":
+      $("heatType")?.closest("section")?.scrollIntoView({ block: "start" });
+      $("heatType")?.querySelector("button.on")?.focus({ preventScroll: true });
+      break;
     case "onlyFavorites":
       go({
         favorite: q.favorite ? "" : "1",
