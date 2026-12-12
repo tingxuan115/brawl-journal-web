@@ -1,4 +1,4 @@
-import { esc, icon } from "./charts.js?v=6a8d3aaf9c4029ac";
+import { esc, icon } from "./charts.js?v=89abef37e9cfb32b";
 
 export function installTooltips() {
   const tip = document.createElement("div");

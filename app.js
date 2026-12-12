@@ -1,15 +1,17 @@
-import { teamPage, matchRanking, caseName } from "./team.js?v=6a8d3aaf9c4029ac";
-import { dailyCard } from "./daily.js?v=6a8d3aaf9c4029ac";
-import { requestData, deviceNotes } from "./transport.js?v=6a8d3aaf9c4029ac";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=6a8d3aaf9c4029ac";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=89abef37e9cfb32b";
+import { shareDialog, shareModel } from "./souvenir.js?v=89abef37e9cfb32b";
+import { teamPage, matchRanking, caseName } from "./team.js?v=89abef37e9cfb32b";
+import { dailyCard } from "./daily.js?v=89abef37e9cfb32b";
+import { requestData, deviceNotes } from "./transport.js?v=89abef37e9cfb32b";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=89abef37e9cfb32b";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=6a8d3aaf9c4029ac";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=6a8d3aaf9c4029ac";
+} from "./combat.js?v=89abef37e9cfb32b";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=89abef37e9cfb32b";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -24,7 +26,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=6a8d3aaf9c4029ac";
+} from "./routes.js?v=89abef37e9cfb32b";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -67,7 +69,7 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=6a8d3aaf9c4029ac")
+fetch("./media/catalog.json?v=89abef37e9cfb32b")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -1044,6 +1046,14 @@ function growthPair() {
     "</div></div>"
   );
 }
+const replayUI = { date, mode, queue:queueLabel, heroName, art, choice:choiceField, duration:fmtDuration, modal, detail };
+function getSession(key) {
+  if (key === "twenty") return {timeline:D.last_twenty};
+  if (key === "career") return {timeline:D.career?.last};
+  return D.selected_session?.id === key ? D.selected_session : D.sessions?.find(s=>s.id === key);
+}
+installTrails($("content"), (id, key) => detail(id, {source:getSession(key)}));
+
 function formRibbon(outcomes) {
   if (!outcomes) return "";
   const labels = { W: "胜", L: "负", D: "平", "?": "未计" };
@@ -1052,18 +1062,22 @@ function formRibbon(outcomes) {
   return '<span class="form-ribbon" role="img" aria-label="从早到晚，' +
     [...outcomes].map(k => labels[k]).join("、") + '">' + marks + '</span>';
 }
-function lastTwenty(roll) {
-  const recent = roll.recent?.slice(-20);
-  if (!recent?.length) return "";
-  const strip = recent.map(m => m.result === "victory" ? "W" : m.result === "defeat" ? "L" : "D").join("");
-  const results = sessionResults({
+function recentResults(recent) {
+  return sessionResults({
     w: recent.filter(m => m.result === "victory").length,
     l: recent.filter(m => m.result === "defeat").length,
     d: recent.filter(m => m.result === "draw").length,
   });
+}
+function lastTwenty(roll) {
+  const recent = roll.recent?.slice(-20);
+  if (!recent?.length) return "";
+  const strip = recent.map(m => m.result === "victory" ? "W" : m.result === "defeat" ? "L" : "D").join("");
+  const results = recentResults(recent);
   return link('<span>最近 ' + recent.length + ' 局<b>' + results + '</b>' + icon("arrow") +
-    '</span>' + formRibbon(strip), { view: "battles", period: "all", eligible: "1",
-      since: recent[0].t, until: recent.at(-1).t }, "short-form");
+    '</span>', { view: "battles", period: "all", eligible: "1",
+      since: recent[0].t, until: recent.at(-1).t }, "short-form") +
+    (ribbon(D.last_twenty, "twenty", replayUI, D) || formRibbon(strip));
 }
 function homePerformance() {
   const s = D.summary,
@@ -1130,58 +1144,20 @@ function sessionFacts(s) {
 function sessionLink(s) {
   return { view: "battles", session: s.id, session_page: "", page: "" };
 }
-function reviewButton(s) {
-  if (!s?.review?.matches?.length) return "";
-  const { brawler, name, matches } = s.review;
-  return '<button class="review-open" type="button">' + art(brawler, "") +
-    '<span><b>同图胜负对照</b><small>' + e(heroName(name, brawler)) +
-    " · " + e(s.review.map) + " · " + matches.length + ' 局</small></span>' + icon("arrow") + '</button>';
+function posterButton(kind,id="",label="分享战报") {
+  return '<button type="button" class="share-trigger" data-poster="' + kind + '" data-group="' +
+    e(id) + '" aria-label="' + label + '">' + icon("share") + '<span>' + label + '</span></button>';
 }
-
-// All choices are part of the latest summary. Only opening a full match needs the archive.
-function openReview(s) {
-  const group = s?.review;
-  if (!group) return;
-  const { brawler, name, map, matches } = group;
-  const picks = { defeat: [], victory: [] };
-  matches.forEach((m, i) => picks[m.result].push(i));
-  if (!picks.defeat.length || !picks.victory.length) return;
-  const selectMatch = (result, label) => {
-    const options = picks[result].map(i => [i, date(matches[i].played_at, true)]);
-    return '<div class="' + result + '">' + label + ' · ' + options.length + ' 局' +
-      choiceField("选择" + label, options, picks[result][0],
-        { id: "review-" + result, compact: true }) + '</div>';
-  };
-  modal("同图胜负对照",
-    '<div class="review-head">' + art(brawler, heroName(name, brawler)) +
-    '<div><b>' + e(heroName(name, brawler)) + ' · ' + e(map) + '</b><small>' +
-    e(mode(group.mode)) + ' · ' + e(queueLabel(group.queue)) + '</small></div></div>' +
-    '<div class="review-select">' + selectMatch("defeat", "败局") + selectMatch("victory", "胜局") +
-    '</div><div id="review-values" aria-live="polite"></div>');
-  function compare() {
-    const loss = matches[+$("review-defeat").value];
-    const win = matches[+$("review-victory").value];
-    const row = (label, a, b, format = num) => {
-      const max = Math.max(a, b);
-      const bar = v => format === num && v >= 0 && max > 0 && a != null && b != null
-        ? '<i style="width:' + (100 * v / max) + '%"></i>' : "";
-      return '<div><strong>' + format(a) + bar(a) + '</strong><span>' + label +
-        '</span><strong>' + format(b) + bar(b) + '</strong></div>';
-    };
-    const kind = loss.objective?.type || win.objective?.type;
-    const metric = (m) => m.objective?.type === kind ? m.objective.value : null;
-    const open = (m, title) => '<button type="button" class="match btn" data-id="' +
-      e(m.played_at) + '">' + title + ' ›</button>';
-    $("review-values").innerHTML = '<div class="review-metrics">' +
-      row("击杀", loss.kills, win.kills) + row("阵亡", loss.deaths, win.deaths) +
-      row("输出伤害", loss.damage_dealt, win.damage_dealt) +
-      (kind ? row(objectiveName(kind), metric(loss), metric(win)) : "") +
-      (loss.duration > 0 && win.duration > 0 ? row("时长", loss.duration, win.duration, fmtDuration) : "") +
-      (group.queue === "trophy" ? row("杯变", loss.trophy_change, win.trophy_change, cupChange) : "") +
-      '</div><div class="review-actions">' + open(loss, "复盘败局") + open(win, "复盘胜局") + '</div>';
-  }
-  $("review-defeat").onchange = $("review-victory").onchange = compare;
-  compare();
+function reviewButton(s) {
+  const group = groupsFor(s)[0];
+  if (!group) return "";
+  const { brawler, name, matches } = group;
+  return '<button class="review-open" type="button" data-group="' + e(s.id) + '">' + art(brawler, "") +
+    '<span><b>同图胜负对照</b><small>' + e(heroName(name, brawler)) +
+    " · " + e(group.map) + " · " + matches.length + ' 局</small></span>' + icon("arrow") + '</button>';
+}
+function sessionStrip(s) {
+  return ribbon(s?.timeline,s?.id,replayUI,D) || formRibbon(s?.outcomes);
 }
 function sessionAvatar(s) {
   // The session summary already sorts by appearances, then by most recent use.
@@ -1241,6 +1217,12 @@ function scoreboardHero(hero) {
     e(name) + '" loading="eager" fetchpriority="high" draggable="false">' +
     '<figcaption><span>上场</span> ' + e(name) + '</figcaption></figure>';
 }
+function frameHero(img) {
+  if (!img.matches?.(".scoreboard-hero,.daily-art img") || !img.naturalHeight) return;
+  const ratio = img.naturalWidth / img.naturalHeight;
+  img.dataset.shape = ratio > 1.04 ? "wide" : ratio < .66 ? "tall" : "compact";
+}
+document.addEventListener("load", e => frameHero(e.target), true);
 document.addEventListener("error", ({ target }) => {
   if (target.matches?.("img[data-model]")) {
     const id = target.dataset.model;
@@ -1317,13 +1299,32 @@ function recentCard() {
       "home-journal-link",
     ) +
     '</div><div class="recent-session-body">' +
-    recent + formRibbon(s?.outcomes) + reviewButton(s) +
+    recent + sessionStrip(s) + (s ? '<div class="recent-actions">' +
+      reviewButton(s) + posterButton("session",s.id,"分享本组") + '</div>' : "") +
     "</div></section>";
 }
-function updateDailyHero(current, next) {
+let heroSwap = 0;
+async function updateDailyHero(current, next) {
   const card = document.createElement("template");
+  const seq = ++heroSwap;
+  const data = D;
   card.innerHTML = dailyCard(D, beijingDay.format(new Date()), heroName, link, next, heroPaused);
+  const img = card.content.querySelector(".daily-art img");
+  if (next && img) {
+    const preload = new Image();
+    preload.src = img.src;
+    await Promise.race([preload.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 750))]);
+    if (seq !== heroSwap || data !== D || !current.isConnected) return;
+  }
   reconcile(current, card.content.firstElementChild);
+  if (next && !systemMotion.matches) {
+    current.querySelector(".daily-art img")?.animate(
+      [{opacity:0,transform:"translateX(14px)"},{opacity:1,transform:"translateX(0)"}],
+      {duration:290,easing:"ease-out"});
+    current.querySelector(".daily-copy")?.animate(
+      [{opacity:.2,transform:"translateY(4px)"},{opacity:1,transform:"translateY(0)"}],
+      {duration:220,easing:"ease-out"});
+  }
   cardSignatures.delete(current);
 }
 let heroTimer;
@@ -2167,6 +2168,19 @@ function performanceReading(sample, name) {
       }
     : { value: "—", note: "暂无排行" };
 }
+function spotlightCard(pair) {
+  if (!pair) return recentCard();
+  const loss = pair.matches.find(m=>m.played_at===pair.loss);
+  const win = pair.matches.find(m=>m.played_at===pair.win);
+  const diff = loss.damage_dealt - win.damage_dealt;
+  return '<button id="spotlight" class="spot-card" type="button">' +
+    '<span class="spot-title">' + icon("compare") + '同图复盘' + icon("arrow") + '</span>' +
+    '<span class="spot-player">' + art(pair.brawler, "") + '<span><b>' +
+    e(heroName(pair.name,pair.brawler)) + ' · ' + e(pair.map) + '</b><small>' +
+    e(mode(pair.mode)) + ' · ' + e(date(loss.played_at,true)) + '</small></span></span>' +
+    '<span class="spot-reading">败局多打了 <b>' + num(diff) + '</b> 点伤害</span>' +
+    '<span class="spot-foot">对照这两局，看看目标完成情况</span></button>';
+}
 function analysisHome() {
   const p = D.profile,
     s = D.summary,
@@ -2274,7 +2288,7 @@ function analysisHome() {
           ? "近 " + num(a.star_games) + " 场 3v3 · " + num(a.stars) + " 次"
           : "",
       },
-    ], "点击数字查看明细", '<div class="analysis-recap">' + recentCard() + '</div>')
+    ], "点击数字查看明细", '<div class="analysis-recap">' + spotlightCard(a.spotlight) + '</div>')
   );
 }
 function trends() {
@@ -2449,7 +2463,9 @@ function battles() {
       extra +
       panel(
         e(sessionsHeading(s)),
-        sessionMeta(s) + formRibbon(s.outcomes) + sessionContext(s) + reviewButton(s) +
+        sessionMeta(s) + sessionStrip(s) + sessionContext(s) +
+          (s.archive_only ? "" : '<div class="recent-actions">' + reviewButton(s) +
+            posterButton("session",s.id,"分享本组") + '</div>') +
           sessionRows(D.battles, s) +
           half +
           pager(D.page, D.pages, "page"),
@@ -2522,7 +2538,7 @@ function battles() {
               '<div class="session-results">' +
               (s.archive_only ? "首份账号快照前的对局，不计入统计" : e(sessionResults(s))) +
               "</div>" +
-              (s.all_results ? sessionContext(s) : formRibbon(s.outcomes)) +
+              (s.all_results ? sessionContext(s) : sessionStrip(s)) +
               sessionRows(s.preview, s) +
               link(
                 "复盘本组 " + num(s.games) + " 局 ›",
@@ -2538,9 +2554,61 @@ function battles() {
     "</section>"
   );
 }
+function journalRecords(c) {
+  if (!c?.games) return "";
+  const tiles = [];
+  function record(symbol, title, value, caption, params) {
+    tiles.push(link('<span class="record-symbol">' + icon(symbol) + '</span><span class="record-name">' +
+      e(title) + '</span><b>' + e(value) + '</b><small>' + e(caption) + '</small>' + icon("arrow"),
+      params, "record-link"));
+  }
+  const logs = {view:"battles", period:"all", queue:"all", archive:"exclude"};
+  if (c.run) record("fire", "最长连胜", num(c.run.n) + " 连胜",
+    date(c.run.since, true).slice(0,5) + " · 查看赛程",
+    {...logs, since:c.run.since, until:c.run.until, eligible:"1"});
+  if (c.best_day) record("trophy", "单日最高净杯", cupChange(c.best_day.change),
+    c.best_day.day.slice(5).replace("-", "/") + " · " + c.best_day.n + " 局有杯变",
+    {...logs, queue:"trophy", period:"custom", from:c.best_day.day, to:c.best_day.day});
+  if (c.hero) record("medal", "出场最多", heroName(D.names?.[c.hero.key], c.hero.key),
+    num(c.hero.n) + " 战 · " + num(c.hero.w) + " 胜", {view:"heroes", brawler:c.hero.key, period:"all"});
+  if (c.arena) record("target", "最常玩的地图", c.arena.key,
+    num(c.arena.n) + " 战 · " + num(c.arena.w) + " 胜", {...logs, map:c.arena.key, eligible:"1"});
+  return '<section class="full personal-records"><div class="section-line"><h2>个人纪录</h2><small>统计期内 · ' +
+    num(c.active_days) + ' 个对战日</small></div><div class="record-grid">' + tiles.join("") +
+    '</div><div class="record-sample"><div><b>最近 ' + c.last.length + ' 局</b>' +
+    '<small>' + recentResults(c.last) + '</small></div>' +
+    ribbon(c.last,"career",replayUI,D) + '</div></section>';
+}
+
+function milestoneList(events) {
+  const item = m => {
+    const title = m.kind === "hero" ? heroName(D.names?.[m.brawler],m.brawler) + " 突破 " + num(m.cups) + " 杯" :
+      m.kind === "crossing" ? "突破 " + num(m.cups) + " 杯" : "开始记录战绩";
+    const body = '<i></i><span><b>' + e(title) + '</b><small>' + e(date(m.t)) + '</small></span>';
+    if (!m.since) return '<div class="milestone-row">' + body + '</div>';
+    return link(body + icon("arrow"), {view:"battles",period:"all",archive:"exclude",
+      since:m.since,until:m.t,brawler:m.brawler || ""}, "milestone-row");
+  };
+  if (!events.length) return blank("首份玩家记录到达后开始累积。");
+  return events.slice(0,4).map(item).join("") + (events.length > 4 ?
+    '<details class="more-events"><summary>其余 ' + (events.length-4) + ' 条记录</summary>' +
+    events.slice(4).map(item).join("") + '</details>' : "") +
+    (events.some(m=>m.since) ? caption("点开查看两份快照之间的对局") : "");
+}
+
+function personalLinks() {
+  return '<div class="journal-links">' +
+    link(icon("bookmark")+"收藏对局 <b>"+num(D.bookmarks?.length || 0)+"</b>"+icon("arrow"),
+      {view:"battles",period:"all",favorite:"1",archive:""}, "library-link") +
+    link(icon("pencil")+"复盘笔记 <b>"+num(D.noted?.length || 0)+"</b>"+icon("arrow"),
+      {view:"battles",period:"all",noted:"1",archive:""}, "library-link") +
+    '</div>';
+}
+
+
 function profileView() {
   const p = D.profile,
-    events = D.milestones || [];
+    events = [...(D.milestones || []), ...(D.career?.crossings || [])].sort((a,b)=>b.t.localeCompare(a.t));
   const identity =
     '<div class="career-name">' +
     art("profile-" + p.icon?.id, "玩家头像", "career-avatar") +
@@ -2552,7 +2620,7 @@ function profileView() {
     e(tier(p.rankedRankName)) +
     " · 赛季 " +
     num(p.rankedSeasonId) +
-    "</p></div></div>";
+    "</p></div>" + (D.career?.games ? posterButton("career","","分享生涯") : "") + "</div>";
   return (
     '<section class="panel full career">' +
     identity +
@@ -2563,25 +2631,8 @@ function profileView() {
       ["累计威望等级", num(p.totalPrestigeLevel)],
     ]) +
     "</section>" +
-    panel(
-      "生涯里程碑",
-      events.length
-        ? events
-            .slice(0, 8)
-            .map(
-              (m) =>
-                '<div class="milestone-row"><i></i><span><b>' +
-                (m.kind === "crossing"
-                  ? "突破 " + num(m.cups) + " 杯"
-                  : "开始记录战绩") +
-                "</b><small>" +
-                e(date(m.t)) +
-                "</small></span></div>",
-            )
-            .join("")
-        : blank("首份玩家记录到达后开始累积。"),
-      "half",
-    ) +
+    journalRecords(D.career) +
+    panel("生涯里程碑", milestoneList(events), "half") +
     panel(
       "英雄收藏",
       '<div class="collection">' +
@@ -2591,7 +2642,7 @@ function profileView() {
               art(b.id, heroName(b.name, b.id)) +
                 "<small>" +
                 e(heroName(b.name, b.id)) +
-                "</small>",
+                "</small><b>" + num(b.trophies) + " 杯</b>",
               { view: "heroes", brawler: b.id },
             ),
           )
@@ -2604,6 +2655,8 @@ function profileView() {
         ),
       "half",
     ) +
+    '<div class="full profile-footer">' +
+    panel("我的复盘", personalLinks(), "full journal-library") +
     panel(
       "偏好与关于",
       btn(
@@ -2611,9 +2664,9 @@ function profileView() {
         themeAction(),
       ) +
         caption("战绩更新于 " + date(D.status.battle_at)) +
-        "<details><summary>关于 Brawl Journal</summary><p>本应用为独立粉丝作品，未经 Supercell 背书。游戏美术 © Supercell，素材来自 Brawlify CDN。</p></details>",
+        "<details><summary>关于 Brawl Journal</summary><p>本应用为独立粉丝作品，未经 Supercell 背书。游戏美术 © Supercell，素材来自 Brawlify CDN。数字字体为 Barlow Semi Condensed。</p></details>",
       "full",
-    )
+    ) + "</div>"
   );
 }
 function field(label, key, value = "", type = "text") {
@@ -2736,7 +2789,7 @@ $("dialog-content").addEventListener("click", (event) => {
   if (shift) panel.scrollTop += shift;
 });
 
-async function detail(id) {
+async function detail(id, options = {}) {
   modal("单场复盘", blank("正在读取已归档对局…"));
   const serial = detailId;
   try {
@@ -2864,7 +2917,13 @@ async function detail(id) {
             })
             .join("")
         : "";
+    const comparisons = groupsFor(options.source);
+    const index = comparisons.findIndex(g => g.matches.some(m => m.played_at === id));
+    const back = options.back || (index < 0 ? null : () =>
+      openComparison(comparisons, replayUI, index, {[b.result]:id}));
     $("dialog-content").innerHTML =
+      (back ? '<button class="pair-return" type="button">‹ ' +
+        (options.back ? "返回胜负对照" : "对照同图胜负") + '</button>' : "") +
       head +
       (b.archive_only ? '<p class="archive-notice">仅存档 · 首份账号快照前的对局，不计入统计</p>' : "") +
       '<button id="bookmarkMatch" type="button" class="bookmark" aria-pressed="' +
@@ -2873,7 +2932,8 @@ async function detail(id) {
       icon("star") +
       "<span>" +
       (b.favorite ? "已收藏" : "收藏这场对局") +
-      '</span></button><span id="bookmarkStatus" class="caption" role="status"></span>' +
+      '</span></button><button class="match-share" id="shareSingle" type="button">' +
+      icon("share") + '分享战报</button><span id="bookmarkStatus" class="caption" role="status"></span>' +
       actual +
       matchRanking(b.team_ranking, heroName) +
       compare +
@@ -2897,6 +2957,11 @@ async function detail(id) {
         since: "",
         until: "",
       }) +
+      (D.noted?.length && b.brawler_id && b.map ? link("同图同英雄笔记", {
+        view:"battles",period:"all",queue:"all",brawler:b.brawler_id,map:b.map,mode:b.mode,
+        result:"",eligible:"",archive:"",noted:"1",favorite:"",since:"",until:"",
+        session:"",team_case:"",lineup:"",power:"",enemies:"",allies:"",
+      }) : "") +
       "</div>" +
       '<details class="note-editor"><summary>' +
       (Object.keys(n).length ? "查看个人笔记" : "添加复盘笔记") +
@@ -2908,6 +2973,9 @@ async function detail(id) {
       field("回放链接", "replay", n.replay, "url") +
       formEnd(Boolean(Object.keys(n).length)) +
       "</details>";
+    if (back) document.querySelector(".pair-return").onclick = back;
+    $("shareSingle").onclick = () => shareDialog(shareModel("game", b, replayUI), D.profile.name,
+      modal, () => detail(id, options));
     $("bookmarkMatch").onclick = async (ev) => {
       const button = ev.currentTarget;
       button.disabled = true;
@@ -2931,7 +2999,7 @@ async function detail(id) {
           $("bookmarkStatus").textContent = b.favorite
             ? "已保存在本设备"
             : "已取消收藏";
-        if (q.favorite) {
+        if (q.favorite || document.querySelector(".match-trail,.journal-library")) {
           if ($("drawer").open)
             $("drawer").addEventListener("close", () => load(), { once: true });
           else load();
@@ -2944,6 +3012,12 @@ async function detail(id) {
       }
     };
     formEvents("note", { battle: id }, Object.keys(n).length > 0);
+    if (options.write || (q.noted && Object.keys(n).length)) {
+      const field = $("editor").elements.namedItem("text");
+      $("editor").closest("details").open = true;
+      if (options.write) field.focus({preventScroll:true});
+      field.scrollIntoView({block:"center"});
+    }
   } catch (err) {
     if (serial === detailId && $("drawer").open)
       $("dialog-content").textContent = err.message;
@@ -3116,7 +3190,29 @@ function shellChrome() {
   }
   setMarkup($("subnav"), view === "trends" ? trendSwitch() : "");
 }
-let renderedDay;
+let renderedDay, displayedCups;
+function finishVisuals(quiet) {
+  document.querySelectorAll(".scoreboard-hero,.daily-art img").forEach(frameHero);
+  if (!systemMotion.matches && !quiet) {
+    document.querySelectorAll(".chart-series,.chart-area").forEach(p=>p.classList.add("plot-entrance"));
+    document.querySelectorAll(".recent-session .trail-track,.record-sample .trail-track").forEach(rail=>{
+      [...rail.children].forEach((b,i)=>b.style.setProperty("--delay",Math.min(12*i,270)+"ms"));
+      rail.classList.add("appear");
+    });
+  }
+  if (view !== "overview") return;
+  const el=document.querySelector(".scorecard .large"), end=D.profile.trophies, start=displayedCups;
+  displayedCups=end;
+  if (systemMotion.matches || !el || !Number.isFinite(start) || !Number.isFinite(end) || start === end) return;
+  const now=performance.now();
+  function update(t) {
+    if (!el.isConnected || end !== displayedCups) return;
+    const f=Math.min(1, Math.max(0,(t-now)/420));
+    el.textContent=num(Math.round(end-(end-start)*(1-f)**3));
+    if(f<1)requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
 function render(quiet = false) {
   if (!D) return;
   dismissTooltip();
@@ -3215,6 +3311,7 @@ function render(quiet = false) {
   }
   $("content").setAttribute("aria-busy", "false");
   bindCharts();
+  finishVisuals(quiet);
   scheduleHero();
 }
 const SUMMARY_TAG = "#8RGR8UJP";
@@ -3258,6 +3355,7 @@ function saveSummary(data) {
     "today_elo",
     "today_play",
     "daily_pool",
+    "last_twenty",
     "last_played_brawler",
     "week_results",
     "observed_dates",
@@ -3479,7 +3577,12 @@ document.addEventListener("click", (ev) => {
   const el = ev.target.closest("button");
   if (!el) return;
   if (el.classList.contains("review-open"))
-    return openReview(D.selected_session || D.sessions?.[0]);
+    return openComparison(groupsFor(getSession(el.dataset.group)),replayUI);
+  if (el.dataset.poster) {
+    const data = el.dataset.poster === "career" ? D : getSession(el.dataset.group);
+    if (data) shareDialog(shareModel(el.dataset.poster, data, replayUI), D.profile.name, modal);
+    return;
+  }
   if (el.dataset.historyField) {
     modal(
       "历史表现变化",
@@ -3487,7 +3590,10 @@ document.addEventListener("click", (ev) => {
     );
     return;
   }
-  if (el.classList.contains("match")) return detail(el.dataset.id);
+  if (el.classList.contains("match")) {
+    const key = el.closest(".session-card")?.querySelector("[data-trail]")?.dataset.trail;
+    return detail(el.dataset.id, {source:key ? getSession(key) : null});
+  }
   if (el.classList.contains("arrange-heroes")) {
     arrangingHeroes = !arrangingHeroes;
     if (arrangingHeroes) pinOrder = new Set(pins);
@@ -3534,6 +3640,11 @@ document.addEventListener("click", (ev) => {
     return;
   }
   switch (el.id) {
+    case "spotlight": {
+      const pair = D.analysis_tiles.spotlight;
+      openComparison([pair], replayUI, 0, {defeat:pair.loss,victory:pair.win});
+      break;
+    }
     case "heroPlayback":
     case "nextHero": {
       heroPaused = el.id === "nextHero" || !heroPaused;

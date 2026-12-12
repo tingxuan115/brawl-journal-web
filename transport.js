@@ -57,7 +57,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=6a8d3aaf9c4029ac",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=89abef37e9cfb32b",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
@@ -167,6 +167,11 @@ async function operate(route,query,body){
 export async function requestData(address,options={}){
   const u=new URL(address,"https://local.invalid/");
   const result=await operate(u.pathname.slice(1),Object.fromEntries(u.searchParams),options.body?JSON.parse(options.body):null);
+  if (u.pathname === "/api/journal") {
+    // Private markers stay in memory. They are not part of a public data pack.
+    result.noted = Object.keys(changes.notes || {}).filter(t => changes.notes[t]);
+    result.bookmarks = Object.keys(changes.favorites || {}).filter(t => changes.favorites[t]);
+  }
   if(options.signal?.aborted)throw new DOMException("Aborted","AbortError");
   return Response.json(result);
 }

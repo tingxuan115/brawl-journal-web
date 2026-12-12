@@ -135,7 +135,8 @@ export function drill(current, updates) {
     }
     if (localKeys.some((k) => k !== "page" && next[k])) {
       next.context = "1";
-      if (!next.eligible && !next.session && !next.archive) next.archive = "exclude";
+      // The personal library explicitly includes notes on archive-only games.
+      if (!next.eligible && !next.session && !("archive" in updates)) next.archive = "exclude";
     }
   }
   return href(next);

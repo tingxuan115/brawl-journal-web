@@ -31,7 +31,17 @@ export function objectiveName(kind) {
   return Object.hasOwn(objectiveNames, kind) ? objectiveNames[kind] : "模式目标";
 }
 export const icons = {
-  home: "M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10",
+  home: "M2.5 10.5 12 3l9.5 7.5M5 9v11h5v-6h4v6h5V9",
+  share: "M12 15V3m-4 4 4-4 4 4M5 11H4v9h16v-9h-1",
+  compare: "M3 5h7v14H3zM14 5h7v14h-7zM6 9h1m10 6h1",
+  flag: "M5 21V4l7-1 7 2v10l-7-2-7 1",
+  medal: "m6 3 3 6m9-6-3 6M10 3l2 4 2-4M5 15a7 7 0 1 1 14 0 7 7 0 1 1-14 0Zm4 0 2 2 4-4",
+  fire: "M12 22a8 8 0 0 1-7-12l3 3q0-7 5-11c0 6 6 6 6 13a7 7 0 0 1-7 7Zm0 0q-5-3 0-9 5 6 0 9",
+  target: "M19 11a8 8 0 1 1-6-6m2 7a4 4 0 1 1-4-3m0 4 9-10m0 0-1 5h-4V4l5-1",
+  bookmark: "M5 3h14v18l-7-5-7 5z",
+  pencil: "M4 16 16 4q2-2 4 0t0 4L8 20l-5 1 1-5Zm10-10 4 4",
+  camera: "M3 8h4l2-3h6l2 3h4v12H3zM8 14a4 4 0 1 1 8 0 4 4 0 0 1-8 0",
+  save: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
   analysis: "M4 20V5m0 15h16 M7 14l4-5 4 2 5-7",
   person: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2",
   star: "m12 3 2.6 5.5 6.1.9-4.4 4.3 1 6.1-5.3-2.9-5.3 2.9 1-6.1-4.4-4.3 6.1-.9z",
@@ -48,7 +58,7 @@ export const icons = {
   arrow: "M5 12h14m-6-6 6 6-6 6",
   ranked: "M4 5l8-2 8 2v7c0 4-4 7-8 9-4-2-8-5-8-9z M9 12l3-3 3 3",
   time: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0m-9-5v6l4 2",
-  book: "M4 4h14a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z M7 4v16m3-11h7m-7 4h5",
+  book: "M4 4h16v16H4zM8 4v16m4-16v8l2.5-2L17 12V4M12 16h5",
   pool: "M3 8l9-5 9 5-9 5z M3 12l9 5 9-5M3 16l9 5 9-5",
 };
 export const icon = (k) =>
@@ -233,7 +243,7 @@ export function chart(
       <stop offset="100%" stop-color="currentColor" stop-opacity=".01"/>
     </linearGradient></defs>
     <path class="chart-area" fill="url(#${shade})"/>
-    <path class="chart-series" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+    <g class="chart-interval"></g><path class="chart-series" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
     <g class="chart-dots" fill="currentColor"></g>
     <line class="chart-cursor" stroke="var(--muted)" visibility="hidden"/>
     <g class="chart-point">
@@ -309,6 +319,15 @@ export function chart(
     ).join("");
     cursor.setAttribute("y1", top);
     cursor.setAttribute("y2", bottom);
+    const interval = plot.querySelector(".chart-interval");
+    if (rate && !interactive && points.length > 1) {
+      const from = coords[Math.max(0, coords.length - 20)][0];
+      interval.innerHTML = `<rect x="${from}" y="${top}" width="${right-from}" height="${bottom-top}" fill="var(--signal)" opacity=".1"/><path d="M${from} ${top}V${bottom}" stroke="currentColor" opacity=".38" stroke-dasharray="3 4"/>`;
+    }
+    plot.setMatchCursor = stamp => {
+      const i = points.findIndex(p => p.t === stamp);
+      if (i >= 0 || !interactive) { active = i; markSelection(); }
+    };
     markSelection();
   }
   function select(i) {
