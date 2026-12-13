@@ -35,6 +35,10 @@
   --win-fill: var(--signal);
   --loss-fill: repeating-linear-gradient(135deg, #52524c 0 3px, #74746b 3px 5px);
   --draw-fill: #aaa99f;
+  --games-base: #353733;
+  --games-stripe: #51534d;
+  --games-edge: #20211e;
+  --games-fill: repeating-linear-gradient(135deg, var(--games-base) 0 4px, var(--games-stripe) 4px 6px);
   --display-font: "Avenir Next", Bahnschrift, "Helvetica Neue", Arial, sans-serif;
   font-family:
     -apple-system, BlinkMacSystemFont, Inter, "PingFang SC", "Noto Sans SC",
@@ -58,6 +62,9 @@
   --chart-stroke: var(--signal);
   --neutral: #a2a296;
   --edge: #66675b;
+  --games-base: #6e706a;
+  --games-stripe: #898b82;
+  --games-edge: #b5b7ad;
   --shadow: 3px 3px 0 #080907;
 }
 * {
@@ -802,7 +809,10 @@ tr:last-child td {
 }
 .period-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .period-legend i { width: 9px; height: 9px; border-radius: 2px; }
-.games-key { background: var(--text); }
+.games-key {
+  background: var(--games-fill);
+  border: 1px solid var(--games-edge);
+}
 .cups-key { background: var(--signal); border: 1px solid var(--trophy); }
 .period-axis {
   display: grid;
@@ -819,7 +829,7 @@ tr:last-child td {
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--groups), minmax(0, 1fr));
-  min-width: calc(var(--groups) * 48px);
+  min-width: calc(var(--groups) * 44px);
 }
 .period-groups::before {
   content: "";
@@ -844,10 +854,10 @@ tr:last-child td {
 .period-group:focus-visible { outline-offset: -2px; }
 .period-group svg { width: min(88%, 76px); height: var(--plot-height); overflow: visible; }
 .period-group time { white-space: nowrap; }
-:is(.period-group, .activity-slot) .games-bar { fill: var(--text); stroke: var(--text); }
-:is(.period-group, .activity-slot) .cups-bar { fill: var(--signal); stroke: var(--trophy); }
-:is(.period-group, .activity-slot) :is(rect, line) { vector-effect: non-scaling-stroke; }
-:is(.period-group, .activity-slot) line { stroke-width: 2; }
+.period-group .games-bar { fill: url(#games-hatch); stroke: var(--games-edge); }
+.period-group .cups-bar { fill: var(--signal); stroke: var(--trophy); }
+.period-group :is(rect, line) { vector-effect: non-scaling-stroke; }
+.period-group line { stroke-width: 2; }
 dialog {
   max-width: min(860px, calc(100vw - 28px));
   width: 740px;

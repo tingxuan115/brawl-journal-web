@@ -1,18 +1,18 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=8743311988bf3667";
-import { shareDialog, shareModel } from "./souvenir.js?v=8743311988bf3667";
-import { teamPage, matchRanking, caseName } from "./team.js?v=8743311988bf3667";
-import { dailyCard, lineupRanks, recentTopics } from "./daily.js?v=8743311988bf3667";
-import { mapLabel } from "./map-names.js?v=8743311988bf3667";
-import { requestData, deviceNotes } from "./transport.js?v=8743311988bf3667";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=8743311988bf3667";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=604e577232ab4a40";
+import { shareDialog, shareModel } from "./souvenir.js?v=604e577232ab4a40";
+import { teamPage, matchRanking, caseName } from "./team.js?v=604e577232ab4a40";
+import { dailyCard, lineupRanks, recentTopics } from "./daily.js?v=604e577232ab4a40";
+import { mapLabel } from "./map-names.js?v=604e577232ab4a40";
+import { requestData, deviceNotes } from "./transport.js?v=604e577232ab4a40";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=604e577232ab4a40";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=8743311988bf3667";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=8743311988bf3667";
+} from "./combat.js?v=604e577232ab4a40";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=604e577232ab4a40";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -27,7 +27,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=8743311988bf3667";
+} from "./routes.js?v=604e577232ab4a40";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -94,7 +94,7 @@ const chartObservers = new Map(),
   chartInputs = new WeakMap(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=8743311988bf3667")
+fetch("./media/catalog.json?v=604e577232ab4a40")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -418,6 +418,7 @@ let q,
   matchupSort = "games",
   heatType = "map",
   activity = "games",
+  activityMetric = "cups",
   cadence = "day";
 let requestId = 0;
 let theme = localStorage.getItem("journal-theme") || "light";
@@ -2095,17 +2096,26 @@ function activityTile(head, params) {
   const games = activity.reduce((sum, day) => sum + day.games, 0);
   const changes = activity.map(day => day.change).filter(Number.isFinite);
   const net = changes.length ? changes.reduce((sum, value) => sum + value, 0) : null;
-  function metric(key, label, value, unit) {
-    return '<span class="activity-stat"><span class="activity-label"><i class="' + key + '"></i>' +
-      label + '</span><span class="hub-reading"><strong>' + value + '</strong>' +
-      (unit ? '<small>' + unit + '</small>' : '') + '</span></span>';
-  }
-  const summary = '<span class="activity-summary">' +
-    metric("games-key", "对局数", num(games), "场") +
-    metric("cups-key", "逐局累计", net === 0 ? "+0" : signed(net), net === null ? "" : "杯") + '</span>';
+  const today = calendar.format(Date.now());
+  const metrics = [
+    ["cups", "逐局净杯", net === 0 ? "+0" : signed(net), net === null ? "" : "杯"],
+    ["games", "对局数", num(games), "场"],
+  ];
+  const controls = metrics.map(([key, label, value, unit]) =>
+    '<button type="button" class="activity-stat" data-activity-metric="' + key +
+    '" aria-controls="daily-' + key + '" aria-pressed="' + (key === activityMetric) + '">' +
+    '<span class="activity-label">' + label + '</span><span class="hub-reading"><strong>' + value +
+    '</strong>' + (unit ? '<small>' + unit + '</small>' : '') + '</span></button>'
+  ).join("");
+  const previews = metrics.map(([key, label]) =>
+    '<div id="daily-' + key + '" class="activity-preview" role="group" aria-label="每日' + label + '"' +
+    (key === activityMetric ? '' : ' hidden') + '>' + activityBars(activity, key, today) + '</div>'
+  ).join("");
   const range = activity.length ? coveredDates([activity[0].day, activity.at(-1).day]) : "";
-  return link('<span class="activity-title">' + head + '<small>' + e(range) + '</small></span>' +
-    summary + periodBars(activity, "day", true), params, "hub-tile hub-wide metric-state");
+  return '<div class="hub-tile hub-wide metric-state">' +
+    link(head + '<small>' + e(range) + '</small><span class="chev" aria-hidden="true">›</span>', params, "activity-title") +
+    '<div class="activity-summary" role="group" aria-label="切换图表指标">' + controls + '</div>' +
+    link(previews, params, "activity-detail") + '</div>';
 }
 
 function analysisTile({
@@ -2350,7 +2360,7 @@ function analysisHome() {
       {
         title: "竞技状态",
         params: { view: "state" },
-        symbol: "time",
+        symbol: "health",
         tone: "metric-state",
       },
     ],
@@ -3743,6 +3753,15 @@ document.addEventListener("submit", (ev) => {
 document.addEventListener("click", (ev) => {
   const el = ev.target.closest("button");
   if (!el) return;
+  if (el.dataset.activityMetric) {
+    if (el.dataset.activityMetric === activityMetric) return;
+    activityMetric = el.dataset.activityMetric;
+    for (const button of el.parentElement.children) {
+      button.setAttribute("aria-pressed", String(button === el));
+      $(button.getAttribute("aria-controls")).hidden = button !== el;
+    }
+    return;
+  }
   if (el.classList.contains("review-open"))
     return openComparison(groupsFor(getSession(el.dataset.group)),replayUI);
   if (el.dataset.poster) {

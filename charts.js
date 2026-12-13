@@ -111,8 +111,38 @@ export function recentActivity(buckets, firstDay, endDay) {
   return days;
 }
 
-export function periodBars(buckets, cadence, compact = false) {
-  if (!compact && !buckets.some(b => b.games > 0 || Number.isFinite(b.change)))
+function bucketLabel(b, cadence) {
+  return (cadence === "week" ? "周起始 " : "") + esc(b.day) + " · " + num(b.games) + " 场 · " +
+    (Number.isFinite(b.change) ? "净杯 " + cupChange(b.change) : "净杯未知");
+}
+
+// The preview shows one unit at a time, with a shared zero across its days.
+export function activityBars(days, metric, today) {
+  if (!days.length) return '<span class="quiet-empty">暂无对局</span>';
+  const cups = metric === "cups";
+  const values = days.map(day => cups ? day.change : day.games);
+  const known = values.filter(Number.isFinite);
+  const high = Math.max(0, ...known), low = Math.min(0, ...known);
+  const span = high - low || 1;
+  const zero = low < 0 ? 100 * high / span : 100;
+  const slots = days.map((day, i) => {
+    const value = values[i];
+    const label = cups && Number.isFinite(value) ? (value === 0 ? "+0" : signed(value)) : num(value);
+    const direction = !Number.isFinite(value) ? "missing" :
+      value === 0 ? "zero" : value < 0 ? "down" : "up";
+    const height = Number.isFinite(value) ? 100 * Math.abs(value) / span : 0;
+    const date = day.day === today ? "今天" : day.day.slice(-2);
+    return '<span class="activity-slot" role="img" aria-label="' + bucketLabel(day, "day") + '">' +
+      '<span class="activity-plot"><span class="activity-bar ' + direction + '" style="height:' + height + '%">' +
+      '<b class="activity-value' + (label.length > 5 ? " long" : "") + '">' + label + '</b></span></span>' +
+      '<time datetime="' + esc(day.day) + '">' + esc(date) + '</time></span>';
+  });
+  return '<span class="activity-series' + (low < 0 ? ' has-loss' : '') +
+    '" style="--zero:' + zero + '%">' + slots.join("") + '</span>';
+}
+
+export function periodBars(buckets, cadence) {
+  if (!buckets.some(b => b.games > 0 || Number.isFinite(b.change)))
     return '<p class="quiet-empty">当前范围暂无对局</p>';
 
   const changes = buckets.map(b => b.change).filter(Number.isFinite);
@@ -133,34 +163,18 @@ export function periodBars(buckets, cadence, compact = false) {
     return '<div aria-hidden="true" class="period-axis">' +
       (isCup && !changes.length ? "" : ticks.join("")) + '</div>';
   }
-  function bar(value, step, x, cls, width = 19) {
+  function bar(value, step, x, cls) {
     if (!Number.isFinite(value)) return "";
+    const width = 19;
     const level = zero - value / step * 40;
     if (value === 0) return '<line class="' + cls + '" x1="' + x + '" x2="' + (x + width) +
       '" y1="' + zero + '" y2="' + zero + '"/>';
     return '<rect class="' + cls + '" x="' + x + '" y="' + Math.min(zero, level) +
       '" width="' + width + '" height="' + Math.abs(zero - level) + '" rx="1.5"/>';
   }
-  function bucketLabel(b) {
-    return (cadence === "week" ? "周起始 " : "") + esc(b.day) + " · " + num(b.games) + " 场 · " +
-      (Number.isFinite(b.change) ? "净杯 " + cupChange(b.change) : "净杯未知");
-  }
-  if (compact) {
-    const slotWidth = 50;
-    const slots = Array.from({ length: activityDays }, (_, i) => {
-      const b = buckets[i];
-      const group = '<g class="activity-slot" transform="translate(' + (i * slotWidth) + ' 0)"';
-      if (!b) return group + ' aria-hidden="true"></g>';
-      return group + ' role="img" aria-label="' + bucketLabel(b) + '">' +
-        (b.games ? bar(b.games, gameStep, 15, "games-bar", 8) : "") +
-        bar(b.change, cupStep, 27, "cups-bar", 8) + '</g>';
-    });
-    return '<svg class="activity-preview" role="group" aria-label="每日对局数与净杯" viewBox="0 -3 ' +
-      (slotWidth * activityDays) + ' 166" preserveAspectRatio="none">' + slots.join("") + '</svg>';
-  }
   const groups = buckets.map(b => {
     const day = esc(b.day);
-    const label = bucketLabel(b);
+    const label = bucketLabel(b, cadence);
     const content = '<svg viewBox="0 0 50 160" preserveAspectRatio="none" aria-hidden="true">' +
       bar(b.games, gameStep, 4, "games-bar") + bar(b.change, cupStep, 27, "cups-bar") +
       '</svg><time datetime="' + day + '">' + day.slice(5).replace("-", "/") + '</time>';

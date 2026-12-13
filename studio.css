@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=8743311988bf3667") format("woff2");
+  src:url("./media/barlow-800.woff2?v=604e577232ab4a40") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=8743311988bf3667") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=604e577232ab4a40") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -32,7 +32,7 @@
 #rangeCoverage {letter-spacing:.012em}
 :where(.panel, .recent-session, .period-results) .cardhead h2 {font-size:18px}
 .panel:not(.career,.fighter-head,.timeline-card), .session-card,
-.hub-tile:not(.metric-cups), .hero-gallery, .personal-records .record-link {
+.hub-tile:not(.metric-cups,.metric-state), .hero-gallery, .personal-records .record-link {
   border:1px solid var(--outline);
   box-shadow:var(--paper-shadow);
   border-radius:12px;
@@ -44,7 +44,7 @@
 .hero-usage .statgrid > div {min-width:0}
 .hero-usage .cardhead {margin-bottom:10px}
 .panel.career,.scoreboard,.daily-pick,.feature-card,.home-performance,
-.recent-session,.period-results,.hub-tile.metric-cups,.panel.fighter-head,.panel.timeline-card {border-radius:12px}
+.recent-session,.period-results,.hub-tile.metric-cups,.hub-tile.metric-state,.panel.fighter-head,.panel.timeline-card {border-radius:12px}
 .recent-session {border-color:var(--edge)}
 .daily-pick {box-shadow:0 2px 0 var(--edge);border-width:1.5px}
 .period-results,.career .statgrid,.record-grid {font-variant-numeric:tabular-nums}
@@ -191,7 +191,7 @@
 .topic-figure .icon {width:88%;height:88%}
 .topic-tile:hover, .record-link:hover {border-color:var(--accent)}
 .analysis-heading small {font-size:12px}
-.hub-tile:not(.metric-cups):hover {border-color:var(--accent)}
+.hub-tile:not(.metric-cups,.metric-state):hover {border-color:var(--accent)}
 .hub-tile .hub-tile-title {gap:7px}
 .hub-tile .hub-tile-title .icon {color:var(--accent)}
 .hub-tile.metric-cups .hub-tile-title .icon {color:var(--cover-gold)}
