@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=49050c1d57a8236b") format("woff2");
+  src:url("./media/barlow-800.woff2?v=8743311988bf3667") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=49050c1d57a8236b") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=8743311988bf3667") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -274,8 +274,10 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
   touch-action:pan-y;-webkit-touch-callout:none;
 }
 .play-mark:hover,.play-mark:active {background:none;transform:none}
-/* Focus belongs to the skewed mark, not its larger rectangular hit area. */
-.play-mark:focus {outline:none}
+/* The hit area stays rectangular; focus and selection belong to the shape. */
+button:is(.play-mark,.pick-result) {
+  -webkit-appearance:none;appearance:none;outline:0;box-shadow:none;
+}
 .play-mark i {
   display:block;width:calc(100% - 2px);min-width:1px;height:var(--mark-height,15px);border-radius:2px;
   background:var(--draw-fill);transform:skew(-9deg);pointer-events:none;
@@ -285,10 +287,11 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
 .play-mark.mark-unknown i {background:var(--subtle);outline:1px dashed var(--line)}
 .play-mark.cut {margin-inline-start:6px}
 .play-mark.annotated::after {content:"";position:absolute;bottom:2px;width:6px;height:7px;background:var(--mint-ink);clip-path:polygon(0 0,100% 0,100% 100%,50% 68%,0 100%)}
-.play-mark:is(.inspecting,.paired-mark) i,
+.play-mark:is(.inspecting,.paired-mark,[aria-current=true]) i,
 .trail-track:not(:has(.paired-mark)) .play-mark:is(:focus-visible,:active) i {
   height:var(--mark-selected,22px);
 }
+.play-mark[aria-current=true] i {outline:0;box-shadow:inset 0 0 0 2px #191a17}
 .trail-legend {display:flex;align-items:center;justify-content:space-between;color:var(--secondary);font-size:12px;gap:8px}
 .trail-legend span:last-child {font-weight:600}
 .trail-preview {
@@ -345,7 +348,6 @@ body[data-view]:not([data-view=overview]) .boot-frame {display:none}
 }
 .pick-result.victory b {background:var(--signal);color:var(--on-signal)}
 .pick-result[aria-pressed=true] b {opacity:1;padding-block:9px;margin-block:-3px}
-.pick-result:focus {outline:none}
 .pick-result:focus-visible time {text-decoration:underline;text-underline-offset:3px}
 .pick-result:hover b {opacity:1}
 .compare-legend {

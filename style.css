@@ -122,7 +122,7 @@ button.link {
 a {
   text-decoration: none;
 }
-button:focus-visible,
+button:where(:not(.play-mark,.pick-result)):focus-visible,
 a:focus-visible,
 select:focus-visible,
 input:focus-visible,

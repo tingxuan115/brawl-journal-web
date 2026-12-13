@@ -1,18 +1,18 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=49050c1d57a8236b";
-import { shareDialog, shareModel } from "./souvenir.js?v=49050c1d57a8236b";
-import { teamPage, matchRanking, caseName } from "./team.js?v=49050c1d57a8236b";
-import { dailyCard, lineupRanks, recentTopics } from "./daily.js?v=49050c1d57a8236b";
-import { mapLabel } from "./map-names.js?v=49050c1d57a8236b";
-import { requestData, deviceNotes } from "./transport.js?v=49050c1d57a8236b";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=49050c1d57a8236b";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=8743311988bf3667";
+import { shareDialog, shareModel } from "./souvenir.js?v=8743311988bf3667";
+import { teamPage, matchRanking, caseName } from "./team.js?v=8743311988bf3667";
+import { dailyCard, lineupRanks, recentTopics } from "./daily.js?v=8743311988bf3667";
+import { mapLabel } from "./map-names.js?v=8743311988bf3667";
+import { requestData, deviceNotes } from "./transport.js?v=8743311988bf3667";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, table } from "./charts.js?v=8743311988bf3667";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=49050c1d57a8236b";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=49050c1d57a8236b";
+} from "./combat.js?v=8743311988bf3667";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=8743311988bf3667";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -27,7 +27,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=49050c1d57a8236b";
+} from "./routes.js?v=8743311988bf3667";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -94,7 +94,7 @@ const chartObservers = new Map(),
   chartInputs = new WeakMap(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=49050c1d57a8236b")
+fetch("./media/catalog.json?v=8743311988bf3667")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -1070,7 +1070,7 @@ function getSession(key) {
   if (key === "twenty") return {timeline:D.last_twenty};
   return D.selected_session?.id === key ? D.selected_session : D.sessions?.find(s=>s.id === key);
 }
-installTrails($("content"), (id, key) => detail(id, {source:getSession(key)}));
+const trails = installTrails($("content"), (id, key) => detail(id, {source:getSession(key)}));
 
 function formRibbon(outcomes) {
   if (!outcomes) return "";
@@ -2893,6 +2893,7 @@ $("dialog-content").addEventListener("click", (event) => {
 });
 
 async function detail(id, options = {}) {
+  trails.select(id);
   modal("单场复盘", blank("正在读取已归档对局…"));
   const serial = detailId;
   try {
@@ -3459,6 +3460,7 @@ function render(quiet = false) {
     }
   }
   bindCharts();
+  trails.refresh();
   finishVisuals(quiet);
   scheduleHero();
   scheduleTopics();

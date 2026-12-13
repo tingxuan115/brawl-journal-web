@@ -1,5 +1,5 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=49050c1d57a8236b";
-import { mapLabel } from "./map-names.js?v=49050c1d57a8236b";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=8743311988bf3667";
+import { mapLabel } from "./map-names.js?v=8743311988bf3667";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };
@@ -74,8 +74,23 @@ export function ribbon(matches, key, ui, data) {
 }
 
 export function installTrails(container, open) {
-  let active, gesture, timer, blockClick = false;
-  const target = el => el.closest?.(".play-mark");
+  let active, selected, gesture, blankTap, timer, blockedBy;
+  const target = el => el?.closest?.(".play-mark");
+  const cursor = stamp => container.querySelector(".compact-plot .trend-plot")?.setMatchCursor?.(stamp);
+  // Selection belongs to a battle, not to focus or a position in a rolling list.
+  function syncSelection() {
+    container.querySelectorAll(".play-mark").forEach(b=>{
+      if (b.dataset.stamp === selected) b.setAttribute("aria-current","true");
+      else b.removeAttribute("aria-current");
+    });
+    cursor(active?.dataset.stamp ?? selected);
+  }
+  function select(stamp) {
+    clearTimeout(timer);
+    clear();
+    selected=stamp;
+    syncSelection();
+  }
   function preview(button) {
     if (!button || active === button) return;
     clear();
@@ -89,24 +104,34 @@ export function installTrails(container, open) {
     container.querySelectorAll(".play-mark").forEach(b => {
       if (b.dataset.stamp === stamp) b.classList.add("paired-mark");
     });
-    container.querySelector(".compact-plot .trend-plot")?.setMatchCursor?.(stamp);
+    cursor(stamp);
   }
   function clear() {
     if (!active) return;
     active.closest(".match-trail")?.querySelector(".trail-preview")?.setAttribute("hidden","");
     active.classList.remove("inspecting");
     container.querySelectorAll(".paired-mark").forEach(b=>b.classList.remove("paired-mark"));
-    container.querySelector(".compact-plot .trend-plot")?.setMatchCursor?.(null);
+    cursor(selected);
     active=null;
   }
-  container.addEventListener("pointerdown",ev=>{
-    blockClick=false;
+  document.addEventListener("pointerdown",ev=>{
+    if(!ev.isPrimary || ev.button!==0) return;
+    blockedBy=null;
+    blankTap=null;
+    if(ev.target.closest("dialog") || (!selected && !active && !ev.target.closest(".match-trail")))return;
+    // Mobile browsers can retarget a tap under the strip to a nearby button.
+    // Use the actual contact point, and never treat a dialog/backdrop as blank.
+    const hit=ev.pointerType==="touch" ? document.elementFromPoint(ev.clientX,ev.clientY) : ev.target;
+    if(!hit?.closest("dialog,button,a,input,label,select,textarea,summary,[role=button]")) {
+      blankTap={x:ev.clientX,y:ev.clientY,id:ev.pointerId};
+      return;
+    }
     const b=target(ev.target);
-    if(!b || !ev.isPrimary) return;
+    if(!b || !container.contains(b)) return;
     const rail=b.parentElement;
     gesture={rail,x:ev.clientX,y:ev.clientY,id:ev.pointerId};
     clearTimeout(timer);
-    timer=setTimeout(()=>{ if (gesture) {blockClick=true;preview(b);} },340);
+    timer=setTimeout(()=>{ if (gesture) {blockedBy="gesture";preview(b);} },340);
   });
   container.addEventListener("pointermove",ev=>{
     if(!gesture) {
@@ -115,8 +140,8 @@ export function installTrails(container, open) {
     }
     if(gesture.id!==ev.pointerId)return;
     const dx=Math.abs(ev.clientX-gesture.x), dy=Math.abs(ev.clientY-gesture.y);
-    if (Math.max(dx,dy)<6 && !blockClick) return;
-    blockClick=true; clearTimeout(timer);
+    if (Math.max(dx,dy)<6 && !blockedBy) return;
+    blockedBy="gesture"; clearTimeout(timer);
     if(dy>dx && dy>12) { clear();return; }
     const nodes=gesture.rail.children;
     const hit=target(document.elementFromPoint(ev.clientX,ev.clientY) || {});
@@ -129,9 +154,19 @@ export function installTrails(container, open) {
     }
   });
   function end(ev) {
+    if(blankTap?.id===ev.pointerId) {
+      const tap=blankTap;
+      blankTap=null;
+      blockedBy="blank";
+      if(ev.type==="pointerup" && Math.hypot(ev.clientX-tap.x,ev.clientY-tap.y)<10) {
+        target(document.activeElement)?.blur();
+        if(selected || active)select(null);
+      }
+      return;
+    }
     if(!gesture || ev.pointerId!==gesture.id)return;
     gesture=null;clearTimeout(timer);
-    if(ev.type==="pointercancel") {blockClick=true;clear();}
+    if(ev.type==="pointercancel") {blockedBy="gesture";clear();}
     else if(ev.pointerType!=="mouse") timer=setTimeout(clear,1400);
   }
   window.addEventListener("pointerup",end);
@@ -139,7 +174,11 @@ export function installTrails(container, open) {
   container.addEventListener("pointerout",ev=>{
     if(!gesture && ev.pointerType==="mouse" && target(ev.target) && !target(ev.relatedTarget || {})) clear();
   });
-  container.addEventListener("focusin",ev=>{if(target(ev.target)?.matches(":focus-visible"))preview(target(ev.target));});
+  container.addEventListener("focusin",ev=>{
+    const b=target(ev.target);
+    // WebKit may restore focus-visible to the opener on dialog dismissal.
+    if(b?.matches(":focus-visible") && b.dataset.stamp!==selected)preview(b);
+  });
   container.addEventListener("focusout",ev=>{if(target(ev.target))clear();});
   container.addEventListener("keydown",ev=>{
     const b=target(ev.target); if(!b)return;
@@ -152,9 +191,13 @@ export function installTrails(container, open) {
   container.addEventListener("click", ev=>{
     const b=target(ev.target);if(!b)return;
     ev.preventDefault();ev.stopPropagation();
-    if (blockClick && ev.detail) return;
-    clear();open(b.dataset.stamp,b.closest(".match-trail").dataset.trail);
+    if (blockedBy && ev.detail) {
+      if(blockedBy==="blank")b.blur();
+      return;
+    }
+    open(b.dataset.stamp,b.closest(".match-trail").dataset.trail);
   });
+  return {select, refresh(){if(selected)syncSelection();}};
 }
 
 export function contrast(loss, win, kind) {
