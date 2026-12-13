@@ -1,15 +1,57 @@
-import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=604e577232ab4a40";
-import { choiceField } from "./choices.js?v=604e577232ab4a40";
+import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=99310224a1f0bfa6";
+import { choiceField } from "./choices.js?v=99310224a1f0bfa6";
 
 export const roleNames = {
-  Assassin: "刺客",
+  "Damage Dealer": "火力手",
+  Assassin: "突袭者",
+  Marksman: "射手",
+  Controller: "控场",
   Tank: "坦克",
   Support: "辅助",
-  Marksman: "射手",
-  "Damage Dealer": "输出",
-  Controller: "控制",
-  Artillery: "投掷",
+  Artillery: "投弹手",
 };
+
+// Reuse the filtered hero sample. Win rates use eligible games, not an
+// average of hero percentages. Missing trophy changes stay unknown.
+export function roleProfiles(rows, roles) {
+  const groups = new Map(Object.keys(roleNames).map(key => [key, {
+    key, games: 0, w: 0, n: 0, change: null, heroes: new Map(), metrics: {},
+  }]));
+  let total = 0;
+  for (const row of rows) {
+    if (!row.brawler || !row.games) continue;
+    total += row.games;
+    const group = groups.get(roles[row.brawler]);
+    if (!group) continue;
+    const id = String(row.brawler);
+    const member = group.heroes.get(id) || { id, games: 0, w: 0, n: 0 };
+    for (const item of [group, member]) {
+      item.games += row.games;
+      item.w += row.w;
+      item.n += row.n;
+    }
+    group.heroes.set(id, member);
+    if (Number.isFinite(row.trophy_change))
+      group.change = (group.change ?? 0) + row.trophy_change;
+    for (const key of ["damage_dealt","kills","deaths","damage_taken","healing"]) {
+      const value = row[key], n = row[key + "_n"];
+      if (!Number.isFinite(value) || !(n > 0)) continue;
+      const metric = group.metrics[key] ??= { total: 0, n: 0 };
+      metric.total += value;
+      metric.n += n;
+    }
+  }
+  return [...groups.values()].map(group => {
+    const members = [...group.heroes.values()].sort((a,b) => b.games-a.games || a.id.localeCompare(b.id));
+    for (const metric of Object.values(group.metrics)) metric.mean = metric.total / metric.n;
+    return {
+      key: group.key, games: group.games, w: group.w, n: group.n, change: group.change,
+      count: members.length, main: members[0], metrics: group.metrics,
+      share: total ? group.games * 100 / total : null,
+      rate: group.n ? group.w * 100 / group.n : null,
+    };
+  }).sort((a,b) => b.games-a.games || b.n-a.n);
+}
 const labels = {
   kills: "击杀",
   deaths: "阵亡",

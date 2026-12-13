@@ -55,6 +55,7 @@ export const icons = {
   refresh: "M20 7v5h-5m4-1a7 7 0 1 0-1 6",
   calendar: "M4 5h16v15H4z M8 3v4m8-4v4M4 10h16",
   filter: "M3 6h18M6 12h12m-9 6h6",
+  sort: "M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4",
   arrow: "M5 12h14m-6-6 6 6-6 6",
   ranked: "M4 5l8-2 8 2v7c0 4-4 7-8 9-4-2-8-5-8-9z M9 12l3-3 3 3",
   time: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0m-9-5v6l4 2",

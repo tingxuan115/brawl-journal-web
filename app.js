@@ -1,18 +1,19 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=604e577232ab4a40";
-import { shareDialog, shareModel } from "./souvenir.js?v=604e577232ab4a40";
-import { teamPage, matchRanking, caseName } from "./team.js?v=604e577232ab4a40";
-import { dailyCard, lineupRanks, recentTopics } from "./daily.js?v=604e577232ab4a40";
-import { mapLabel } from "./map-names.js?v=604e577232ab4a40";
-import { requestData, deviceNotes } from "./transport.js?v=604e577232ab4a40";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=604e577232ab4a40";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=99310224a1f0bfa6";
+import { shareDialog, shareModel } from "./souvenir.js?v=99310224a1f0bfa6";
+import { teamPage, matchRanking, caseName } from "./team.js?v=99310224a1f0bfa6";
+import { dailyCard, lineupRanks, recentTopics } from "./daily.js?v=99310224a1f0bfa6";
+import { mapLabel } from "./map-names.js?v=99310224a1f0bfa6";
+import { requestData, deviceNotes } from "./transport.js?v=99310224a1f0bfa6";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=99310224a1f0bfa6";
 import {
   combatSummary,
   comparisonsCard,
   exactCombat,
   historyDetail,
   roleNames,
-} from "./combat.js?v=604e577232ab4a40";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=604e577232ab4a40";
+  roleProfiles,
+} from "./combat.js?v=99310224a1f0bfa6";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=99310224a1f0bfa6";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -27,7 +28,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=604e577232ab4a40";
+} from "./routes.js?v=99310224a1f0bfa6";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -94,7 +95,7 @@ const chartObservers = new Map(),
   chartInputs = new WeakMap(),
   cardSignatures = new WeakMap();
 let media = new Set();
-fetch("./media/catalog.json?v=604e577232ab4a40")
+fetch("./media/catalog.json?v=99310224a1f0bfa6")
   .then((r) => (r.ok ? r.json() : []))
   .then((ids) => {
     media = new Set(ids);
@@ -412,7 +413,8 @@ let q,
   galleryExpanded = false,
   arrangingHeroes = false,
   pinOrder = new Set(),
-  heroScope = "all",
+  heroRole = "",
+  roleSort = "games",
   sortHero = "games",
   mapSort = "games",
   matchupSort = "games",
@@ -1510,39 +1512,35 @@ function usage() {
 }
 function heroRows() {
   const owned = new Map(D.owned.map((b) => [String(b.id), b])),
-    used = new Map(D.hero_stats.map((s) => [s.brawler, s]));
-  const ids =
-    heroScope === "all"
-      ? Object.keys(D.names)
-      : heroScope === "used"
-        ? [...used.keys()]
-        : [...owned.keys()];
+    used = new Map(D.hero_stats.map((s) => [String(s.brawler), s]));
+  const ids = Object.keys(D.names);
+  const sort = heroRole ? roleSort : sortHero;
   const value = (id) =>
-    sortHero === "games"
+    sort === "games"
       ? used.get(id)?.games || 0
-      : sortHero === "recent"
+      : sort === "recent"
         ? Date.parse(used.get(id)?.last || "") || 0
         : (owned.get(id)?.trophies ?? -1);
+  const priority = id => !heroRole && (arrangingHeroes ? pinOrder : pins).has(id) ? 1 : 0;
   const list = ids
     .filter(
       (id) =>
-        id &&
+        id && (!heroRole || roles[id] === heroRole) &&
         (hero(id) + " " + (D.names[id] || ""))
           .toLocaleLowerCase()
           .includes(heroSearch.trim().toLocaleLowerCase()),
     )
-    .sort(
-      (a, b) =>
-        Number((arrangingHeroes ? pinOrder : pins).has(b)) -
-          Number((arrangingHeroes ? pinOrder : pins).has(a)) ||
-        value(b) - value(a),
-    );
+    .sort((a,b) => priority(b) - priority(a) || value(b) - value(a) || a.localeCompare(b));
   if (!list.length) return blank("没有找到符合条件的英雄");
-  const limit = Math.max(20, pins.size);
+  const limit = heroRole ? Math.min(4, list.filter(id=>used.get(id)?.games>0).length) : Math.max(20, pins.size);
   const canFold = list.length > limit && !arrangingHeroes && !heroSearch.trim();
-  const visible = canFold && !galleryExpanded ? list.slice(0, limit) : list;
+  const collapsed = canFold && !galleryExpanded;
+  const visible = collapsed ? list.slice(0, limit) : list;
+  const more = galleryExpanded ? (heroRole ? "收起完整名单" : "收起图鉴") :
+    "展开" + (limit ? "其余 " : "全部 ") + num(list.length-limit) + " 位英雄";
   return (
-    '<div class="hero-gallery" id="heroGallery">' +
+    '<div class="hero-gallery' + (heroRole && collapsed ? " role-top" : "") + '" id="heroGallery"' +
+    (visible.length ? '' : ' hidden') + '>' +
     visible
       .map((id) => {
         const b = owned.get(id),
@@ -1552,15 +1550,13 @@ function heroRows() {
         const record = s ? num(s.games) + " 场" : "0 场";
         const score = s ? pct(s.rate) : "—";
         const facts =
-          e(name) +
-          "，" +
-          num(b?.trophies) +
-          " 杯，" +
+          e([name, roleNames[roles[id]], b ? "已拥有" : "未拥有"].filter(Boolean).join("，")) +
+          (b ? "，" + num(b.trophies) + " 杯" : "") + "，" +
           record +
           "，胜率 " +
           score;
         const contents =
-          '<span class="tile-image">' +
+          '<span class="tile-image' + (b ? "" : " unowned") + '">' +
           art(id, name) +
           (arrangingHeroes || pinned
             ? '<span class="tile-pin ' +
@@ -1572,9 +1568,10 @@ function heroRows() {
           "</span>" +
           '<span class="tile-name">' +
           e(name) +
-          '</span><span class="tile-cups">' +
-          icon("trophy") +
-          num(b?.trophies) +
+          '</span>' +
+          (!heroRole && roleNames[roles[id]] ? '<span class="tile-role">' + roleNames[roles[id]] + '</span>' : "") +
+          '<span class="tile-cups">' +
+          (b ? icon("trophy") + num(b.trophies) : "未拥有") +
           "</span>" +
           '<span class="tile-record"><span>' +
           record +
@@ -1606,28 +1603,108 @@ function heroRows() {
       .join("") +
     "</div>" + (canFold
       ? '<button type="button" class="textbtn gallery-more" id="galleryMore" aria-controls="heroGallery" aria-expanded="' +
-          galleryExpanded + '">' + (galleryExpanded ? "收起图鉴" : "展开其余 " + num(list.length-limit) + " 位英雄") + "</button>"
+          galleryExpanded + '">' + more + '<span class="choice-chevron" aria-hidden="true"></span></button>'
       : "")
   );
 }
-let roles = {},
-  roleRequest;
+let roles = JSON.parse($("heroRoles")?.textContent || "{}");
 const combatUnits = new Map();
-function loadRoles() {
-  roleRequest ??= fetch("./media/roles.json")
+// Older local servers may still serve the unexpanded HTML template.
+if (!$("heroRoles")) {
+  fetch("./media/roles.json")
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
       if (!data?.roles) return;
       roles = data.roles;
-      if (
-        view === "heroes" && paintedRoute === location.search &&
-        q.brawler &&
-        D &&
-        !document.querySelector("dialog[open]")
-      )
-        render(true);
+      if (view === "heroes" && paintedRoute === location.search && D) render(true);
     })
     .catch(() => {});
+}
+function activeRole() {
+  return roleProfiles(D.hero_stats, roles).find(group => group.key === heroRole);
+}
+function roleMean(metric, digits = 0) {
+  return metric ? metric.mean.toLocaleString("zh-CN", {minimumFractionDigits:digits,maximumFractionDigits:digits}) : "—";
+}
+function roleCard() {
+  if (!heroRole) return "";
+  const {key, main, games, n, w, count, rate, change, share, metrics} = activeRole();
+  const name = main ? hero(main.id) : "";
+  const figure = main && /^\d+$/.test(main.id) ? '<div class="role-art" aria-hidden="true">' +
+    '<img class="role-model" src="./media/model-' + main.id + '.webp" data-model="' + main.id + '" alt=""></div>' : "";
+  const record = games ? num(games) + " 场 · 出场占比 " + pct(share) : "当前筛选下暂无出场";
+  const cover = '<div class="role-cover"><div class="role-copy"><small>职业画像</small><h3>' +
+    roleNames[key] + '</h3><span>' + record + '</span></div>' + figure +
+    (main ? link(e(name) + " · " + num(main.games) + " 场",
+      { view:"heroes", brawler:main.id }, "role-lead") : "") + '</div>';
+  const facts = stattiles([
+    ["胜率", pct(rate)], ["逐局净杯", cupChange(change)], ["出场英雄", num(count) + " 位"],
+    ["场均输出", roleMean(metrics.damage_dealt)], ["场均击杀", roleMean(metrics.kills,2)],
+    ["场均阵亡", roleMean(metrics.deaths,2)],
+  ]);
+  const otherN = n - (main?.n || 0);
+  const insight = !main ? "可展开查看该职业的全部英雄" :
+    otherN && main.n ? e(name) + "胜率 " + pct(main.w*100/main.n) +
+      "，其余 " + (count-1) + " 位合计 " + pct((w-main.w)*100/otherN) :
+    e(name) + "占该职业场次的 " + pct(main.games*100/games);
+  return cover + '<div class="role-summary">' + facts +
+    '<div class="role-meta"><span>' + insight +
+    '</span><button type="button" class="textbtn" id="roleStats">统计明细 ›</button></div></div>';
+}
+function showRoleStats() {
+  const {games,n,w,main,metrics} = activeRole();
+  const rows = [["输出伤害","damage_dealt"],["击杀","kills"],["阵亡","deaths"],
+    ["承受伤害","damage_taken"],["治疗","healing"]].map(([label,key])=>{
+    const metric = metrics[key];
+    return [label, num(metric?.n ?? 0), num(metric?.total), roleMean(metric,2)];
+  });
+  modal(roleNames[heroRole] + " · 统计明细",
+    caption(num(games) + " 场出场 · " + num(n) + " 场有效赛果 · " + num(w) + " 胜") +
+    (main ? '<p class="role-focus">' + e(hero(main.id)) + "占该职业出场的 " + pct(main.games*100/games) + "。</p>" : "") +
+    table(["数据","记录场次","合计","场均"],rows) +
+    caption("场均只计算该项有记录的对局，零值计入，缺失不计。"));
+}
+function roleSection() {
+  if (!Object.keys(roles).length) return "";
+  const choices = [["", "全部"], ...Object.entries(roleNames)].map(([key,label]) =>
+    '<button type="button" data-hero-role="' + key + '" aria-pressed="' + (key === heroRole) +
+    '" aria-controls="roleProfile herorows">' + label + '</button>'
+  ).join("");
+  return '<div class="role-section"><div class="role-switch" role="group" aria-label="按职业查看画像和图鉴">' +
+    choices + '</div><div id="roleProfile" aria-live="polite"' + (heroRole ? "" : " hidden") +
+    '>' + roleCard() + '</div></div>';
+}
+function compareRoles() {
+  const profiles = roleProfiles(D.hero_stats, roles);
+  const focus = heroRole ? profiles.find(g => g.key === heroRole) : profiles[0];
+  const concentration = focus.main
+    ? roleNames[focus.key] + "出场 " + num(focus.games) + " 场，其中" + e(hero(focus.main.id)) +
+      "占 " + pct(focus.main.games*100/focus.games) + "。"
+    : "当前职业暂无出场记录。";
+  const owned = new Set(D.owned.map(b => String(b.id)));
+  const rows = profiles.map(g => {
+    const leader = g.main ? art(g.main.id,hero(g.main.id),owned.has(g.main.id) ? "role-face" : "role-face unowned") :
+      '<span class="role-face">' + icon("pool") + '</span>';
+    return '<button type="button" class="role-row" data-hero-role="' + g.key + '" aria-pressed="' +
+      (g.key === heroRole) + '"><span>' + leader + roleNames[g.key] + '</span>' +
+      '<span>' + num(g.games) + '</span><span>' + pct(g.share) + '</span>' +
+      '<strong>' + pct(g.rate) + '</strong><span>' + cupChange(g.change) + '</span></button>';
+  }).join("");
+  modal("职业对比", '<div class="role-comparison"><p class="role-focus">' + concentration + '</p>' +
+    '<div class="role-row role-head"><span>职业</span><span>场次</span><span>占比</span><span>胜率</span><span>净杯</span></div>' +
+    rows + caption("点选职业查看画像和图鉴。占比按当前选人场次计算，胜率只计有效胜负平，净杯只累加已记录的奖杯变化。") + '</div>');
+}
+function selectHeroRole(key) {
+  const fromDialog = $("drawer").open;
+  if (fromDialog) $("drawer").close();
+  if (key === heroRole) return;
+  heroRole = key;
+  roleSort = "games";
+  heroSearch = "";
+  $("herosearch").value = "";
+  galleryExpanded = false;
+  render(true);
+  if (fromDialog) document.querySelector(".role-switch").scrollIntoView({block:"nearest"});
 }
 function equipment() {
   const groups = {
@@ -1657,7 +1734,6 @@ function equipment() {
 }
 function heroes() {
   if (q.brawler) {
-    loadRoles();
     const b = D.owned.find((h) => String(h.id) === q.brawler) || {},
       s = D.summary,
       c = D.combat,
@@ -1667,7 +1743,7 @@ function heroes() {
       (role === "Marksman" ? "per_minute" : "mean");
     const identity =
       '<div class="fighter-identity">' +
-      art(q.brawler, hero(q.brawler)) +
+      art(q.brawler, hero(q.brawler), b.id ? "portrait" : "portrait unowned") +
       "<div><h2>" +
       e(hero(q.brawler)) +
       "</h2><p>" +
@@ -1745,36 +1821,27 @@ function heroes() {
       '<div class="toolbar hero-toolbar"><input id="herosearch" type="search" aria-label="搜索英雄" placeholder="搜索英雄" value="' +
         e(heroSearch) +
         '">' +
-        subSelect(
-          "heroscope",
-          [
-            ["owned", "已拥有"],
-            ["all", "全部"],
-            ["used", "期间已使用"],
-          ],
-          heroScope,
-          "范围",
-        ) +
-        subSelect(
-          "herosort",
+        choiceField(
+          "排序",
           [
             ["cups", "奖杯"],
             ["games", "使用次数"],
             ["recent", "最近使用"],
           ],
-          sortHero,
-          "排序",
+          heroRole ? roleSort : sortHero,
+          {id:"herosort",compact:true,prefix:icon("sort")},
         ) +
-        '</div><div id="herorows">' +
+        '</div>' + roleSection() + '<div id="herorows">' +
         heroRows() +
         "</div>",
       "full hero-collection",
       "",
+      '<div class="gallery-actions"><button type="button" id="compareRoles" class="textbtn">职业对比</button>' +
       '<button class="textbtn arrange-heroes" aria-pressed="' +
         arrangingHeroes +
         '">' +
         (arrangingHeroes ? "完成" : "固定英雄") +
-        "</button>",
+        "</button></div>",
     )
   );
 }
@@ -3724,8 +3791,12 @@ document.addEventListener("change", (ev) => {
   }
   const handlers = {
     teamTrend: () => (teamTrend = el.value),
-    heroscope: () => (heroScope = el.value),
-    herosort: () => (sortHero = el.value),
+    herosort: () => {
+      if (heroRole) {
+        roleSort = el.value;
+        galleryExpanded = roleSort !== "games";
+      } else sortHero = el.value;
+    },
     mapsort: () => (mapSort = el.value),
   };
   if (handlers[el.id]) {
@@ -3753,6 +3824,9 @@ document.addEventListener("submit", (ev) => {
 document.addEventListener("click", (ev) => {
   const el = ev.target.closest("button");
   if (!el) return;
+  if (el.id === "compareRoles") return compareRoles();
+  if (el.id === "roleStats") return showRoleStats();
+  if (el.hasAttribute("data-hero-role")) return selectHeroRole(el.dataset.heroRole);
   if (el.dataset.activityMetric) {
     if (el.dataset.activityMetric === activityMetric) return;
     activityMetric = el.dataset.activityMetric;
@@ -3783,7 +3857,10 @@ document.addEventListener("click", (ev) => {
   if (el.id === "galleryMore") {
     galleryExpanded = !galleryExpanded;
     const previous = $("heroGallery").children.length;
-    refreshGallery();
+    if (heroRole && !galleryExpanded && roleSort !== "games") {
+      roleSort = "games";
+      render(true);
+    } else refreshGallery();
     if (galleryExpanded) $("heroGallery").children[previous]?.focus({preventScroll:true});
     else $("galleryMore").focus();
     return;

@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=604e577232ab4a40") format("woff2");
+  src:url("./media/barlow-800.woff2?v=99310224a1f0bfa6") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=604e577232ab4a40") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=99310224a1f0bfa6") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -43,6 +43,125 @@
 .hero-usage .statgrid strong {font-variant-numeric:tabular-nums;font-size:clamp(17px,4.8vw,22px)}
 .hero-usage .statgrid > div {min-width:0}
 .hero-usage .cardhead {margin-bottom:10px}
+.gallery-actions {display:flex;gap:16px;align-items:center}
+.gallery-actions .textbtn {min-height:44px;padding:0;font-size:13px}
+.gallery-actions #compareRoles {color:var(--accent)}
+.role-section {min-width:0;container-type:inline-size;grid-column:1/-1}
+#roleProfile {
+  margin-top:12px;scroll-margin-top:72px;
+  border:2px solid var(--edge);border-radius:12px;overflow:hidden;
+  box-shadow:var(--shadow);background:var(--surface);
+}
+.role-cover {
+  position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;
+  background:var(--cover);color:var(--cover-text);min-height:119px;padding:14px 16px;
+}
+.role-copy {display:grid;gap:4px}
+.role-copy small {
+  display:flex;align-items:center;gap:7px;color:var(--cover-text);font-size:12px;font-weight:600;
+}
+.role-copy small::before {
+  content:"";width:6px;height:13px;transform:skewX(-14deg);background:var(--signal);
+}
+.role-copy h3 {color:var(--signal);font-size:30px;line-height:1.28;font-weight:850;letter-spacing:-.04em}
+.role-copy>span {font-size:13px;font-weight:550;font-variant-numeric:tabular-nums}
+.role-art {
+  position:absolute;z-index:-1;inset:0 0 0 54%;pointer-events:none;
+}
+.role-art::before {
+  content:"";position:absolute;inset:0 -20% 0 14%;transform:skewX(-15deg);
+  border-left:5px solid var(--cover);box-shadow:-3px 0 var(--signal);
+  background:radial-gradient(#73450f38 1px,transparent 1.3px) 0 0/7px 7px,
+    linear-gradient(115deg,#ffe877,var(--signal));
+}
+.role-art .role-model {
+  position:absolute;display:block;width:100%;height:137%;top:2%;left:3%;
+  object-fit:contain;object-position:center top;filter:drop-shadow(1px 3px 1px #3d270a35);
+}
+.role-lead {
+  position:absolute;right:0;bottom:0;padding:20px 9px 7px 18px;
+  color:var(--cover-text);font-size:12px;font-weight:650;line-height:1.4;
+}
+.role-lead::before {
+  content:"";position:absolute;inset:16px -6px 3px 7px;transform:skewX(-12deg);
+  background:var(--cover);z-index:-1;
+}
+.role-summary {padding:13px 16px 0;display:grid;align-content:center;gap:10px;min-width:0}
+.role-summary .statgrid {grid-template-columns:1fr 1.12fr 1fr;gap:12px 0}
+.role-summary .statgrid>div:not(:nth-child(3n+1)) {padding-left:clamp(10px,4cqi,28px);border-left:1px solid var(--line)}
+.role-summary .statgrid small {font-size:12px}
+.role-summary .statgrid strong {
+  font-size:clamp(20px,6.2cqi,30px);font-weight:800;line-height:1.2;margin-top:2px;
+  font-family:var(--display-font);letter-spacing:-.02em;white-space:nowrap;
+}
+.role-meta {
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  border-top:1px solid var(--line);color:var(--secondary);font-size:12px;line-height:1.5;
+}
+.role-meta>span {padding-block:7px;text-wrap:pretty}
+.role-meta button {color:var(--accent);flex:none;min-height:44px;font-size:13px;font-weight:650;padding:0}
+.role-switch {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+  padding:4px;background:var(--subtle);border:1px solid var(--line);border-radius:11px;
+}
+.role-switch button {min-height:44px;border-radius:7px;font-size:14px;font-weight:600;color:var(--secondary)}
+.role-switch button[aria-pressed=true] {color:var(--on-signal);background:var(--signal);font-weight:750}
+@media (hover:hover) {
+  .role-switch button[aria-pressed=false]:hover {background:var(--surface);color:var(--text)}
+  .role-meta button:hover {background:none;text-decoration:underline}
+}
+#drawer:has(.role-comparison) {width:min(100%,620px)}
+.role-focus {border-left:4px solid var(--signal);padding-left:10px;font-size:14px;font-weight:600}
+.caption + .role-focus {margin-block:12px}
+.role-focus + .scroll + .caption {margin-top:12px}
+.role-row {
+  display:grid;grid-template-columns:1.8fr .85fr 1.12fr 1.12fr 1.2fr;align-items:center;
+  width:100%;min-height:54px;padding:0 4px;gap:3px;border-bottom:1px solid var(--line);
+  font-size:clamp(12px,3.3vw,15px);line-height:1.35;font-variant-numeric:tabular-nums;text-align:right;
+}
+.role-row>span:first-child {display:flex;align-items:center;gap:7px;font-weight:650;text-align:left}
+.role-row[aria-pressed=true] {background:var(--accent-bg);border-radius:7px}
+.role-head {min-height:36px;font-size:12px;color:var(--secondary);margin-top:6px}
+.role-face {display:grid;place-items:center;width:clamp(22px,7vw,36px);aspect-ratio:1;border-radius:22%;object-fit:contain}
+.role-comparison .caption:last-child {margin-top:14px}
+@container (min-width:680px) {
+  #roleProfile {display:grid;grid-template-columns:43% 1fr}
+  .role-cover {min-height:154px;padding:20px}
+  .role-copy {gap:7px}
+  .role-copy h3 {font-size:36px}
+  .role-art .role-model {height:116%}
+  .role-summary {padding:16px 22px 7px;gap:16px}
+  .role-meta {font-size:13px}
+  .role-switch {grid-template-columns:repeat(8,minmax(0,1fr))}
+}
+@container (max-width:330px) {
+  .role-copy>span,.role-lead {font-size:12px}
+  .role-cover {padding-inline:11px}
+  .role-summary {padding-inline:11px}
+  .role-summary .statgrid strong {font-size:18px}
+  .role-switch button {font-size:13px;padding:0 2px}
+}
+@media(max-width:365px) {
+  .role-row {padding-inline:0;grid-template-columns:1.35fr .8fr 1fr 1fr 1.24fr}
+  .role-face {display:none}
+}
+@media(max-width:600px) {
+  .panel.hero-usage {padding-block:10px}
+  .role-cover {min-height:104px;padding-block:9px}
+  .role-copy {gap:3px}
+  .role-copy h3 {font-size:27px}
+  .role-summary {padding-top:9px;gap:7px}
+  .role-summary .statgrid {row-gap:8px}
+  .role-switch {gap:0;padding:2px}
+  .hero-collection .cardhead {margin-bottom:4px}
+  .hero-collection .hero-toolbar {margin-top:4px}
+}
+@media(max-width:719px) {
+  .role-section {margin-bottom:12px}
+}
+@media(min-width:720px) and (max-width:860px) {
+  .gallery-actions {gap:9px}
+}
 .panel.career,.scoreboard,.daily-pick,.feature-card,.home-performance,
 .recent-session,.period-results,.hub-tile.metric-cups,.hub-tile.metric-state,.panel.fighter-head,.panel.timeline-card {border-radius:12px}
 .recent-session {border-color:var(--edge)}

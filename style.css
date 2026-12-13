@@ -129,12 +129,11 @@ button.link {
 a {
   text-decoration: none;
 }
-button:where(:not(.play-mark,.pick-result)):focus-visible,
+button:where(:not(.play-mark,.pick-result,.hour,.heat,.period-group)):focus-visible,
 a:focus-visible,
 select:focus-visible,
 input:focus-visible,
 summary:focus-visible,
-.trend-plot:focus-visible,
 textarea:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -502,6 +501,24 @@ textarea {
   font-size: 11px;
   touch-action: pan-y;
 }
+/* Keep the keyboard indicator on the data point, including WebKit's SVG focus. */
+.plot .trend-plot, .plot .trend-plot:focus,
+:is(.scroll,.period-scroll,.review-select,.choice-list,.heat,.hour,.period-group):focus {
+  outline: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.trend-plot:focus-visible .chart-point circle:first-child {
+  opacity: 1;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+:is(.scroll,.period-scroll,.review-select,.choice-list):focus-visible {
+  box-shadow: inset 0 -3px var(--signal);
+}
+button:is(.hour,.heat):focus-visible {
+  box-shadow: inset 0 0 0 2px var(--text), inset 0 0 0 3px var(--signal);
+}
 .trend-plot > * {
   pointer-events: none;
 }
@@ -851,7 +868,7 @@ tr:last-child td {
   color: var(--secondary);
   font-size: 12px;
 }
-.period-group:focus-visible { outline-offset: -2px; }
+.period-group:focus-visible time {color:var(--text);text-decoration:underline 2px var(--accent);text-underline-offset:2px}
 .period-group svg { width: min(88%, 76px); height: var(--plot-height); overflow: visible; }
 .period-group time { white-space: nowrap; }
 .period-group .games-bar { fill: url(#games-hatch); stroke: var(--games-edge); }

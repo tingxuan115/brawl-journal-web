@@ -1,8 +1,6 @@
 {
-  "checked": "2026-12-09",
-  "overrides": {
-    "16000111": "https://brawlify.com/brawlers/16000111"
-  },
+  "checked": "2026-12-13",
+  "build": "70.648",
   "roles": {
     "16000000": "Damage Dealer",
     "16000001": "Damage Dealer",
@@ -90,6 +88,7 @@
     "16000085": "Assassin",
     "16000086": "Assassin",
     "16000087": "Artillery",
+    "16000088": "Damage Dealer",
     "16000089": "Controller",
     "16000090": "Tank",
     "16000091": "Damage Dealer",
@@ -112,7 +111,9 @@
     "16000108": "Support",
     "16000109": "Controller",
     "16000110": "Damage Dealer",
-    "16000111": "Artillery"
+    "16000111": "Artillery",
+    "16000112": "Marksman",
+    "16000113": "Damage Dealer"
   },
-  "source": "https://api.brawlapi.com/v1/brawlers.json"
+  "source": "https://github.com/tailsjs/brawl-stars-assets/blob/437af4bf141583719a77f4fc83d8763154191484/70.648/csv_logic/characters.csv"
 }
