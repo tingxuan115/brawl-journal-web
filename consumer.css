@@ -400,6 +400,7 @@ body[data-view="trends"] .context-strip { margin: 8px 0 0; }
   padding: 5px 14px;
   min-height: 44px;
   font-size: 13px;
+  white-space: nowrap;
 }
 .seg button.on {
   color: var(--on-signal);
@@ -417,6 +418,7 @@ body[data-view="trends"] .context-strip { margin: 8px 0 0; }
   color: var(--secondary);
   min-height: 44px;
   font-size: 13px;
+  white-space: nowrap;
 }
 .filter-trigger .icon {
   width: 15px;
@@ -990,7 +992,6 @@ h2,
   min-width: 0;
 }
 .hero-toolbar .choice-trigger { gap: 7px; padding-inline: 10px 13px; }
-.hero-toolbar .choice-trigger [data-choice-text] { white-space: nowrap; }
 .hero-gallery .unowned .portrait, .fighter-identity .portrait.unowned, .role-face.unowned { filter: grayscale(1); }
 .hero-gallery .unowned ~ .tile-cups { color: var(--secondary); font-size: 12px; }
 .tile-role { font-size: 11px; color: var(--secondary); margin-bottom: 4px; }
@@ -1191,6 +1192,7 @@ h2,
 }
 .range-dates {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 .quiet-empty {
@@ -1447,10 +1449,6 @@ td:first-child {
   .formgrid input {
     min-width: 0;
     width: 100%;
-  }
-  .range-dates {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2328,6 +2326,20 @@ body[data-view]:not([data-view="overview"]) .boot-history .history-panels {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Short controls move as a unit. Allow long map names and review titles to wrap. */
+:is(.team-controls, .toolbar, .trend-controls, .date-field) [data-choice-text] {
+  white-space: nowrap;
+}
+.range-dates .date-field {
+  flex: 0 0 max-content;
+}
+@media (max-width: 780px) {
+  .range-dates .date-field { flex-grow: 1; }
+}
+@media (max-width: 380px) {
+  .range-dates { gap: 8px; }
+  .range-dates .choice-trigger { padding-inline: 8px 10px; gap: 5px; }
+}
 .choice-trigger .icon {
   width: 16px;
   height: 16px;
@@ -2907,10 +2919,25 @@ button.history-metric {
   gap: 12px;
 }
 .team-controls {
+  align-items: stretch;
   flex-wrap: wrap;
   margin: 4px 0 12px;
 }
-.team-controls .choice-field {width:118px}
+.team-controls .choice-field {
+  flex: none;
+  width: max-content;
+  min-width: 132px;
+}
+.team-controls .choice-trigger {
+  flex: 1;
+  min-height: 44px;
+}
+.team-period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.team-period span { white-space: nowrap; }
 .team-period,
 .rank-dist > span,
 .streak-table small,
@@ -3078,11 +3105,13 @@ main.shell {
     gap: 8px;
   }
   .team-controls .seg button {
+    min-width: 44px;
     padding-inline: 10px;
   }
+  .team-controls .choice-field { min-width: 126px; }
   .team-controls .choice-trigger {
     font-size: 13px;
-    min-height: 40px;
+    padding-inline: 10px 13px;
   }
   .team-kpis small {
     font-size: 12px;
@@ -3114,11 +3143,12 @@ main.shell {
 }
 .team-main .rank-list a span {font-size:12px;color:var(--secondary);font-weight:500}
 .team-main .rank-list a b {font-size:14px;font-weight:650}
-@media(max-width:780px) {
-  .team-controls .choice-field {width:111px}
+@media(max-width:380px) {
+  .team-controls .seg button { padding-inline: 7px; }
 }
 @media(max-width:359px) {
-  .team-controls .choice-field {width:100%}
+  .team-controls :is(.seg, .choice-field) {width:100%}
+  .team-controls .seg button {flex:1}
 }
 .team-fact > b {
   font-variant-numeric: tabular-nums;
@@ -3766,8 +3796,7 @@ main.shell {
   .recent-session { order: -1; }
   .browse-tools { flex-wrap: wrap; gap: 6px; }
   .browse-tools .seg button { white-space: nowrap; padding-inline: 7px; min-width: 44px; }
-  .browse-tools .filter-trigger { min-width: 0; padding-inline: 3px; }
-  .browse-tools .filter-trigger span { overflow-wrap: anywhere; }
+  .browse-tools .filter-trigger { flex: none; padding-inline: 3px; }
 }
 @media (max-width: 380px) {
   .hub-tile.topic-tile { padding: 10px; }

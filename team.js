@@ -1,5 +1,5 @@
-import { esc as e, num, pct, objectiveName, signed } from "./charts.js?v=99310224a1f0bfa6";
-import { choiceField } from "./choices.js?v=99310224a1f0bfa6";
+import { esc as e, num, pct, objectiveName, signed } from "./charts.js?v=3b1f844054fa50c8";
+import { choiceField } from "./choices.js?v=3b1f844054fa50c8";
 
 const rankNames = { 1: "第一", 2: "第二", 3: "第三", tie: "并列" };
 const seriesNames = {
@@ -162,15 +162,15 @@ export function teamPage(
   const top = panel(
     "我的队内位置",
     switcher +
-      '<p class="team-period">' +
+      '<p class="team-period"><span>' +
       e(date(t.start, true)) +
       " — " +
       e(date(t.end, true)) +
-      " · " +
+      "</span> <span>" +
       t.games +
       " 场 3v3 · " +
       group +
-      "</p>" +
+      "</span></p>" +
       '<div class="team-kpis"><div><small>估算队内第一率</small><strong>' +
       pct(s.first.rate) +
       "</strong>" +
