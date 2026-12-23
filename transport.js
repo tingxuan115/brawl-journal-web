@@ -57,7 +57,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=3b1f844054fa50c8",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=52a805d488baf251",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     worker.onerror=()=>stopWorker();
@@ -149,12 +149,15 @@ async function operate(route,query,body){
   await Promise.all([refresh(),localReady]);
   if(route==="api/annotation" && privateWriteError)throw Error(privateWriteError);
   // A missing optional pack (for example during CDN propagation) is recoverable.
-  const fast = await quick(route, query, feed).catch(() => undefined);
+  const snapshot = feed;
+  const fast = await quick(route, query, snapshot).catch(() => undefined);
   if (fast) return fast;
   let result = route === "api/annotation" && recentEdit(body);
   if (!result) {
     await start();
-    result=await rpc({shards:feed.shards,request:{route,query,body}});
+    result=await rpc({shards:snapshot.shards,request:{route,query,body}});
+    // Keep the publication time paired with the shards used by this worker query.
+    if (route === "api/journal") result.published = snapshot.published;
   }
   if(route==="api/annotation"){
     changes[result.group]??={};

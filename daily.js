@@ -1,8 +1,13 @@
-import { esc, icon, num, pct } from "./charts.js?v=3b1f844054fa50c8";
-import { mapLabel } from "./map-names.js?v=3b1f844054fa50c8";
+import { esc, icon, num, pct } from "./charts.js?v=52a805d488baf251";
+import { mapLabel } from "./map-names.js?v=52a805d488baf251";
 
 // Date strings are Beijing civil dates, so this also works off-line across midnight.
 const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);
+
+// Public editions have a publication timestamp. The local dashboard reads polls directly.
+export function updateStamp(data) {
+  return data.published || data.status.battle_at;
+}
 
 // The feed can outlive a rolling boundary. Apply only expired aggregate
 // changes and keep the link anchored to the sample currently displayed.

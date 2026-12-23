@@ -1,10 +1,10 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=3b1f844054fa50c8";
-import { shareDialog, shareModel } from "./souvenir.js?v=3b1f844054fa50c8";
-import { teamPage, matchRanking, caseName } from "./team.js?v=3b1f844054fa50c8";
-import { dailyCard, lineupRanks, recentTopics } from "./daily.js?v=3b1f844054fa50c8";
-import { mapLabel } from "./map-names.js?v=3b1f844054fa50c8";
-import { requestData, deviceNotes } from "./transport.js?v=3b1f844054fa50c8";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=3b1f844054fa50c8";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=52a805d488baf251";
+import { shareDialog, shareModel } from "./souvenir.js?v=52a805d488baf251";
+import { teamPage, matchRanking, caseName } from "./team.js?v=52a805d488baf251";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=52a805d488baf251";
+import { mapLabel } from "./map-names.js?v=52a805d488baf251";
+import { requestData, deviceNotes } from "./transport.js?v=52a805d488baf251";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=52a805d488baf251";
 import {
   combatSummary,
   comparisonsCard,
@@ -12,8 +12,8 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=3b1f844054fa50c8";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=3b1f844054fa50c8";
+} from "./combat.js?v=52a805d488baf251";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=52a805d488baf251";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -28,7 +28,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=3b1f844054fa50c8";
+} from "./routes.js?v=52a805d488baf251";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -94,14 +94,17 @@ let paintedRoute = "",
 const chartObservers = new Map(),
   chartInputs = new WeakMap(),
   cardSignatures = new WeakMap();
-let media = new Set();
-fetch("./media/catalog.json?v=3b1f844054fa50c8")
-  .then((r) => (r.ok ? r.json() : []))
-  .then((ids) => {
-    media = new Set(ids);
-    if (D && paintedRoute === location.search && !$("drawer").open) render(true);
-  })
-  .catch(() => {});
+const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
+// Support older local servers that still return the unexpanded template.
+if (!$("mediaCatalog")) {
+  fetch("./media/catalog.json?v=52a805d488baf251")
+    .then(r => r.ok ? r.json() : [])
+    .then(ids => {
+      for (const id of ids) media.add(id);
+      if (D && paintedRoute === location.search && !$("drawer").open) render(true);
+    })
+    .catch(() => {});
+}
 // Game build 70.648: character InstanceID and its EN/CN localization key.
 const brawlerNames = {
   16000000: ["SHELLY", "雪莉"],
@@ -235,7 +238,9 @@ function art(key, label, cls = "portrait") {
   return file
     ? '<img class="' +
         cls +
-        '" src="./media/' +
+        '"' +
+        (/^16\d{6}$/.test(key) ? ' data-portrait="' + key + '"' : "") +
+        ' src="./media/' +
         encodeURIComponent(file) +
         '" alt="' +
         e(label || "") +
@@ -1245,6 +1250,22 @@ function frameHero(img) {
 }
 document.addEventListener("load", e => frameHero(e.target), true);
 document.addEventListener("error", ({ target }) => {
+  if (target.matches?.("img[data-portrait]")) {
+    // Standalone portraits and session mosaics use independent files.
+    if (target.getAttribute("src").endsWith(".webp")) {
+      target.src = "./media/face-" + target.dataset.portrait + ".svg";
+    } else {
+      const placeholder = document.createElement("span");
+      placeholder.className = target.className + " neutral-art";
+      if (target.alt) {
+        placeholder.setAttribute("role", "img");
+        placeholder.setAttribute("aria-label", target.alt);
+      } else placeholder.setAttribute("aria-hidden", "true");
+      placeholder.innerHTML = icon("pool");
+      target.replaceWith(placeholder);
+    }
+    return;
+  }
   if (target.matches?.("img[data-model]")) {
     const id = target.dataset.model;
     delete target.dataset.model;
@@ -2839,7 +2860,7 @@ function profileView() {
         "appearanceButton",
         themeAction(),
       ) +
-        caption("战绩更新于 " + date(D.status.battle_at)) +
+        caption("战绩更新于 " + date(updateStamp(D))) +
         '<details><summary>关于 Brawl Journal</summary><p>本应用为独立粉丝作品，未经 Supercell 背书。游戏美术 © Supercell，素材来自 Brawlify CDN。数字字体为 Barlow Semi Condensed。</p>' +
         '<p>地图胜率来自 <a href="https://www.brawlplanet.com/maps" target="_blank" rel="noopener noreferrer">Brawl Planet</a> 的社区奖杯对局。排除最新三位英雄后，每张图从已拥有且胜率高于 50% 的英雄中取前 10 位，等概率轮换。</p>' +
         '<p>宝石争霸占 50%，其他地图和久未出场的英雄平分 45%。另外 5% 来自 <a href="https://www.brawlplanet.com/powerleague/masters" target="_blank" rel="noopener noreferrer">大师及以上排位榜</a>，按场均段位达到大师 I 的全模式胜率选取前十。其他推荐缺数据时，优先由当前宝石图补位。</p></details>',
@@ -3373,6 +3394,9 @@ function setText(el, text) {
 function setHidden(el, hidden) {
   if (el.hidden !== hidden) el.hidden = hidden;
 }
+function isStale(data) {
+  return Date.now() - Date.parse(updateStamp(data)) > 30 * 60000;
+}
 function showRange(dates) {
   const range = $("rangeCoverage");
   let coverage = coveredDates(dates);
@@ -3457,7 +3481,8 @@ function render(quiet = false) {
   );
   if (view === "overview") {
     const updated = $("overviewUpdated");
-    const stamp = D.status.battle_at;
+    // The previous public cache format didn't retain the edition's timestamp.
+    const stamp = deviceNotes && !D.published ? null : updateStamp(D);
     setHidden(updated,!stamp);
     if (stamp) {
       if (updated.dateTime !== stamp) updated.dateTime = stamp;
@@ -3465,14 +3490,11 @@ function render(quiet = false) {
     }
   }
   if (!quiet) updateFilters();
-  const stale =
-    D.status.battle_at &&
-    Date.now() - Date.parse(D.status.battle_at) > 30 * 60000;
   const message =
     D.status.latest?.battle_error || D.status.latest?.profile_error
       ? "暂时无法更新，当前显示上次记录。"
-      : stale && view !== "overview"
-        ? "最近更新 " + date(D.status.battle_at, true)
+      : isStale(D) && view !== "overview"
+        ? "最近更新 " + date(updateStamp(D), true)
         : D.health.gaps.length
           ? "部分日期的对局可能记录不全。"
           : "";
@@ -3573,6 +3595,7 @@ function saveSummary(data) {
     "summary",
     "roll",
     "status",
+    "published",
     "health",
     "sessions",
     "milestones",
@@ -3598,8 +3621,7 @@ function saveSummary(data) {
       summaryKey(),
       JSON.stringify({
         schema: 5,
-        time:
-          data.status.battle_at || data.published || new Date().toISOString(),
+        time: updateStamp(data) || new Date().toISOString(),
         data: projection,
       }),
     );
@@ -3684,6 +3706,7 @@ async function load(background = false) {
       val.last_played_brawler = await lastLocalBrawler(val, request.signal).catch(() => null);
     }
     if (serial !== requestId) return;
+    const stale = isStale(val);
     const sign = JSON.stringify({
       ...val,
       status: {
@@ -3691,8 +3714,8 @@ async function load(background = false) {
           val.status.latest?.battle_error,
           val.status.latest?.profile_error,
         ],
-        stale: Date.now() - Date.parse(val.status.battle_at) > 30 * 60000,
-        updated: view === "overview" ? val.status.battle_at : undefined,
+        stale,
+        updated: view === "overview" || view === "profile" || stale ? updateStamp(val) : undefined,
       },
       period_end: undefined,
       published: undefined,
