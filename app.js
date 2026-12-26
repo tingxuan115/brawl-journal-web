@@ -1,10 +1,10 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=52a805d488baf251";
-import { shareDialog, shareModel } from "./souvenir.js?v=52a805d488baf251";
-import { teamPage, matchRanking, caseName } from "./team.js?v=52a805d488baf251";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=52a805d488baf251";
-import { mapLabel } from "./map-names.js?v=52a805d488baf251";
-import { requestData, deviceNotes } from "./transport.js?v=52a805d488baf251";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=52a805d488baf251";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=80550d1207505cbc";
+import { shareDialog, shareModel } from "./souvenir.js?v=80550d1207505cbc";
+import { teamPage, matchRanking, caseName } from "./team.js?v=80550d1207505cbc";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=80550d1207505cbc";
+import { mapLabel } from "./map-names.js?v=80550d1207505cbc";
+import { requestData, deviceNotes } from "./transport.js?v=80550d1207505cbc";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=80550d1207505cbc";
 import {
   combatSummary,
   comparisonsCard,
@@ -12,8 +12,8 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=52a805d488baf251";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=52a805d488baf251";
+} from "./combat.js?v=80550d1207505cbc";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=80550d1207505cbc";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -28,7 +28,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=52a805d488baf251";
+} from "./routes.js?v=80550d1207505cbc";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -97,7 +97,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=52a805d488baf251")
+  fetch("./media/catalog.json?v=80550d1207505cbc")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);

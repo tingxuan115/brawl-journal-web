@@ -57,11 +57,17 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=52a805d488baf251",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=80550d1207505cbc",import.meta.url));
     worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
-    worker.onerror=()=>stopWorker();
-    ready=rpc({init:{tag:feed.tag,root,changes}}).catch(err=>{stopWorker();throw err;});
+    const starting = worker;
+    const cancel = () => { if (starting === worker) stopWorker(); };
+    worker.onerror = cancel;
+    // A broken runtime download can leave the worker pending without an error event.
+    const timeout = setTimeout(cancel, 45000);
+    ready = rpc({init:{tag:feed.tag,root,changes}})
+      .catch(err => { cancel(); throw err; })
+      .finally(() => clearTimeout(timeout));
   }
   return ready;
 }
@@ -70,7 +76,13 @@ function loadPack(file) {
   if (!/^public-v2\/[a-f0-9]{64}\.txt$/.test(file)) throw Error("无效的数据索引");
   if (!packs.has(file)) {
     const value = (async () => {
-      const res = await fetch(root + file, {cache:"force-cache", referrerPolicy:"no-referrer"});
+      // Retry a transient transport failure once before starting the full analysis engine.
+      const res = await fetch(root + file, {cache:"force-cache", referrerPolicy:"no-referrer"})
+        .catch(async error => {
+          if (error.name !== "TypeError" || !navigator.onLine) throw error;
+          await new Promise(resolve => setTimeout(resolve, 300));
+          return fetch(root + file, {cache:"reload", referrerPolicy:"no-referrer"});
+        });
       if (!res.ok) throw Error("预计算数据暂时不可用");
       const stream = new Blob([decode(await res.text())]).stream().pipeThrough(new DecompressionStream("gzip"));
       return new Response(stream).json();
@@ -81,7 +93,7 @@ function loadPack(file) {
   return packs.get(file);
 }
 
-function preset(q, data) {
+async function preset(q, data) {
   if ((q.tz || "Asia/Shanghai") !== "Asia/Shanghai" ||
       (q.window || "100") !== "100" || (q.page || "1") !== "1") return;
   const standard = ["view", "period", "queue", "window", "tz", "page"];
@@ -90,6 +102,22 @@ function preset(q, data) {
   const period = q.period || "all";
   if (q.view === "overview" && queue === "all" && only() && Object.hasOwn(data.periods, period))
     return { ...data.overview, ...data.periods[period], published:data.published };
+  if (q.view === "battles" && period === "168h" && queue === "all" && q.eligible === "1") {
+    const side = q.allies ? "allies" : "enemies";
+    if (!q[side] || !only(side, "eligible", "asof", "context")) return;
+    const tiles = data.overview.analysis_tiles;
+    const at = Date.parse(q.asof);
+    if (!(at >= Date.parse(tiles?.topic_asof) && at <= Date.now())) return;
+    const {lineupRanks, recentTopics} = await import("./daily.js?v=80550d1207505cbc");
+    const snapshot = recentTopics(tiles, at);
+    if (snapshot.asof !== q.asof) return;
+    for (const [rank, field] of lineupRanks) {
+      const pick = snapshot[rank];
+      if (field === side && pick?.hero === q[side])
+        return "lineup-" + side + "-" + pick.hero + "-" + pick.n;
+    }
+    return;
+  }
   if (period !== "all") return;
   if (["trends","battles"].includes(q.view) && only() && ["all","trophy","league"].includes(queue))
     return queue === "all" ? q.view : q.view + "-" + queue;
@@ -116,7 +144,7 @@ async function quick(route, q, data) {
     if (detail) return { ...detail, note:changes.notes?.[q.id] || {}, favorite:!!changes.favorites?.[q.id] };
   }
   if (route !== "api/journal") return;
-  const key = preset(q, data);
+  const key = await preset(q, data);
   if (!key || typeof key === "object") return key;
   const file = data.pages[key];
   if (!file) return;
