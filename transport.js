@@ -1,7 +1,8 @@
+import {readFeed, readPacket} from "./reader.js?v=491fc3ecd7ba31cc";
+import {browse} from "./log.js?v=491fc3ecd7ba31cc";
 export const deviceNotes=true;
-const root="https://raw.githubusercontent.com/tingxuan115/brawl-journal-web/feed/";
 const storageName="brawl-journal-device-records-v1";
-let key,localReady,privateWriteError,feed,encodedFeed,worker,ready,lastCheck=0,checking,changes={notes:{},favorites:{}},sequence=0;
+let key,localReady,privateWriteError,feed,offline=false,worker,ready,lastCheck=0,checking,changes={notes:{},favorites:{}},sequence=0;
 const pending=new Map();
 const packs = new Map();
 const decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
@@ -18,21 +19,22 @@ async function refresh(){
   if(checking)return checking;
   if(feed && Date.now()-lastCheck<55000)return;
   checking=(async()=>{
-    const res=await fetch(root+"public-v2.json?minute="+Math.floor(Date.now()/60000),{cache:"no-store",referrerPolicy:"no-referrer"});
-    if(!res.ok)throw Error("无法连接战绩同步源，请重试。");
-    const text=await res.text();
-    if(text!==encodedFeed){
-      const updated=JSON.parse(text);
-      if(updated.version!==2 || !Array.isArray(updated.shards))throw Error("数据版本已更新，请刷新网页。");
+    const result = await readFeed();
+    offline = Boolean(result.offline);
+    const updated = result.value;
+    if (!feed || Date.parse(updated.published) > Date.parse(feed.published)) {
       if (feed && feed.tag !== updated.tag) stopWorker();
       const retained = new Set([...Object.values(updated.pages || {}), updated.recent,
         ...(updated.older || []).map(entry => entry[2])]);
       for (const file of packs.keys()) if (!retained.has(file)) packs.delete(file);
-      feed=updated;encodedFeed=text;
+      feed=updated;
     }
     lastCheck=Date.now();
   })();
-  try{await checking;}finally{checking=null;}
+  try { await checking; } catch(error) {
+    if (!feed) throw error;
+    offline = true;
+  } finally { checking=null; }
 }
 // Start the public feed while the browser prepares the interface modules.
 export function prepareOverview(){return refresh();}
@@ -57,15 +59,22 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=80550d1207505cbc",import.meta.url));
-    worker.onmessage=({data})=>{const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
+    worker=new Worker(new URL("./worker.js?v=491fc3ecd7ba31cc",import.meta.url));
+    worker.onmessage=({data,ports})=>{
+      if (data.packet && ports[0]) {
+        const port = ports[0];
+        readPacket(data.packet).then(text=>port.postMessage({text}),
+          ()=>port.postMessage({error:"战绩分片暂时无法读取"})).finally(()=>port.close());
+        return;
+      }
+      const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
       if(data.error)p.reject(Error(data.error));else p.resolve(data.value);};
     const starting = worker;
     const cancel = () => { if (starting === worker) stopWorker(); };
     worker.onerror = cancel;
     // A broken runtime download can leave the worker pending without an error event.
     const timeout = setTimeout(cancel, 45000);
-    ready = rpc({init:{tag:feed.tag,root,changes}})
+    ready = rpc({init:{tag:feed.tag,changes}})
       .catch(err => { cancel(); throw err; })
       .finally(() => clearTimeout(timeout));
   }
@@ -75,31 +84,26 @@ function start(){
 function loadPack(file) {
   if (!/^public-v2\/[a-f0-9]{64}\.txt$/.test(file)) throw Error("无效的数据索引");
   if (!packs.has(file)) {
-    const value = (async () => {
-      // Retry a transient transport failure once before starting the full analysis engine.
-      const res = await fetch(root + file, {cache:"force-cache", referrerPolicy:"no-referrer"})
-        .catch(async error => {
-          if (error.name !== "TypeError" || !navigator.onLine) throw error;
-          await new Promise(resolve => setTimeout(resolve, 300));
-          return fetch(root + file, {cache:"reload", referrerPolicy:"no-referrer"});
-        });
-      if (!res.ok) throw Error("预计算数据暂时不可用");
-      const stream = new Blob([decode(await res.text())]).stream().pipeThrough(new DecompressionStream("gzip"));
-      return new Response(stream).json();
-    })();
+    const value = readPacket(file).then(JSON.parse);
     packs.set(file, value);
-    value.catch(() => packs.delete(file));
+    value.catch(() => { if (packs.get(file) === value) packs.delete(file); });
   }
   return packs.get(file);
 }
 
 async function preset(q, data) {
-  if ((q.tz || "Asia/Shanghai") !== "Asia/Shanghai" ||
-      (q.window || "100") !== "100" || (q.page || "1") !== "1") return;
+  if ((q.page || "1") !== "1") return;
   const standard = ["view", "period", "queue", "window", "tz", "page"];
   const only = (...keys) => Object.keys(q).every(k => standard.includes(k) || keys.includes(k));
   const queue = q.queue || "all";
   const period = q.period || "all";
+  if ((q.window || "100") !== "100") {
+    if (q.view === "trends" && period === "all" && queue === "all" && only())
+      return "trends-window-" + q.window;
+    return;
+  }
+  if (["7","30","90"].includes(period) &&
+      !["Asia/Shanghai","Asia/Hong_Kong","Asia/Taipei","Asia/Singapore","Asia/Macau","Asia/Kuala_Lumpur","Asia/Chongqing","Etc/GMT-8"].includes(q.tz || "Asia/Shanghai")) return;
   if (q.view === "overview" && queue === "all" && only() && Object.hasOwn(data.periods, period))
     return { ...data.overview, ...data.periods[period], published:data.published };
   if (q.view === "battles" && period === "168h" && queue === "all" && q.eligible === "1") {
@@ -108,7 +112,7 @@ async function preset(q, data) {
     const tiles = data.overview.analysis_tiles;
     const at = Date.parse(q.asof);
     if (!(at >= Date.parse(tiles?.topic_asof) && at <= Date.now())) return;
-    const {lineupRanks, recentTopics} = await import("./daily.js?v=80550d1207505cbc");
+    const {lineupRanks, recentTopics} = await import("./daily.js?v=491fc3ecd7ba31cc");
     const snapshot = recentTopics(tiles, at);
     if (snapshot.asof !== q.asof) return;
     for (const [rank, field] of lineupRanks) {
@@ -118,10 +122,23 @@ async function preset(q, data) {
     }
     return;
   }
+  if (queue === "all" && q.view === "heroes" && q.brawler && only("brawler","asof","compare_mode")) {
+    if (period === "all") return "hero-" + q.brawler;
+    if (["7","30","90","season"].includes(period)) return "hero-" + period + "-" + q.brawler;
+    if (period === "24h" && q.asof) return "hero-24h-" + q.brawler + "-" + q.asof;
+  }
+  if (queue === "all" && q.view === "heroes" && period === "24h" && q.asof && only("asof"))
+    return "heroes-24h-" + q.asof;
+  if (queue === "all" && ["7","30","90","season"].includes(period)) {
+    if (["trends","heroes","maps"].includes(q.view) && only()) return q.view + "-" + period;
+    if (q.view === "maps" && q.mode && only("mode")) return "maps-" + period + "-mode-" + q.mode;
+    if (q.view === "team" && q.team_views === "1" && only("team_views")) return "team-views-" + period;
+  }
   if (period !== "all") return;
   if (["trends","battles"].includes(q.view) && only() && ["all","trophy","league"].includes(queue))
     return queue === "all" ? q.view : q.view + "-" + queue;
   if (queue !== "all") return;
+  if (q.view === "maps" && q.mode && only("mode")) return "maps-mode-" + q.mode;
   if (["maps","heroes","profile"].includes(q.view) && only()) return q.view;
   if (q.view === "team" && q.team_views === "1" && only("team_views"))
     return "team-views";
@@ -144,20 +161,33 @@ async function quick(route, q, data) {
     if (detail) return { ...detail, note:changes.notes?.[q.id] || {}, favorite:!!changes.favorites?.[q.id] };
   }
   if (route !== "api/journal") return;
+  const {tag, status, health, profile, mode_ids} = data.overview;
+  const shared = {tag, status, health, profile, mode_ids, published:data.published};
+  const log = browse(data.log_index, q, changes);
+  if (log) return {...shared, ...log};
   const key = await preset(q, data);
   if (!key || typeof key === "object") return key;
   const file = data.pages[key];
   if (!file) return;
   const page = await loadPack(file);
-  const { tag, status, health, profile, mode_ids } = data.overview;
-  return { tag, status, health, profile, mode_ids, ...page, published:data.published };
+  if (key.startsWith("hero-") && data.log_index) {
+    const {names,options} = data.log_index;
+    const {comparisons, ...details} = page;
+    if (q.compare_mode && q.compare_mode !== page.combat.mode) {
+      if (!Object.hasOwn(comparisons || {}, q.compare_mode)) return;
+      details.combat = {...page.combat, ...comparisons[q.compare_mode]};
+    }
+    return {...shared, names, options, ...details};
+  }
+  return {...shared, ...page};
 }
 
-// For a known recent id the editor needs no historical data. Once a worker
-// exists, use its normal annotation path to keep SQL filters in sync.
+// Editing an indexed game does not require downloading the match history.
 function recentEdit(body) {
   const id = body?.battle;
-  if (worker || !feed.recent_ids?.includes(id)) return;
+  const column = feed.log_index?.fields.indexOf("played_at");
+  if (!id || !(feed.log_index?.groups.some(([,rows]) => rows.some(row=>row[column]===id)) ||
+      (!worker && feed.recent_ids?.includes(id)))) return;
   if (body.type === "favorite")
     return {saved:true, group:"favorites", key:id, record:!body.delete};
   if (body.type !== "note") return;
@@ -172,35 +202,51 @@ function recentEdit(body) {
   return {...result, record};
 }
 
-async function operate(route,query,body){
+async function operate(route,query,body,options){
   localReady ??= loadDeviceNotes().catch(()=>{privateWriteError="此浏览器暂时无法保存私人记录。";});
-  await Promise.all([refresh(),localReady]);
+  if (options.retry) lastCheck = 0;
+  // A slow refresh must not prevent navigation inside a working edition.
+  if (!feed || options.background || options.retry) await refresh();
+  else if (Date.now()-lastCheck >= 55000) refresh().catch(()=>{});
+  await localReady;
+  if (options.signal?.aborted) throw new DOMException("Aborted","AbortError");
   if(route==="api/annotation" && privateWriteError)throw Error(privateWriteError);
   // A missing optional pack (for example during CDN propagation) is recoverable.
-  const snapshot = feed;
-  const fast = await quick(route, query, snapshot).catch(() => undefined);
+  let snapshot = feed;
+  let fast = await quick(route, query, snapshot).catch(() => undefined);
+  // An open tab can refer to a packet just retired by a Pages deployment.
+  if (!fast && route !== "api/annotation" && !options.signal?.aborted) {
+    await checking?.catch(()=>{});
+    if (snapshot !== feed) {
+      snapshot = feed;
+      fast = await quick(route, query, snapshot).catch(() => undefined);
+    }
+  }
   if (fast) return fast;
+  if (options.signal?.aborted) throw new DOMException("Aborted","AbortError");
   let result = route === "api/annotation" && recentEdit(body);
   if (!result) {
     await start();
-    result=await rpc({shards:snapshot.shards,request:{route,query,body}});
+    if (options.signal?.aborted) throw new DOMException("Aborted","AbortError");
+    result=await rpc({shards:snapshot.shards,request:{route,query,body},changes});
     // Keep the publication time paired with the shards used by this worker query.
     if (route === "api/journal") result.published = snapshot.published;
   }
   if(route==="api/annotation"){
-    changes[result.group]??={};
-    changes[result.group][result.key]=result.record;
+    const next = {...changes,[result.group]:{...changes[result.group],[result.key]:result.record}};
     const iv=crypto.getRandomValues(new Uint8Array(12));
-    const data=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(changes))));
+    const data=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(next))));
     const buffer=new Uint8Array(12+data.length);buffer.set(iv);buffer.set(data,12);
     localStorage.setItem(storageName,encode(buffer));
+    changes=next;
   }
   return result;
 }
 export async function requestData(address,options={}){
   const u=new URL(address,"https://local.invalid/");
-  const result=await operate(u.pathname.slice(1),Object.fromEntries(u.searchParams),options.body?JSON.parse(options.body):null);
+  const result=await operate(u.pathname.slice(1),Object.fromEntries(u.searchParams),options.body?JSON.parse(options.body):null,options);
   if (u.pathname === "/api/journal") {
+    if (offline) result.offline = true;
     if (result.daily_pool) {
       result.map_picks ??= feed.overview.map_picks || [];
       result.ranked_picks ??= feed.overview.ranked_picks;

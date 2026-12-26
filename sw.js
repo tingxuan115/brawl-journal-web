@@ -1,9 +1,9 @@
 // Version and shell files are set together by the Pages build.
 const prefix =
   "brawl-journal-shell:" + new URL(self.registration.scope).pathname + ":";
-const cacheName = prefix + "80550d1207505cbc";
-const assets = ["./pages.js?v=80550d1207505cbc", "./app.js?v=80550d1207505cbc", "./replay.js?v=80550d1207505cbc", "./souvenir.js?v=80550d1207505cbc", "./daily.js?v=80550d1207505cbc", "./map-names.js?v=80550d1207505cbc", "./transport.js?v=80550d1207505cbc", "./routes.js?v=80550d1207505cbc", "./charts.js?v=80550d1207505cbc", "./choices.js?v=80550d1207505cbc", "./combat.js?v=80550d1207505cbc", "./team.js?v=80550d1207505cbc", "./style.css?v=80550d1207505cbc", "./consumer.css?v=80550d1207505cbc", "./studio.css?v=80550d1207505cbc", "./manifest.webmanifest?v=80550d1207505cbc", "./media/barlow-800.woff2?v=80550d1207505cbc", "./media/barlow-800i.woff2?v=80550d1207505cbc", "./media/journal-symbol-7d23889d06be3135.svg", "./media/journal-tab-48-7ec5e9e66f2a058c.png", "./media/journal-touch-180-86164ff052aab527.png", "./media/journal-app-192-6b313f46cf5a715d.png", "./media/journal-app-512-4caa6f244524fb17.png", "./favicon.ico", "./apple-touch-icon.png", "./apple-touch-icon-precomposed.png"];
-const shell = new URL("./index.html?v=80550d1207505cbc", self.registration.scope).href;
+const cacheName = prefix + "491fc3ecd7ba31cc";
+const assets = ["./pages.js?v=491fc3ecd7ba31cc", "./app.js?v=491fc3ecd7ba31cc", "./replay.js?v=491fc3ecd7ba31cc", "./souvenir.js?v=491fc3ecd7ba31cc", "./daily.js?v=491fc3ecd7ba31cc", "./map-names.js?v=491fc3ecd7ba31cc", "./transport.js?v=491fc3ecd7ba31cc", "./routes.js?v=491fc3ecd7ba31cc", "./charts.js?v=491fc3ecd7ba31cc", "./choices.js?v=491fc3ecd7ba31cc", "./combat.js?v=491fc3ecd7ba31cc", "./team.js?v=491fc3ecd7ba31cc", "./style.css?v=491fc3ecd7ba31cc", "./consumer.css?v=491fc3ecd7ba31cc", "./studio.css?v=491fc3ecd7ba31cc", "./manifest.webmanifest?v=491fc3ecd7ba31cc", "./reader.js?v=491fc3ecd7ba31cc", "./log.js?v=491fc3ecd7ba31cc", "./media/barlow-800.woff2?v=491fc3ecd7ba31cc", "./media/barlow-800i.woff2?v=491fc3ecd7ba31cc", "./media/journal-symbol-7d23889d06be3135.svg", "./media/journal-tab-48-7ec5e9e66f2a058c.png", "./media/journal-touch-180-86164ff052aab527.png", "./media/journal-app-192-6b313f46cf5a715d.png", "./media/journal-app-512-4caa6f244524fb17.png", "./favicon.ico", "./apple-touch-icon.png", "./apple-touch-icon-precomposed.png"];
+const shell = new URL("./index.html?v=491fc3ecd7ba31cc", self.registration.scope).href;
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {

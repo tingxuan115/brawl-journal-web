@@ -1029,6 +1029,10 @@ h2,
     font-size: 12px;
   }
 }
+@media (max-width: 359px) {
+  .hero-gallery .tile-cups {gap:2px;font-size:11px}
+  .hero-gallery .tile-cups .icon {width:11px;height:11px}
+}
 .map-gallery {
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
 }
@@ -1953,7 +1957,7 @@ td:first-child {
   font-size: 16px;
 }
 .session-card .row-tail {
-  min-width: 70px;
+  min-width: min-content;
   max-width: 33%;
 }
 .session-card :is(.row-body, .row-tail) small {

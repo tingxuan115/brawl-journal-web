@@ -1,10 +1,10 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=80550d1207505cbc";
-import { shareDialog, shareModel } from "./souvenir.js?v=80550d1207505cbc";
-import { teamPage, matchRanking, caseName } from "./team.js?v=80550d1207505cbc";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=80550d1207505cbc";
-import { mapLabel } from "./map-names.js?v=80550d1207505cbc";
-import { requestData, deviceNotes } from "./transport.js?v=80550d1207505cbc";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=80550d1207505cbc";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=491fc3ecd7ba31cc";
+import { shareDialog, shareModel } from "./souvenir.js?v=491fc3ecd7ba31cc";
+import { teamPage, matchRanking, caseName } from "./team.js?v=491fc3ecd7ba31cc";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=491fc3ecd7ba31cc";
+import { mapLabel } from "./map-names.js?v=491fc3ecd7ba31cc";
+import { requestData, deviceNotes } from "./transport.js?v=491fc3ecd7ba31cc";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=491fc3ecd7ba31cc";
 import {
   combatSummary,
   comparisonsCard,
@@ -12,8 +12,8 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=80550d1207505cbc";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=80550d1207505cbc";
+} from "./combat.js?v=491fc3ecd7ba31cc";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=491fc3ecd7ba31cc";
 const $ = (id) => document.getElementById(id);
 const loadingMarkup = $("content").innerHTML;
 const dismissTooltip = installTooltips();
@@ -28,7 +28,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=80550d1207505cbc";
+} from "./routes.js?v=491fc3ecd7ba31cc";
 const titles = {
   ...views,
   overview: "战绩概览",
@@ -75,6 +75,7 @@ function positionKey(search) {
 function journalQuery() {
   const source = {analysis:"overview", matchups:"maps", state:"trends"}[view] || view;
   const params = new URLSearchParams({...q, view:source});
+  if (deviceNotes && view === "matchups") params.set("matchups","1");
   params.delete("metric");
   params.delete("context");
   if (view === "team") {
@@ -97,7 +98,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=80550d1207505cbc")
+  fetch("./media/catalog.json?v=491fc3ecd7ba31cc")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -428,13 +429,22 @@ let q,
   activityMetric = "cups",
   cadence = "day";
 let requestId = 0;
-let theme = localStorage.getItem("journal-theme") || "light";
-const pins = new Set(JSON.parse(localStorage.getItem("journal-pins") || "[]"));
+// Blocked storage or a corrupt preference must not prevent the app loading.
+function savePreference(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* Keep session preferences. */ }
+}
+let theme = "light";
+const pins = new Set();
+try {
+  theme = localStorage.getItem("journal-theme") || "light";
+  const saved = JSON.parse(localStorage.getItem("journal-pins") || "[]");
+  if (Array.isArray(saved)) for (const id of saved) pins.add(id);
+} catch { /* Use defaults. */ }
 const systemMotion = matchMedia("(prefers-reduced-motion:reduce)");
 let heroPaused = systemMotion.matches;
 if (theme === "system") {
   theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  localStorage.setItem("journal-theme", theme);
+  savePreference("journal-theme", theme);
 }
 function themeAction() {
   return theme === "dark" ? "切换到浅色" : "切换到深色";
@@ -494,7 +504,10 @@ function topLink(v) {
 function navigate(target) {
   const search = new URL(target, location.href).search;
   if ($("drawer").open) $("drawer").close();
-  if (positionKey(search) === positionKey(location.search)) return;
+  if (positionKey(search) === positionKey(location.search)) {
+    if (document.body.dataset.phase === "error") load(false, true);
+    return;
+  }
   const different = screenKey(search) !== screenKey(location.search);
   position.set(positionKey(location.search), scrollY);
   history.pushState({}, "", search);
@@ -710,6 +723,7 @@ function filterSheet() {
       ...vals,
       context: "",
       session: "",
+      session_page: "",
       since: "",
       until: "",
       eligible: "",
@@ -1484,7 +1498,7 @@ function matchups() {
                   ' 场</small></span><span class="row-tail"><b>' +
                   pct(s.rate) +
                   "</b></span> ›",
-                { view: "battles", [side]: s.hero },
+                { view: "battles", [side]: s.hero, eligible: "1" },
                 "mode-row",
               ),
             ),
@@ -1506,7 +1520,7 @@ function matchups() {
                   " 场</small></span><b>" +
                   pct(s.rate) +
                   "</b> ›",
-                { view: "battles", lineup: s.key },
+                { view: "battles", lineup: s.key, eligible: "1" },
                 "mode-row",
               ),
             ),
@@ -3502,6 +3516,11 @@ function render(quiet = false) {
     setHidden($("message"),!message);
     setText($("message"),message);
   }
+  if (D.offline) {
+    $("message").dataset.networkError = "true";
+    $("message").innerHTML = '正在显示已缓存的战绩。 <button class="textbtn" id="retry">重试</button>';
+    $("message").hidden = false;
+  }
   const html = {
     overview,
     analysis: analysisHome,
@@ -3627,7 +3646,7 @@ function saveSummary(data) {
     );
   } catch {}
 }
-async function load(background = false) {
+async function load(background = false, retry = false) {
   if (background && $("content").getAttribute("aria-busy") === "true") return;
   read();
   const route = location.search,
@@ -3640,7 +3659,7 @@ async function load(background = false) {
   const cached = previous && Date.now() - previous.time < 55000 &&
     !$("message").dataset.networkError && renderedDay === beijingDay.format(new Date());
   const inPlace = D && query === loadedQuery;
-  if (!background && (paintedRoute !== route || $("filters").dataset.pending) && (inPlace || cached)) {
+  if (!background && !retry && (paintedRoute !== route || $("filters").dataset.pending) && (inPlace || cached)) {
     const pending = $("filters").dataset.pending;
     failedTarget = "";
     delete $("filters").dataset.pending;
@@ -3698,7 +3717,7 @@ async function load(background = false) {
   }
   try {
     const res = await requestData("/api/journal?" + query, {
-      signal: request.signal,
+      signal: request.signal, background, retry,
     });
     if (!res.ok) throw Error("暂时无法加载战绩。");
     const val = await res.json();
@@ -3739,7 +3758,7 @@ async function load(background = false) {
     rememberQuery(query, val);
     if (!changed && background && sign === contentSignature) {
       if (view === "overview") retryCoverArt();
-      if ($("message").dataset.networkError) {
+      if ($("message").dataset.networkError && !D.offline) {
         $("message").hidden = true;
         delete $("message").dataset.networkError;
       }
@@ -3759,7 +3778,7 @@ async function load(background = false) {
     if (changed && !sameScreen)
       window.scrollTo(0, position.get(positionKey(route)) || 0);
   } catch (err) {
-    if (err.name !== "AbortError") {
+    if (err.name !== "AbortError" || !request.signal.aborted) {
       if (serial !== requestId) return;
       if (switching) {
         const cached = readSummary();
@@ -3783,11 +3802,14 @@ async function load(background = false) {
       document.body.dataset.phase = D ? "ready" : "error";
       if (!D)
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./media/journal-symbol-7d23889d06be3135.svg" alt=""><h2>暂时无法加载战绩</h2><p>请检查网络连接，然后重试。</p></section>';
+          '<section class="empty-state"><img src="./media/journal-symbol-7d23889d06be3135.svg" alt=""><h2>暂时无法加载战绩</h2>' +
+          (view === "battles" && (q.context || q.session || q.period !== "all" || q.favorite || q.noted)
+            ? '<a class="textbtn" data-go href="?view=battles">查看全部对局</a>' : "") +
+          '</section>';
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +
-        '暂时无法更新战绩。 <button class="textbtn" id="retry">重试</button>';
+        (D ? '暂时无法更新战绩。' : '请检查网络连接。') + ' <button class="textbtn" id="retry">重试</button>';
       $("message").hidden = false;
       $("content").setAttribute("aria-busy", "false");
     }
@@ -3900,7 +3922,7 @@ document.addEventListener("click", (ev) => {
     const id = el.dataset.id;
     if (pins.has(id)) pins.delete(id);
     else pins.add(id);
-    localStorage.setItem("journal-pins", JSON.stringify([...pins]));
+    savePreference("journal-pins", JSON.stringify([...pins]));
     el.setAttribute("aria-pressed", String(pins.has(id)));
     el.querySelector(".tile-pin").classList.toggle("is-pinned", pins.has(id));
     return;
@@ -3997,6 +4019,7 @@ document.addEventListener("click", (ev) => {
         eligible: "",
         result: "",
         noted: "",
+        favorite: "",
       });
       break;
     case "retry":
@@ -4004,7 +4027,7 @@ document.addEventListener("click", (ev) => {
         const target = failedTarget;
         failedTarget = "";
         navigate(target);
-      } else load();
+      } else load(false, true);
       break;
     case "close":
       $("drawer").close();
@@ -4012,10 +4035,13 @@ document.addEventListener("click", (ev) => {
     case "appearanceButton":
     case "settings":
       theme = theme === "dark" ? "light" : "dark";
-      localStorage.setItem("journal-theme", theme);
+      savePreference("journal-theme", theme);
       applyTheme();
       break;
   }
+});
+window.addEventListener("online", () => {
+  if ($("message").dataset.networkError && !failedTarget && !$("drawer").open) load(true, true);
 });
 window.addEventListener("popstate", () => {
   if ($("drawer").open) $("drawer").close();
