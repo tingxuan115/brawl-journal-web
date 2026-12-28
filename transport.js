@@ -1,5 +1,5 @@
-import {readFeed, readPacket} from "./reader.js?v=491fc3ecd7ba31cc";
-import {browse} from "./log.js?v=491fc3ecd7ba31cc";
+import {readFeed, readPacket} from "./reader.js?v=eb9970cc8a7f8fc5";
+import {browse} from "./log.js?v=eb9970cc8a7f8fc5";
 export const deviceNotes=true;
 const storageName="brawl-journal-device-records-v1";
 let key,localReady,privateWriteError,feed,offline=false,worker,ready,lastCheck=0,checking,changes={notes:{},favorites:{}},sequence=0;
@@ -59,7 +59,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=491fc3ecd7ba31cc",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=eb9970cc8a7f8fc5",import.meta.url));
     worker.onmessage=({data,ports})=>{
       if (data.packet && ports[0]) {
         const port = ports[0];
@@ -112,7 +112,7 @@ async function preset(q, data) {
     const tiles = data.overview.analysis_tiles;
     const at = Date.parse(q.asof);
     if (!(at >= Date.parse(tiles?.topic_asof) && at <= Date.now())) return;
-    const {lineupRanks, recentTopics} = await import("./daily.js?v=491fc3ecd7ba31cc");
+    const {lineupRanks, recentTopics} = await import("./daily.js?v=eb9970cc8a7f8fc5");
     const snapshot = recentTopics(tiles, at);
     if (snapshot.asof !== q.asof) return;
     for (const [rank, field] of lineupRanks) {

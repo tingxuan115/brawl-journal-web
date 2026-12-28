@@ -1207,24 +1207,6 @@ footer {
   margin-top: 10px;
   font-size: 11px;
 }
-.loading-card {
-  background: var(--surface);
-  border-radius: 20px;
-  padding: 20px;
-  min-height: 190px;
-}
-.loading-card i {
-  display: block;
-  background: var(--subtle);
-  height: 13px;
-  width: 40%;
-  border-radius: 6px;
-  margin: 12px 0;
-}
-.loading-card i:nth-child(2) {
-  height: 44px;
-  width: 28%;
-}
 th,
 td {
   text-align: right;
@@ -1577,9 +1559,7 @@ td:first-child {
 }
 .home-performance,
 .recent-session,
-.period-results,
-.boot-card,
-.boot-session {
+.period-results {
   min-width: 0;
   padding: var(--inset);
   background: var(--surface);
@@ -1603,8 +1583,7 @@ td:first-child {
   color: var(--secondary);
   font-size: 12px;
 }
-.home-history,
-.boot-history {
+.home-history {
   padding-top: 6px;
 }
 .history-title,
@@ -2112,40 +2091,6 @@ td:first-child {
   aspect-ratio: 1;
   border-radius: 8px;
 }
-.boot-card {
-  min-height: 228px;
-}
-.boot-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.boot-brand img {
-  width: 34px;
-  height: 34px;
-}
-.skeleton {
-  display: block;
-  background: color-mix(in srgb, var(--winrate) 11%, var(--surface));
-  border-radius: 6px;
-}
-.body-line {
-  width: 30%;
-  height: 12px;
-  margin: 20px 0 8px;
-}
-.value-line {
-  width: 43%;
-  height: 38px;
-}
-.strip-line {
-  width: 100%;
-  height: 5px;
-  margin-top: 25px;
-}
-
 body[data-phase="loading"] footer,
 body[data-phase="error"] footer,
 #profileShortcut:empty {
@@ -2163,34 +2108,8 @@ body[data-phase="error"] footer,
   font-size: 14px;
   color: var(--secondary);
 }
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.has-opened) .boot-brand img {
-    animation: journal-entry 0.2s ease-out both;
-  }
-  .skeleton {
-    animation: journal-breathe 1.6s ease-in-out infinite alternate;
-  }
-  @keyframes journal-entry {
-    from {
-      opacity: 0.25;
-      transform: translateY(4px) scale(0.92);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  @keyframes journal-breathe {
-    to {
-      opacity: 0.58;
-    }
-  }
-}
 @media (max-width: 780px) {
   .home-performance {
-    padding: 12px 18px 14px;
-  }
-  .boot-card {
     padding: 12px 18px 14px;
   }
   .home-performance .compact-plot .trend-plot {
@@ -2253,28 +2172,6 @@ body[data-phase="error"] footer,
   gap: 9px;
 }
 
-.boot-reading {
-  display: block;
-  color: var(--secondary);
-  font-size: 13px;
-  margin-top: 20px;
-}
-.boot-pair i.skeleton {
-  background: var(--cover-line);
-  height: 32px;
-  width: 65%;
-  margin: 12px 0 4px;
-}
-.boot-history {
-  margin-top: var(--gap);
-}
-body[data-view]:not([data-view="overview"]) .boot-current,
-body[data-view]:not([data-view="overview"]) .boot-history :is(.history-title, .boot-session) {
-  display: none;
-}
-body[data-view]:not([data-view="overview"]) .boot-history .history-panels {
-  display: block;
-}
 @media (max-width: 600px) {
   .history-title {
     font-size: 18px;
@@ -4141,7 +4038,7 @@ main.shell {
   #drawer:has(.review-head) { width: 530px; }
 }
 @media (max-width: 780px) {
-  .home-history, .boot-history { padding-top: 0; }
+  .home-history { padding-top: 0; }
   .history-title { margin-bottom: 10px; }
   .recent-session { padding-top: 7px; }
   .review-open { margin-top: 12px; }

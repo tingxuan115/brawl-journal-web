@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=491fc3ecd7ba31cc") format("woff2");
+  src:url("./media/barlow-800.woff2?v=eb9970cc8a7f8fc5") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=491fc3ecd7ba31cc") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=eb9970cc8a7f8fc5") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -314,22 +314,7 @@
 .hub-tile .hub-tile-title {gap:7px}
 .hub-tile .hub-tile-title .icon {color:var(--accent)}
 .hub-tile.metric-cups .hub-tile-title .icon {color:var(--cover-gold)}
-.boot-frame {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
-.boot-pick {
-  padding:var(--inset); display:grid; gap:10px; background:var(--surface);
-  border:1px solid var(--edge);border-radius:12px;min-height:124px;
-}
-.boot-pick .skeleton {width:45%;height:13px}
-.boot-pick .skeleton:last-child {width:25%}
-body[data-view]:not([data-view=overview]) .boot-frame {display:none}
-@media(min-width:960px) {
-  .boot-frame {grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-  .boot-current {min-height:216px}
-}
 @media(max-width:780px) {
-  .boot-frame {gap:12px}
-  .boot-session {order:-1;min-height:168px}
-  .boot-history {margin-top:12px;padding-top:0}
   .mast {padding-block:14px}
   .mast h1 {font-size:28px}
   .mast-title {align-items:center}

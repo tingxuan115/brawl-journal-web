@@ -1,10 +1,10 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=491fc3ecd7ba31cc";
-import { shareDialog, shareModel } from "./souvenir.js?v=491fc3ecd7ba31cc";
-import { teamPage, matchRanking, caseName } from "./team.js?v=491fc3ecd7ba31cc";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=491fc3ecd7ba31cc";
-import { mapLabel } from "./map-names.js?v=491fc3ecd7ba31cc";
-import { requestData, deviceNotes } from "./transport.js?v=491fc3ecd7ba31cc";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=491fc3ecd7ba31cc";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=eb9970cc8a7f8fc5";
+import { shareDialog, shareModel } from "./souvenir.js?v=eb9970cc8a7f8fc5";
+import { teamPage, matchRanking, caseName } from "./team.js?v=eb9970cc8a7f8fc5";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=eb9970cc8a7f8fc5";
+import { mapLabel } from "./map-names.js?v=eb9970cc8a7f8fc5";
+import { requestData, deviceNotes } from "./transport.js?v=eb9970cc8a7f8fc5";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=eb9970cc8a7f8fc5";
 import {
   combatSummary,
   comparisonsCard,
@@ -12,11 +12,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=491fc3ecd7ba31cc";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=491fc3ecd7ba31cc";
-const $ = (id) => document.getElementById(id);
-const loadingMarkup = $("content").innerHTML;
-const dismissTooltip = installTooltips();
+} from "./combat.js?v=eb9970cc8a7f8fc5";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=eb9970cc8a7f8fc5";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=eb9970cc8a7f8fc5";
 import {
   pages as views,
   section,
@@ -28,14 +26,9 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=491fc3ecd7ba31cc";
-const titles = {
-  ...views,
-  overview: "战绩概览",
-  analysis: "战绩分析",
-  battles: "对局日志",
-  profile: "生涯档案",
-};
+} from "./routes.js?v=eb9970cc8a7f8fc5";
+const $ = (id) => document.getElementById(id);
+const dismissTooltip = installTooltips();
 const tabs = [
   ["overview", "概览", "home"],
   ["analysis", "分析", "analysis"],
@@ -98,7 +91,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=491fc3ecd7ba31cc")
+  fetch("./media/catalog.json?v=eb9970cc8a7f8fc5")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -402,12 +395,6 @@ const labels = {
 const localZone =
   Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Shanghai";
 const beijingDay = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "Asia/Shanghai",
-});
-const beijingDateLabel = new Intl.DateTimeFormat("zh-CN", {
-  month: "long",
-  day: "numeric",
-  weekday: "long",
   timeZone: "Asia/Shanghai",
 });
 let q,
@@ -766,8 +753,7 @@ function filters() {
   );
 }
 function periodName() {
-  return { all: "全部历史", season: "本赛季", custom: "自选日期",
-    "24h":"过去 24 小时", "168h":"过去 168 小时" }[q.period] || "近" + q.period + "天";
+  return periodLabel(q.period);
 }
 function coveredDates(dates) {
   if (!dates?.length) return "";
@@ -3006,7 +2992,9 @@ $("dialog-content").addEventListener("click", (event) => {
 
 async function detail(id, options = {}) {
   trails.select(id);
-  modal("单场复盘", blank("正在读取已归档对局…"));
+  const match = [options.source?.timeline, options.source?.preview, D?.battles, D?.last_twenty]
+    .map(rows => rows?.find(row => row.played_at === id)).find(Boolean);
+  modal("单场复盘", matchSkeleton(match));
   const serial = detailId;
   try {
     const res = await requestData("/api/battle?" + new URLSearchParams({ id }));
@@ -3318,14 +3306,6 @@ function bindCharts() {
 function group() {
   return section(view);
 }
-function screenTitle() {
-  return view === "trends"
-    ? { cups: "奖杯趋势", elo: "排位趋势", winrate: "胜率趋势" }[q.metric] ||
-        "胜率趋势"
-    : view === "battles" && q.session
-      ? "这次游戏"
-      : titles[view];
-}
 // Keep stable nodes (especially focused controls and the chart container) on a filter change.
 function reconcile(old, next) {
   if (
@@ -3427,7 +3407,7 @@ function shellChrome() {
   const depth = child ? "detail" : "root";
   if (document.body.dataset.view !== view) document.body.dataset.view = view;
   if (document.body.dataset.depth !== depth) document.body.dataset.depth = depth;
-  const title = screenTitle();
+  const title = pageTitle(q);
   setText($("title"),title);
   if (document.title !== title + " · Brawl Journal") document.title = title + " · Brawl Journal";
   setMarkup(
@@ -3695,13 +3675,12 @@ async function load(background = false, retry = false) {
     } else {
       shellChrome();
       loadedQuery = "";
-      $("filters").replaceChildren();
       $("message").hidden = true;
       const saved = readSummary();
       if (saved) {
+        $("filters").replaceChildren();
         preview = true;
         document.body.dataset.phase = "ready";
-        document.body.classList.add("has-opened");
         D = saved.data;
         paintedRoute = route;
         render();
@@ -3709,8 +3688,7 @@ async function load(background = false, retry = false) {
         D = null;
         showRange();
         $("overviewUpdated").hidden = true;
-        $("content").innerHTML = loadingMarkup;
-        document.body.dataset.phase = "loading";
+        showSkeleton(q);
       }
     }
     $("content").setAttribute("aria-busy", "true");
@@ -3752,7 +3730,6 @@ async function load(background = false, retry = false) {
     const changed =
       route !== paintedRoute || document.body.dataset.phase !== "ready";
     if (document.body.dataset.phase !== "ready") document.body.dataset.phase = "ready";
-    if (!document.body.classList.contains("has-opened")) document.body.classList.add("has-opened");
     D = val;
     loadedQuery = query;
     rememberQuery(query, val);
@@ -3800,12 +3777,14 @@ async function load(background = false, retry = false) {
         }
       }
       document.body.dataset.phase = D ? "ready" : "error";
-      if (!D)
+      if (!D) {
+        $("filters").replaceChildren();
         $("content").innerHTML =
           '<section class="empty-state"><img src="./media/journal-symbol-7d23889d06be3135.svg" alt=""><h2>暂时无法加载战绩</h2>' +
           (view === "battles" && (q.context || q.session || q.period !== "all" || q.favorite || q.noted)
             ? '<a class="textbtn" data-go href="?view=battles">查看全部对局</a>' : "") +
           '</section>';
+      }
       $("message").dataset.networkError = "true";
       $("message").innerHTML =
         (D ? "正在显示上次记录。" : "") +

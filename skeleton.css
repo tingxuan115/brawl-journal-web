@@ -1,0 +1,176 @@
+/* Match the live card grid. Only the missing values, text and artwork breathe. */
+.sk-layout, .sk-review, .sk-layout > *, .sk-stack { min-width: 0; }
+.sk-ink {
+  display:block;
+  max-width:100%;
+  min-width:0;
+  border-radius:5px;
+  background:color-mix(in srgb, var(--text) 12%, var(--surface));
+}
+.sk-dark .sk-ink {background:#ffffff32}
+.sk-dark small {color:var(--cover-muted)}
+.sk-face {aspect-ratio:1; border-radius:19%; flex:none}
+@media (prefers-reduced-motion:no-preference) {
+  .sk-ink {animation:sk-pulse 1.3s ease-in-out infinite alternate}
+}
+@keyframes sk-pulse { to {opacity:.58} }
+
+.sk-stack {display:flex; flex-direction:column; justify-content:center; gap:9px}
+.sk-split, .sk-row, .sk-controls, .sk-log-summary, .sk-layout .team-period {
+  display:flex; align-items:center; gap:12px;
+}
+.sk-split, .sk-layout .hero-toolbar {justify-content:space-between}
+.sk-split > *, .sk-row > * {min-width:0}
+.sk-controls {
+  border:1px solid var(--outline);
+  background:var(--surface); border-radius:9px;
+  width:var(--control-span); max-width:100%; height:52px; padding:0 13px; gap:20px;
+}
+.sk-controls .sk-ink {height:12px; flex:1}
+#filters [inert] .sk-controls:only-child {width:100%}
+.sk-row {min-height:65px; border-bottom:1px solid var(--line)}
+.sk-row .sk-stack, .sk-log-summary > .sk-stack:first-of-type {flex:1}
+.sk-row > .sk-ink:last-child {flex:none}
+.sk-stats {display:grid;grid-template-columns:repeat(var(--slots), minmax(0,1fr));gap:8px}
+.sk-stats .sk-stack {min-height:51px}
+.sk-stats .sk-ink {max-width:104px}
+.sk-strip {display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:7px; margin-block:16px}
+.sk-strip i {border-radius:4px}
+.sk-graph {
+  display:flex; flex-direction:column; justify-content:space-between;
+  margin:18px 0 26px; padding-left:38px; height:clamp(176px,24vw,272px);
+}
+.sk-graph i {position:relative}
+.sk-graph i::before {
+  content:""; position:absolute; top:-5px; left:-38px;
+  background:inherit; width:27px; height:10px; border-radius:3px;
+}
+.sk-graph i:last-child::after {
+  content:""; position:absolute; inset:13px 0 auto; height:11px;
+  background:inherit; clip-path:polygon(0 0,18% 0,18% 100%,41% 100%,41% 0,59% 0,59% 100%,82% 100%,82% 0,100% 0,100% 100%,0 100%);
+}
+
+/* Overview, analysis and trends */
+.sk-layout .sk-growth {
+  display:grid; grid-template-columns:1.1fr 1fr;
+  min-height:clamp(96px,10vw,110px); column-gap:13px;
+}
+.sk-growth .sk-stack {gap:10px}
+.sk-pick, .sk-cover {
+  min-width:0; border:2px solid var(--edge); box-shadow:var(--shadow);
+  background:var(--surface); border-radius:12px;
+}
+.sk-pick {display:flex; flex-direction:column; --mint:#73e1cf; border-width:1.5px}
+.sk-pick .sk-split {flex:1; min-height:102px; padding:0 var(--inset) 12px}
+.sk-pick .sk-face {max-width:35%}
+.sk-layout .sk-cover-art {display:flex;justify-content:end;align-items:end;padding:0 12px 14px}
+.sk-cover-art .sk-ink {background:#2626204a}
+.sk-layout .scoreboard::before {opacity:.86}
+.sk-pick .daily-heading {min-height:44px}
+.sk-cover {padding:var(--inset)}
+.sk-cover > .sk-ink:last-child {margin-top:14px}
+.sk-aside {display:grid;gap:var(--gap)}
+.sk-layout .history-panels {align-items:stretch}
+.sk-layout .metric-state {min-height:clamp(259px,62cqi,340px)}
+.sk-layout .metric-state .sk-graph {height:clamp(72px,24cqi,121px);margin:0 0 22px}
+.sk-trend .sk-stack {gap:14px; margin-block:22px}
+.sk-trend .sk-split .sk-stack {margin:0;align-items:end}
+.sk-trend .sk-graph {margin-block:17px 38px; height:clamp(176px,26vw,232px)}
+.sk-trend.sk-timeline .sk-graph {height:176px}
+.sk-trend > .sk-split {height:44px}
+.sk-setting {height:58px;display:flex;align-items:center}
+.sk-audit .sk-row {min-height:42px}
+.sk-audit {background:var(--subtle);border-radius:9px;margin-top:14px;padding:16px}
+.sk-activity > .sk-split {margin:16px 0}
+.sk-activity .sk-graph {height:165px;margin-bottom:58px}
+.sk-activity > i {margin-bottom:15px}
+.sk-hours {display:grid;gap:8px;margin:27px 0}
+.sk-hours i {mask-image:repeating-linear-gradient(90deg,#000 0 calc(100% / 24 - 3px),transparent 0 calc(100% / 24))}
+
+/* Team, roster, maps and matchups */
+.sk-select {display:flex;align-items:center;justify-content:space-between;
+  border:1px solid var(--line);border-radius:9px;background:var(--subtle);
+  min-height:44px;width:126px;padding-inline:12px}
+.sk-select::after {content:"";width:9px;height:9px;border-radius:50%;background:var(--line)}
+.sk-layout .team-period {min-height:18px;row-gap:8px}
+.sk-layout .team-kpis .sk-stack {height:116px;justify-content:space-around}
+.sk-layout .team-verdict {min-height:23px;display:flex;align-items:center}
+.sk-layout .rank-list .sk-stack {min-height:50px;gap:6px}
+.sk-table {
+  display:grid; grid-template-columns:.86fr repeat(3,minmax(0,1fr));
+  grid-template-rows:33px repeat(5,44px); align-items:center;
+  background:repeating-linear-gradient(180deg,var(--line) 0 1px,transparent 1px 44px) 0 33px/100% 100% no-repeat;
+}
+.sk-table > :not(:nth-child(4n+1)) {justify-self:end}
+.sk-compare > .sk-stack {margin-top:19px}
+.sk-layout .hero-collection .cardhead {min-height:44px;justify-content:space-between}
+.sk-layout .hero-toolbar {margin-bottom:10px}
+.sk-layout .hero-gallery {grid-column:1/-1}
+@media(min-width:720px){.sk-layout .hero-toolbar {margin:0}}
+.sk-layout .hero-gallery .sk-stack {justify-content:start;padding-bottom:22px}
+.sk-layout .role-switch i {border:8px solid var(--subtle);border-radius:12px}
+.sk-layout .fighter-head .sk-row {border:none}
+.sk-layout .fighter-head .sk-stats {margin:18px 0 16px}
+.sk-fold {height:57px;border-top:1px solid var(--line);display:flex;align-items:center}
+.sk-combat .sk-stats {margin:26px 0 12px}
+.sk-matchups .sk-row {min-height:71px}
+.sk-matchups > .sk-ink {margin:28px 0 19px}
+.sk-modes .sk-row {min-height:65px}
+.sk-modes .sk-face {border-radius:50%}
+
+/* Journal, session and single-match dialog */
+.sk-layout .log-actions, .sk-layout .archive-info {min-height:44px}
+.sk-layout .archive-info {align-items:center}
+.sk-layout .context-strip {min-height:52px}
+.sk-layout .session-day {min-height:18px}
+.sk-log-summary {min-height:68px}
+.sk-log-summary + i {margin-top:20px}
+.sk-layout .session-card > .sk-row {min-height:58px}
+.sk-layout .session-card > .sk-split {min-height:26px;margin-bottom:6px}
+.sk-layout .session-card > i:last-child {margin:24px 0 16px}
+.sk-layout .sk-session > i {margin:7px 0 18px}
+.sk-review > .sk-ink {margin:10px 0 17px}
+.sk-review .squad {margin-bottom:22px}
+.sk-review .sk-stack {background:var(--subtle); align-items:center; border-radius:10px; padding:15px 5px 30px}
+
+/* Career */
+.sk-layout .career-name {min-height:calc(76px + 2 * var(--inset))}
+.sk-layout .career .statgrid > div {min-height:56px}
+.sk-layout .personal-records .history-title {margin:7px 0 14px}
+.sk-layout .record-link {align-items:start;justify-content:space-around;gap:9px;min-height:clamp(141px,11vw,159px)}
+@media(max-width:600px){
+  .sk-layout .record-link {min-height:115px}
+  .sk-layout .scoreboard {grid-template-columns:minmax(0,63fr) minmax(0,37fr)}
+}
+@media(min-width:781px) {
+  .sk-layout .sk-fold {height:38px}
+  .sk-layout .hero-usage .sk-stack {min-height:55px}
+  .sk-matchups .sk-row {min-height:66px}
+  .sk-modes .sk-row {min-height:68.5px}
+  .sk-activity .sk-graph {margin-bottom:35px}
+}
+@media(min-width:960px) {
+  .sk-layout .home-current {grid-column:span 8;align-self:stretch;--cover-inset:clamp(20px,2vw,32px)}
+  .sk-layout .sk-pick {grid-column:span 4;align-self:stretch;min-height:218px}
+}
+@media(max-width:780px) {
+  .sk-aside {order:-1;gap:12px}
+  .sk-layout .sk-growth {min-height:81px}
+  .sk-pick .sk-split {min-height:106px}
+  .sk-layout .team-kpis .sk-stack {height:110px}
+  .sk-layout .career-name {min-height:102px}
+  .sk-layout .career .statgrid > div {min-height:51px}
+  .sk-layout .personal-records .history-title {margin:7px 0 15px}
+  .sk-layout .hero-usage .sk-stack {min-height:49px}
+  .sk-layout .hero-usage small {font-size:clamp(11px,3vw,13px)}
+  .sk-layout .hero-collection .cardhead {margin-bottom:4px}
+  #filters [inert] .sk-controls {max-width:58%}
+  #filters [inert] .sk-controls:only-child {max-width:100%}
+}
+@media(max-width:359px) {
+  .sk-layout .team-controls > * {width:100%}
+  .sk-layout .team-period {min-height:38px}
+  .sk-layout .team-kpis small {font-size:11px}
+  .sk-layout .hero-usage small {font-size:10px}
+  .sk-controls {gap:12px}
+}

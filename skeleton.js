@@ -1,0 +1,240 @@
+// This small entry runs before app.js, so direct links and in-app navigation
+// use the same layout even when the analysis modules are still downloading.
+import { cleanRoute, pages, section } from "./routes.js?v=eb9970cc8a7f8fc5";
+
+const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
+export function pageTitle(q) {
+  if (q.view === "trends") return {cups:"奖杯趋势", elo:"排位趋势"}[q.metric] || "胜率趋势";
+  if (q.view === "battles" && q.session) return "这次游戏";
+  return titles[q.view];
+}
+export function periodLabel(period = "all") {
+  return {all:"全部历史", season:"本赛季", custom:"自选日期", "24h":"过去 24 小时",
+    "168h":"过去 168 小时"}[period] || "近" + period + "天";
+}
+export const beijingDateLabel = new Intl.DateTimeFormat("zh-CN", {
+  month:"long", day:"numeric", weekday:"long", timeZone:"Asia/Shanghai",
+});
+
+// Only fixed UI labels and shapes go in the placeholders. No sample stats,
+// user-provided HTML, artificial delay, interactive controls or image requests.
+const repeat = (n, build) => Array.from({length:n}, (_, i) => build(i)).join("");
+const line = (w, h = 12) => `<i class="sk-ink" style="width:${typeof w === "number" ? w+"px" : w};height:${h}px"></i>`;
+const face = size => `<i class="sk-ink sk-face" style="width:${size}px"></i>`;
+const pair = (a, b) => `<div class="sk-stack">${line(a,15)}${line(b,10)}</div>`;
+const split = (a, b) => `<div class="sk-split">${a}${b}</div>`;
+const controls = (n, width) => `<div class="sk-controls" style="--control-span:${width}">${line("62%").repeat(n)}</div>`;
+const heading = title => `<div class="cardhead"><h2>${title}</h2></div>`;
+const panel = (title, body, cls="half") => `<section class="panel ${cls}">${heading(title)}${body}</section>`;
+const stats = (n, labels = []) => `<div class="sk-stats" style="--slots:${n}">${repeat(n, i =>
+  `<div class="sk-stack">${labels[i] ? `<small>${labels[i]}</small>` : line("64%",10)}${line("78%",20)}</div>`)}</div>`;
+const rows = (n, size = 0) => repeat(n, i =>
+  `<div class="sk-row">${size ? face(size) : ""}${pair([86,70,96,63,78][i%5], [134,112,122,143,96][i%5])}${line(46,14)}</div>`);
+const graph = '<div class="sk-graph">' + line("100%",1).repeat(5) + '</div>';
+const strip = '<div class="sk-strip">' + line("100%",14).repeat(3) + '</div>';
+const cover = (title,body) => `<section class="sk-cover">${heading(title)}${body}</section>`;
+
+function overview() {
+  const metrics = ["总奖杯","今日对战"].map(label =>
+    `<div class="sk-stack"><small>${label}</small>${line("88%",29)}${line("60%",11)}</div>`).join("");
+  return `<section class="full home-current scoreboard sk-dark">
+    <div class="home-heading"><h2>当前状态</h2>${line(48)}</div>
+    <span class="cover-brawler sk-cover-art">${line(63,16)}</span>
+    <div class="growth-pair sk-growth">${metrics}</div>
+  </section>
+  <section class="full sk-pick">
+    <div class="daily-heading"><h2>推荐英雄</h2>${line(76)}</div>
+    <div class="sk-split"><div class="sk-stack">${line(81,23)}${line(117)}${line(66)}</div>${face(86)}</div>
+  </section>
+  <section class="full home-history">
+    <h2 class="history-title">近期表现</h2>
+    <div class="history-panels">
+      ${cover("胜率趋势",line("30%",37)+graph+strip)}
+      <div class="sk-aside">
+        ${cover("最近一次游戏",rows(1,48)+strip+split(line(108),line(72))+line("100%",41))}
+        ${cover("近 7 天赛果",stats(3))}
+      </div>
+    </div>
+  </section>`;
+}
+
+function analysis() {
+  const tile = (name, extra="") => `<div class="hub-tile ${extra}"><b>${name}</b>
+    ${line("57%",29)}${line("100%",21)}${line("70%",10)}</div>`;
+  const block = (name, body) => `<section class="analysis-section full">
+    <div class="analysis-heading"><h2>${name}</h2>${line(68)}</div>
+    <div class="analysis-tiles">${body}</div></section>`;
+  return block("竞技趋势",
+    tile("奖杯趋势","metric-cups hub-wide sk-dark") + tile("胜率趋势") + tile("排位趋势") +
+    `<div class="hub-tile hub-wide metric-state"><b>竞技状态</b>${stats(2)}${graph}</div>`) +
+    block("游戏理解",["英雄表现","地图与模式","阵容分析","团队贡献"].map(t=>tile(t)).join(""));
+}
+
+function team(q) {
+  const group = {victory:"胜局",defeat:"败局"}[q.team_result] || "全部对局";
+  const ranks = ["第一","第二","第三","并列"].map(label =>
+    `<div class="sk-stack"><small>${label}</small>${line(43,14)}</div>`).join("");
+  const summary = `<div class="team-controls">${controls(3,"48%")}<div class="sk-select">${line(78)}</div></div>
+    <div class="team-period">${line(156)}${line(116)}</div>
+    <div class="team-kpis">${["估算队内第一率","乱斗明星率"].map(label =>
+      `<div class="sk-stack"><small>${label}</small>${line(98,31)}${line(70)}</div>`).join("")}</div>
+    <div class="team-verdict">${line(149,15)}</div>
+    <div class="rank-list">${ranks}</div>`;
+  const compare = `<div class="sk-table">
+    ${["场均","我","队友人均","对手人均"].map(label=>`<small>${label}</small>`).join("")}
+    ${["击杀","阵亡","输出","承伤","治疗"].map(label=>
+      `<span>${label}</span>`+line("65%").repeat(3)).join("")}
+    </div>${pair("86%","63%")}${pair("67%","74%")}${pair("71%","57%")}`;
+  return panel("我的队内位置",summary,"full team-main") +
+    panel(group+"场均表现",compare,"half sk-compare") +
+    panel(group==="全部对局" ? "胜负局排名对照" : "排名明细",rows(5)) +
+    panel("百局趋势",controls(2,"192px")+graph);
+}
+
+function trends(q) {
+  const timeline = ["cups","elo"].includes(q.metric);
+  const name = timeline ? (q.metric==="elo" ? "排位积分" : "总奖杯") : "胜率";
+  const reading = split(line(timeline?123:81,36),timeline ? "" : pair(72,60));
+  const footer = q.metric==="cups" ? `<div class="sk-audit">${pair(122,188)}${rows(2)}</div>`
+    : timeline ? "" : `<div class="sk-setting">${line(118)}</div>`;
+  return panel(name,`<div class="sk-stack">${reading}${line(130)}</div>
+    ${graph}${split(line(101),line(83))}${footer}`,"full timeline-card sk-trend" + (timeline ? " sk-timeline" : ""));
+}
+
+function state() {
+  return panel("对局量与杯变",controls(2,"118px")+split(line(112),line(131))+graph+line(116),"half sk-activity") +
+    panel("活跃时间",controls(2,"118px")+'<div class="sk-hours">'+line("100%",19).repeat(7)+'</div>') +
+    panel("对局表现",stats(4),"full");
+}
+
+function heroes(q) {
+  if (q.brawler) {
+    const head = `<section class="panel full fighter-head">
+      <div class="sk-row">${face(64)}${pair(87,115)}${line(48)}</div>
+      ${stats(3,["胜率","当前奖杯","期间使用占比"])}
+      <div class="sk-fold">${line(136,14)}</div></section>`;
+    return head + panel("战斗表现",line(94)+stats(3,["击杀","阵亡","K/D"])+rows(5),"full sk-combat");
+  }
+  return panel("英雄使用分布",stats(4,["出场英雄","前三占比","前五占比","选人场次"]),"full hero-usage") +
+    `<section class="full panel hero-collection">
+      <div class="cardhead"><h2>英雄图鉴</h2>${line(110)}</div>
+      <div class="toolbar hero-toolbar">${line("100%",44)}${line("100%",44)}</div>
+      <div class="role-section"><div class="role-switch">${line("100%",44).repeat(8)}</div></div>
+      <div class="hero-gallery">${repeat(12,()=>`<div class="sk-stack"><i class="sk-ink sk-face"></i>${line("61%")}${line("80%",10)}</div>`)}</div>
+    </section>`;
+}
+
+function matchups() {
+  const list = rows(5,46)+line(103);
+  return `<div class="full">${controls(2,"199px")}</div>`+
+    panel("面对这些英雄时",list,"half sk-matchups")+
+    panel("和这些英雄做队友时",list,"half sk-matchups")+
+    panel("共同出战的阵容",rows(5),"full");
+}
+
+function maps() {
+  return panel("模式表现",rows(11,32),"full sk-modes")+
+    panel("地图表现",rows(4,52),"full");
+}
+
+function battles(q) {
+  const preview = `<div class="sk-log-summary">${face(52)}${pair(113,91)}${pair(55,66)}</div>`;
+  const ribbon = strip + split(line(100),line(75));
+  if (q.session) return `<section class="full panel session-card sk-session">${line(114,20)}
+    ${split(line(148),line(87))}${split(line(110),line(53,18))}${ribbon}
+    ${line("100%",49)}${rows(9)}</section>`;
+  const archive = !q.archive && !q.eligible && !q.team_case && !q.since;
+  const extra = hasContext(q) || q.brawler || q.since || q.until || q.archive;
+  return `<section class="full journal-section">
+    <div class="log-tools">${line(109,13)}${archive ? `<div class="archive-info">${line(181)}</div>` : ""}
+      <div class="log-actions">${line(54)}${line(54)}</div></div>
+    ${extra ? `<div class="context-strip">${line("60%")}</div>` : ""}
+    <div class="session-day">${line(50,13)}</div>
+    <section class="session-card">${preview}${q.archive==="only"?"":line(94)+ribbon}${rows(3)}${line(109)}</section>
+    ${repeat(2,()=>`<section class="session-card">${preview}</section>`)}
+    </section>`;
+}
+
+function profile() {
+  return `<section class="panel full career">
+    <div class="career-name sk-dark">${face(52)}${pair(96,83)}</div>
+    <div class="statgrid">${["历史最高杯","历史最高排位","3v3 累计胜场","累计威望等级"].map(label=>
+      `<div class="sk-stack"><small>${label}</small>${line("65%",19)}</div>`).join("")}</div>
+    </section>
+    <section class="full personal-records"><h2 class="history-title">个人纪录</h2>
+      <div class="record-grid">${repeat(4,()=>`<div class="record-link sk-stack">${line("67%")}${line("52%",21)}${line("80%",10)}</div>`)}</div>
+    </section>` + panel("生涯里程碑",rows(4,24))+panel("英雄收藏",stats(4));
+}
+
+export function matchSkeleton(match) {
+  const players = /5v5/i.test(match?.mode) ? 5 : /2v2/i.test(match?.mode) ? 2 : 3;
+  const squad = `<div class="squad">${repeat(players,()=>`<div class="sk-stack">${face(47)}${line("76%")}${line("58%",10)}</div>`)}</div>`;
+  const roster = match?.placement ? rows(6,44) : (line(73,16)+squad).repeat(2) + rows(2);
+  return `<span class="sr-only" role="status">正在读取单场复盘</span>
+    <div class="sk-review" aria-hidden="true" inert>${line(110,34)}${line("88%")}${line(167,38)}
+    ${roster}</div>`;
+}
+
+const layouts = {overview, analysis, trends, state, heroes, maps, matchups, team, battles, profile};
+const byId = id => document.getElementById(id);
+const hasContext = q => (q.queue && q.queue !== "all") ||
+  ["mode","map","power","enemies","allies","lineup","favorite","noted","result","team_case","eligible"].some(key=>q[key]);
+
+function loadingFilters(q) {
+  if (["overview","analysis","profile","battles"].includes(q.view)) return "";
+  const timeOnly = q.view==="trends" && ["cups","elo"].includes(q.metric);
+  const context = !timeOnly && (hasContext(q) || (q.view!=="heroes" && q.brawler));
+  return `<div aria-hidden="true" inert>
+    <div class="browse-tools">${controls(4,"230px")}${timeOnly ? "" : line(72,14)}</div>
+    ${context ? `<div class="context-strip">${line("54%")}</div>` : ""}
+  </div>`;
+}
+
+let lastPath;
+export function showSkeleton(q) {
+  const content = byId("content");
+  document.body.dataset.phase = "loading";
+  content.setAttribute("aria-busy","true");
+  byId("switchStatus").textContent = "正在加载" + pageTitle(q);
+  // Leave the first paint intact when the app takes over this exact URL.
+  if (lastPath === location.search && content.firstElementChild?.classList.contains("sk-layout")) return;
+  lastPath = location.search;
+  byId("filters").innerHTML = loadingFilters(q);
+  const grid = document.createElement("div");
+  grid.className = "grid sk-layout";
+  grid.dataset.skeleton = q.view === "heroes" && q.brawler ? "hero" :
+    q.view === "battles" && q.session ? "session" : q.view;
+  grid.setAttribute("inert","");
+  grid.setAttribute("aria-hidden","true");
+  grid.innerHTML = layouts[q.view](q);
+  content.replaceChildren(grid);
+}
+
+function firstPaint() {
+  const q = cleanRoute(Object.fromEntries(new URLSearchParams(location.search)));
+  const tab = section(q.view);
+  const detail = tab !== q.view || Boolean(q.session);
+  try {
+    const theme = localStorage.getItem("journal-theme");
+    document.documentElement.dataset.dark = String(theme==="dark" ||
+      (theme==="system" && matchMedia("(prefers-color-scheme: dark)").matches));
+  } catch { /* Storage is optional. */ }
+  document.body.dataset.view = q.view;
+  document.body.dataset.depth = detail ? "detail" : "root";
+  byId("title").textContent = pageTitle(q);
+  byId("nav").querySelector('a[href="?view='+tab+'"]').setAttribute("aria-current","page");
+  if (detail) {
+    const back = byId("backSection");
+    back.hidden = false;
+    back.href = "?view=" + tab;
+    back.textContent = "‹ " + pages[tab];
+  }
+  byId("account").hidden = q.view !== "overview";
+  if (q.view === "overview") byId("account").textContent = beijingDateLabel.format(new Date());
+  byId("rangeCoverage").hidden = q.view === "profile";
+  if (q.view !== "profile") byId("rangeCoverage").textContent = periodLabel(q.period);
+  if (q.view === "trends") byId("subnav").innerHTML = controls(3,"100%");
+  showSkeleton(q);
+}
+
+if (typeof document !== "undefined" && document.body.dataset.phase === "loading") firstPaint();
