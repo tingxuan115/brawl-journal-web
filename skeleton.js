@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, pages, section } from "./routes.js?v=eb9970cc8a7f8fc5";
+import { cleanRoute, pages, section, journalZone, href } from "./routes.js?v=1831aca4512e8886";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -13,7 +13,7 @@ export function periodLabel(period = "all") {
     "168h":"过去 168 小时"}[period] || "近" + period + "天";
 }
 export const beijingDateLabel = new Intl.DateTimeFormat("zh-CN", {
-  month:"long", day:"numeric", weekday:"long", timeZone:"Asia/Shanghai",
+  month:"long", day:"numeric", weekday:"long", timeZone:journalZone,
 });
 
 // Only fixed UI labels and shapes go in the placeholders. No sample stats,
@@ -42,19 +42,19 @@ function overview() {
     <span class="cover-brawler sk-cover-art">${line(63,16)}</span>
     <div class="growth-pair sk-growth">${metrics}</div>
   </section>
-  <section class="full sk-pick">
-    <div class="daily-heading"><h2>推荐英雄</h2>${line(76)}</div>
-    <div class="sk-split"><div class="sk-stack">${line(81,23)}${line(117)}${line(66)}</div>${face(86)}</div>
-  </section>
   <section class="full home-history">
     <h2 class="history-title">近期表现</h2>
     <div class="history-panels">
-      ${cover("胜率趋势",line("30%",37)+graph+strip)}
+      ${cover("近 100 局胜率",split(line("26%",39),line("40%"))+line("61%")+graph+split(line(71),line(74))+strip)}
       <div class="sk-aside">
-        ${cover("最近一次游戏",rows(1,48)+strip+split(line(108),line(72))+line("100%",41))}
+        ${cover("最近一次游戏",split(line(94),line(64))+rows(1,40)+strip+split(line("74%",44),face(34)))}
         ${cover("近 7 天赛果",stats(3))}
       </div>
     </div>
+  </section>
+  <section class="full sk-pick">
+    <div class="daily-heading"><h2>推荐英雄</h2>${line(76)}</div>
+    <div class="sk-split"><div class="sk-stack">${line(81,23)}${line(117)}${line(66)}${line(88)}</div>${face(98)}</div>
   </section>`;
 }
 
@@ -102,8 +102,11 @@ function trends(q) {
 }
 
 function state() {
-  return panel("对局量与杯变",controls(2,"118px")+split(line(112),line(131))+graph+line(116),"half sk-activity") +
-    panel("活跃时间",controls(2,"118px")+'<div class="sk-hours">'+line("100%",19).repeat(7)+'</div>') +
+  const head = title => split('<h2>'+title+'</h2>', controls(2,"106px"));
+  return '<section class="panel half sk-activity">' + head("对局量与杯变") +
+    line(123) + line(90,16) + graph + line(94,16) + graph + line(116) + '</section>' +
+    '<section class="panel half sk-activity">' + head("活跃时间") + line("72%") +
+    '<div class="sk-hours">'+line("100%",25).repeat(7)+'</div></section>' +
     panel("对局表现",stats(4),"full");
 }
 
@@ -222,11 +225,15 @@ function firstPaint() {
   document.body.dataset.view = q.view;
   document.body.dataset.depth = detail ? "detail" : "root";
   byId("title").textContent = pageTitle(q);
-  byId("nav").querySelector('a[href="?view='+tab+'"]').setAttribute("aria-current","page");
+  for (const item of document.querySelectorAll("header a[data-go]")) {
+    const view = new URL(item.href).searchParams.get("view");
+    item.href = href({view, tz:journalZone});
+    if (item.closest("nav") && view === tab) item.setAttribute("aria-current","page");
+  }
   if (detail) {
     const back = byId("backSection");
     back.hidden = false;
-    back.href = "?view=" + tab;
+    back.href = href({view:tab,tz:journalZone});
     back.textContent = "‹ " + pages[tab];
   }
   byId("account").hidden = q.view !== "overview";

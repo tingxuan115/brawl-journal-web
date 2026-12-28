@@ -1,3 +1,4 @@
+export const journalZone = "Asia/Shanghai";
 export const pages = {
   overview: "概览",
   analysis: "分析",
@@ -59,6 +60,7 @@ export const localKeys = [
 ];
 export function cleanRoute(values) {
   const q = { ...values };
+  if ("tz" in q) q.tz = journalZone;
   if (!["24h","168h"].includes(q.period)) delete q.asof;
   if (q.view === "practice" || q.view === "insights") q.view = "analysis";
   q.view = Object.hasOwn(pages, q.view) ? q.view : "overview";

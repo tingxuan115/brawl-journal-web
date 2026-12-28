@@ -503,7 +503,7 @@ textarea {
 }
 /* Keep the keyboard indicator on the data point, including WebKit's SVG focus. */
 .plot .trend-plot, .plot .trend-plot:focus,
-:is(.scroll,.period-scroll,.review-select,.choice-list,.heat,.hour,.period-group):focus {
+:is(.scroll,.review-select,.choice-list,.heat,.hour,.period-group):focus {
   outline: 0;
   -webkit-tap-highlight-color: transparent;
 }
@@ -513,7 +513,7 @@ textarea {
   stroke: var(--accent);
   stroke-width: 2px;
 }
-:is(.scroll,.period-scroll,.review-select,.choice-list):focus-visible {
+:is(.scroll,.review-select,.choice-list):focus-visible {
   box-shadow: inset 0 -3px var(--signal);
 }
 button:is(.hour,.heat):focus-visible {
@@ -806,75 +806,6 @@ tr:last-child td {
   border-left: 3px solid var(--winrate);
   background: var(--subtle);
 }
-.period-chart {
-  --plot-height: 160px;
-  margin-block: 16px;
-}
-.period-frame {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
-  column-gap: 6px;
-}
-.period-legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin-bottom: 14px;
-  font-size: 12px;
-  color: var(--secondary);
-}
-.period-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.period-legend i { width: 9px; height: 9px; border-radius: 2px; }
-.games-key {
-  background: var(--games-fill);
-  border: 1px solid var(--games-edge);
-}
-.cups-key { background: var(--signal); border: 1px solid var(--trophy); }
-.period-axis {
-  display: grid;
-  grid-template-rows: 100%;
-  height: var(--plot-height);
-  justify-items: end;
-  color: var(--muted);
-  font-size: 11px;
-}
-.period-axis:last-child { justify-items: start; }
-.period-axis span { grid-area: 1 / 1; align-self: start; position: relative; transform: translateY(-50%); }
-.period-scroll { min-width: 0; overflow-x: auto; }
-.period-groups {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(var(--groups), minmax(0, 1fr));
-  min-width: calc(var(--groups) * 44px);
-}
-.period-groups::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--plot-height);
-  background:
-    linear-gradient(var(--edge), var(--edge)) left var(--zero) / 100% 1px no-repeat,
-    repeating-linear-gradient(to bottom, var(--grid) 0 1px, transparent 1px 25%);
-  border-bottom: 1px solid var(--grid);
-  pointer-events: none;
-}
-.period-group {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 0 0 4px;
-  color: var(--secondary);
-  font-size: 12px;
-}
-.period-group:focus-visible time {color:var(--text);text-decoration:underline 2px var(--accent);text-underline-offset:2px}
-.period-group svg { width: min(88%, 76px); height: var(--plot-height); overflow: visible; }
-.period-group time { white-space: nowrap; }
-.period-group .games-bar { fill: url(#games-hatch); stroke: var(--games-edge); }
-.period-group .cups-bar { fill: var(--signal); stroke: var(--trophy); }
-.period-group :is(rect, line) { vector-effect: non-scaling-stroke; }
-.period-group line { stroke-width: 2; }
 dialog {
   max-width: min(860px, calc(100vw - 28px));
   width: 740px;

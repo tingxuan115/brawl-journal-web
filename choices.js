@@ -1,4 +1,5 @@
-import { esc, icon } from "./charts.js?v=eb9970cc8a7f8fc5";
+import { journalZone } from "./routes.js?v=1831aca4512e8886";
+import { esc, icon } from "./charts.js?v=1831aca4512e8886";
 
 export function installTooltips() {
   const tip = document.createElement("div");
@@ -58,7 +59,7 @@ export function installTooltips() {
   function place() {
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
-    const clip = anchor.closest(".scroll, .period-scroll")?.getBoundingClientRect();
+    const clip = anchor.closest(".scroll")?.getBoundingClientRect();
     if (!hasContent(anchor) || rect.bottom <= 0 || rect.top >= innerHeight ||
         rect.right <= 0 || rect.left >= innerWidth || (clip && (rect.right <= clip.left || rect.left >= clip.right))) {
       hide();
@@ -426,7 +427,7 @@ function dateString(d) {
   return d.toISOString().slice(0, 10);
 }
 function showDate(anchor) {
-  const today = new Date().toLocaleDateString("sv-SE");
+  const today = new Date().toLocaleDateString("sv-SE", {timeZone:journalZone});
   month = (control.value || today).slice(0, 7) + "-01";
   const draw = () => {
     const d = new Date(month + "T12:00:00Z"),

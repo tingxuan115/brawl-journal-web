@@ -1,5 +1,5 @@
-import { esc, icon, num, pct } from "./charts.js?v=eb9970cc8a7f8fc5";
-import { mapLabel } from "./map-names.js?v=eb9970cc8a7f8fc5";
+import { esc, icon, num, pct } from "./charts.js?v=1831aca4512e8886";
+import { mapLabel } from "./map-names.js?v=1831aca4512e8886";
 
 // Date strings are Beijing civil dates, so this also works off-line across midnight.
 const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);
@@ -133,21 +133,16 @@ function choose(data, today, maps, personal, next) {
   return state;
 }
 
-export function dailyCard(data, today, heroName, link, next = false, paused = false, modeInfo) {
+export function dailyCard(data, today, heroName, link, next = false, modeInfo) {
   if (!data.daily_pool?.length) return "";
   const personal = dailyOrder(data.daily_pool, today);
   const maps = activePicks(data, Date.now());
-  const {current:turn, upcoming} = choose(data, today, maps, personal, next);
+  const {current:turn} = choose(data, today, maps, personal, next);
   const pick = data.daily_pool.find(h => h.id === turn?.id);
   const map = maps[turn?.map];
   const rotate = personal.length + maps.reduce((n, m) => n + m.heroes.length, 0) > 1;
-  const playback = rotate
-    ? '<button type="button" id="heroPlayback" aria-label="' + (paused ? "播放推荐" : "暂停推荐") +
-      '"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' +
-      (paused ? "M6 4L20 12L6 20Z" : "M8 5V19M16 5V19") + '"/></svg></button>' : "";
   const change = rotate
-    ? '<div class="daily-actions">' + playback +
-      '<button type="button" id="nextHero">' + icon("refresh") + '换一位</button></div>' : "";
+    ? '<button type="button" id="nextHero">' + icon("refresh") + '换一位</button>' : "";
   const heading = '<div class="daily-heading"><h2 id="dailyTitle">推荐英雄</h2>' + change + '</div>';
   let content = '<p class="caption">今天所有已拥有的英雄都出过场了。</p>';
   if (pick) {
@@ -159,7 +154,7 @@ export function dailyCard(data, today, heroName, link, next = false, paused = fa
       Number.isFinite(pick.trophies) && icon("trophy") + num(pick.trophies) + " 杯",
       Number.isFinite(pick.power) && "等级 " + num(pick.power),
     ].filter(Boolean).join("<i></i>");
-    let detail = '<small>' + reason + '</small>', motif = "", score = "";
+    let detail = '<small>' + reason + '</small>', score = "";
     if (map?.mode === "masters") {
       const {low,high} = map.heroes.find(h=>h.id === pick.id);
       detail = '<span class="pick-context"><span class="pick-mode">' + icon("medal") +
@@ -167,7 +162,6 @@ export function dailyCard(data, today, heroName, link, next = false, paused = fa
       score = '<span class="pick-rate" data-tip-below data-tip-heading="本档胜率 ' +
         pct(low) + ' – ' + pct(high) + '" data-tip="Brawl Planet · 截至 ' + esc(map.through) +
         '">全局胜率 <b>TOP 10</b></span>';
-      motif = '<span class="pick-motif"></span>';
     } else if (map) {
       const info = modeInfo(map.mode);
       const location = esc(mapLabel(map.map, map.mode));
@@ -177,21 +171,15 @@ export function dailyCard(data, today, heroName, link, next = false, paused = fa
         '<small data-tip-clip>' + location + '</small></span>';
       score = '<span class="pick-rate" data-tip-below data-tip-heading="' + location +
         ' · 奖杯对局" data-tip="数据来自 Brawl Planet">社区胜率 <b>' + rate + '</b></span>';
-      motif = '<span class="pick-motif"><svg width="100%" height="100%" aria-hidden="true">' +
-        '<defs><pattern id="pick-pattern" width="43" height="43" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)">' +
-        '<use href="#mode-' + Number(info.id) + '" width="40" height="40" x="1.5" y="1.5"/></pattern></defs>' +
-        '<rect width="100%" height="100%" fill="url(#pick-pattern)"/></svg></span>';
     }
     content = link(
-      '<span class="daily-art" aria-hidden="true">' + motif + '<img src="./media/model-' + pick.id +
+      '<span class="daily-art" aria-hidden="true"><img src="./media/model-' + pick.id +
       '.webp" data-model="' + pick.id + '" alt="" draggable="false"></span>' +
       '<span class="daily-copy"><strong>' + name +
-      '</strong><span class="daily-facts">' + facts + '</span>' + detail + '</span>' + score,
+      '</strong><span class="daily-facts">' + facts + '</span>' + detail + score + '</span>',
       { view: "heroes", brawler: pick.id, period: "all" }, "daily-link");
   }
-  const attrs = (map ? ' data-mode="' + esc(map.mode) + '" data-until="' + Date.parse(map.end) + '"' : "") +
-    (rotate && Number.isInteger(upcoming?.id) ? ' data-next-model="' + upcoming.id + '"' : "");
+  const attrs = map ? ' data-mode="' + esc(map.mode) + '" data-until="' + Date.parse(map.end) + '"' : "";
   return '<section class="daily-pick full" data-tip-boundary aria-labelledby="dailyTitle"' + attrs + '>' +
-    heading + '<div aria-live="' + (rotate && !paused ? "off" : "polite") +
-    '" aria-atomic="true">' + content + '</div></section>';
+    heading + '<div aria-live="polite" aria-atomic="true">' + content + '</div></section>';
 }

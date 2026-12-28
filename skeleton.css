@@ -57,10 +57,11 @@
 }
 .sk-growth .sk-stack {gap:10px}
 .sk-pick, .sk-cover {
-  min-width:0; border:2px solid var(--edge); box-shadow:var(--shadow);
+  min-width:0; border:1px solid var(--outline); box-shadow:var(--paper-shadow);
   background:var(--surface); border-radius:12px;
 }
-.sk-pick {display:flex; flex-direction:column; --mint:#73e1cf; border-width:1.5px}
+.sk-pick {display:flex;flex-direction:column;min-height:195px}
+.sk-pick .sk-face {border-radius:50%}
 .sk-pick .sk-split {flex:1; min-height:102px; padding:0 var(--inset) 12px}
 .sk-pick .sk-face {max-width:35%}
 .sk-layout .sk-cover-art {display:flex;justify-content:end;align-items:end;padding:0 12px 14px}
@@ -68,7 +69,9 @@
 .sk-layout .scoreboard::before {opacity:.86}
 .sk-pick .daily-heading {min-height:44px}
 .sk-cover {padding:var(--inset)}
-.sk-cover > .sk-ink:last-child {margin-top:14px}
+.sk-cover > .sk-ink {margin-top:16px}
+.sk-layout .history-panels > .sk-cover {min-height:405px}
+.sk-layout .history-panels .sk-graph {height:142px;margin-bottom:42px}
 .sk-aside {display:grid;gap:var(--gap)}
 .sk-layout .history-panels {align-items:stretch}
 .sk-layout .metric-state {min-height:clamp(259px,62cqi,340px)}
@@ -81,9 +84,12 @@
 .sk-setting {height:58px;display:flex;align-items:center}
 .sk-audit .sk-row {min-height:42px}
 .sk-audit {background:var(--subtle);border-radius:9px;margin-top:14px;padding:16px}
-.sk-activity > .sk-split {margin:16px 0}
-.sk-activity .sk-graph {height:165px;margin-bottom:58px}
-.sk-activity > i {margin-bottom:15px}
+.sk-activity .sk-graph {height:110px; margin:18px 0 32px; padding:0}
+.sk-activity .sk-graph + .sk-ink + .sk-graph {height:69px}
+.sk-activity .sk-graph i::before {display:none}
+.sk-activity > i {margin-block:18px}
+.sk-activity h2 {font-size:16px}
+.sk-activity .sk-controls {height:44px}
 .sk-hours {display:grid;gap:8px;margin:27px 0}
 .sk-hours i {mask-image:repeating-linear-gradient(90deg,#000 0 calc(100% / 24 - 3px),transparent 0 calc(100% / 24))}
 
@@ -147,14 +153,13 @@
   .sk-layout .hero-usage .sk-stack {min-height:55px}
   .sk-matchups .sk-row {min-height:66px}
   .sk-modes .sk-row {min-height:68.5px}
-  .sk-activity .sk-graph {margin-bottom:35px}
 }
 @media(min-width:960px) {
   .sk-layout .home-current {grid-column:span 8;align-self:stretch;--cover-inset:clamp(20px,2vw,32px)}
-  .sk-layout .sk-pick {grid-column:span 4;align-self:stretch;min-height:218px}
+  .sk-layout .sk-pick {grid-column:9/-1;grid-row:1;align-self:stretch;min-height:216px}
 }
 @media(max-width:780px) {
-  .sk-aside {order:-1;gap:12px}
+  .sk-aside {gap:12px}
   .sk-layout .sk-growth {min-height:81px}
   .sk-pick .sk-split {min-height:106px}
   .sk-layout .team-kpis .sk-stack {height:110px}

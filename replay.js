@@ -1,5 +1,5 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=eb9970cc8a7f8fc5";
-import { mapLabel } from "./map-names.js?v=eb9970cc8a7f8fc5";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=1831aca4512e8886";
+import { mapLabel } from "./map-names.js?v=1831aca4512e8886";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };
@@ -67,19 +67,33 @@ export function ribbon(matches, key, ui, data) {
     ? (firstDay !== lastDay ? firstDay+" – "+lastDay :
        parts.length > 1 ? clock(matches[0],ui.date) + ' – ' + last : last)
     : "点按复盘 · 滑动预览";
+  const expandable = key === "twenty" && parts.length > 10;
+  const expand = expandable
+    ? '<button type="button" class="expand-trail" aria-expanded="false" aria-controls="twenty-track">展开逐局</button>'
+    : "";
   return '<div class="match-trail" data-trail="' + e(key) + '">' +
-    '<div class="trail-track" role="group" aria-label="逐局赛果，由早到晚。点按复盘，滑动预览">' +
+    '<div class="trail-track" ' + (expandable ? 'id="twenty-track" ' : '') + 'role="group" aria-label="逐局赛果，由早到晚。点按复盘，滑动预览">' +
     parts.join("") + '</div><div class="trail-legend"><span>' + e(changes) +
-    '</span><span>' + caption + '</span></div><div class="trail-preview" hidden></div></div>';
+    (expandable ? '<span class="trail-gesture"> · 滑动预览</span>' : "") +
+    '</span><span class="trail-hint">' + caption + '</span>' + expand + '</div><div class="trail-preview" hidden></div></div>';
 }
 
 export function installTrails(container, open) {
   let active, selected, gesture, blankTap, timer, blockedBy;
+  let expanded = false;
+  function syncExpansion() {
+    const toggle = container.querySelector(".expand-trail");
+    if (!toggle) return;
+    toggle.closest(".match-trail").classList.toggle("expanded", expanded);
+    toggle.setAttribute("aria-expanded",String(expanded));
+    const label = expanded ? "收起逐局" : "展开逐局";
+    if (toggle.textContent !== label) toggle.textContent = label;
+  }
   const target = el => el?.closest?.(".play-mark");
   const cursor = stamp => container.querySelector(".compact-plot .trend-plot")?.setMatchCursor?.(stamp);
   // Selection belongs to a battle, not to focus or a position in a rolling list.
   function syncSelection() {
-    container.querySelectorAll(".play-mark").forEach(b=>{
+    container.querySelectorAll(".play-mark,.quick-game").forEach(b=>{
       if (b.dataset.stamp === selected) b.setAttribute("aria-current","true");
       else b.removeAttribute("aria-current");
     });
@@ -147,10 +161,14 @@ export function installTrails(container, open) {
     const hit=target(document.elementFromPoint(ev.clientX,ev.clientY) || {});
     if (hit?.parentElement === gesture.rail) preview(hit);
     else {
-      const left=nodes[0].getBoundingClientRect().left;
-      const right=nodes[nodes.length-1].getBoundingClientRect().right;
-      const idx=Math.floor(nodes.length*(ev.clientX-left)/(right-left));
-      preview(nodes[Math.max(0,Math.min(nodes.length-1,idx))]);
+      // Gaps and slanted edges are resolved in both dimensions in two-row mode.
+      let nearest, distance = Infinity;
+      for (const node of nodes) {
+        const box = node.getBoundingClientRect();
+        const d = (ev.clientX - box.x - box.width/2)**2 + (ev.clientY - box.y - box.height/2)**2;
+        if (d < distance) { distance = d; nearest = node; }
+      }
+      preview(nearest);
     }
   });
   function end(ev) {
@@ -183,12 +201,30 @@ export function installTrails(container, open) {
   container.addEventListener("keydown",ev=>{
     const b=target(ev.target); if(!b)return;
     if(ev.key==="Escape") {clear();return;}
+    const twoRows = b.parentElement.id==="twenty-track" && getComputedStyle(b.parentElement).display==="grid";
     const next={ArrowRight:b.nextElementSibling,ArrowLeft:b.previousElementSibling,
+      ArrowUp:twoRows && b.parentElement.children[Number(b.dataset.pos)-10],
+      ArrowDown:twoRows && b.parentElement.children[Number(b.dataset.pos)+10],
       Home:b.parentElement.firstElementChild,End:b.parentElement.lastElementChild}[ev.key];
     if(!next) return;
     ev.preventDefault();b.tabIndex=-1;next.tabIndex=0;next.focus();preview(next);
   });
   container.addEventListener("click", ev=>{
+    if (ev.target.closest(".expand-trail")) {
+      clearTimeout(timer);
+      clear();
+      expanded=!expanded;
+      syncExpansion();
+      if (expanded) {
+        // Keep the lower row and the collapse control above the fixed tab bar.
+        const trail = ev.target.closest(".match-trail");
+        const nav = document.getElementById("nav");
+        const edge = getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+        const overflow = trail.getBoundingClientRect().bottom + 14 - edge;
+        if (overflow > 0) window.scrollBy(0, Math.ceil(overflow));
+      }
+      return;
+    }
     const b=target(ev.target);if(!b)return;
     ev.preventDefault();ev.stopPropagation();
     if (blockedBy && ev.detail) {
@@ -197,7 +233,7 @@ export function installTrails(container, open) {
     }
     open(b.dataset.stamp,b.closest(".match-trail").dataset.trail);
   });
-  return {select, refresh(){if(selected)syncSelection();}};
+  return {select, refresh(){syncExpansion();if(selected)syncSelection();}};
 }
 
 export function contrast(loss, win, kind) {

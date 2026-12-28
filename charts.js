@@ -142,53 +142,58 @@ export function activityBars(days, metric, today) {
     '" style="--zero:' + zero + '%">' + slots.join("") + '</span>';
 }
 
-export function periodBars(buckets, cadence) {
-  if (!buckets.some(b => b.games > 0 || Number.isFinite(b.change)))
+// Use the same dates for the two measures, each with its own baseline.
+// Older pages keep the same scales. Missing trophy observations have no bar.
+export function periodBars(buckets, cadence, page = 0) {
+  if (!buckets.some(b=>b.games > 0 || Number.isFinite(b.change)))
     return '<p class="quiet-empty">当前范围暂无对局</p>';
-
-  const changes = buckets.map(b => b.change).filter(Number.isFinite);
-  const high = Math.max(0, ...changes), low = Math.max(0, ...changes.map(x => -x));
-  // Both series share a zero line. Only the trophy axis extends below it.
-  const above = low === 0 ? 4 : high === 0 ? 2 : Math.max(1, Math.min(3, Math.round(4 * high / (high + low))));
-  const below = 4 - above;
-  const gameStep = integerTick(Math.max(0, ...buckets.map(b => b.games)) / above);
-  const cupStep = integerTick(Math.max(high / above, below ? low / below : 0));
-  const zero = above * 40;
-  function axis(step, isCup) {
-    const ticks = [];
-    for (let i = above; i >= (isCup ? -below : 0); i--) {
-      const value = i * step;
-      ticks.push('<span style="top:' + (above - i) * 25 + '%">' +
-        (isCup ? signed(value) : num(value)) + '</span>');
+  const pages = Math.ceil(buckets.length / activityDays);
+  page = Math.max(0, Math.min(page, pages - 1));
+  const end = buckets.length - page * activityDays;
+  const sample = buckets.slice(Math.max(0,end-activityDays),end);
+  const changes = buckets.map(b=>b.change).filter(Number.isFinite);
+  const high = Math.max(0,...changes), low = Math.min(0,...changes);
+  const span = high - low || 1;
+  const zero = low < 0 ? high/span * 100 : 100;
+  const most = Math.max(1,...buckets.map(b=>b.games));
+  const selected = sample.map(b=>b.change).filter(Number.isFinite);
+  const net = selected.length ? cupChange(selected.reduce((a,b)=>a+b,0)) : "—";
+  const games = sample.reduce((total,b)=>total+b.games,0);
+  const day = b => esc(b.day.slice(5).replace("-","/"));
+  const dates = day(sample[0]) + (sample.length > 1 ? " – " + day(sample.at(-1)) : "");
+  const turn = (offset, label, arrow) =>
+    '<button type="button" class="period-turn" aria-label="' + label + '" data-activity-page="' +
+    (page+offset) + '"' + (page+offset<0 || page+offset>=pages ? " disabled":"") + '>' + arrow + '</button>';
+  const nav = '<div class="period-range">' + (pages>1 ? turn(1,"查看更早的记录","‹") : "") +
+    '<span aria-live="polite">' + (cadence==="week" ? "周起始日 " : "") + dates + '</span>' +
+    (pages>1 ? turn(-1,"查看更新的记录","›") : "") + '</div>';
+  const groups = sample.map((b, i)=>{
+    const value = b.change;
+    const kind = !Number.isFinite(value) ? "missing" : value===0 ? "zero" : value<0 ? "down" : "up";
+    const label = kind==="missing" ? "—" : kind==="zero" ? "+0" : signed(value);
+    const height = Number.isFinite(value) ? Math.abs(value)/span*100 : 0;
+    const tip = bucketLabel(b,cadence);
+    const level = n => 100 - 86 * sample[n].games / most;
+    // Edges meet at the midpoint between real neighbours only.
+    function segment(other,x) {
+      if (!sample[other]) return "";
+      const diff = Math.abs(Date.parse(b.day)-Date.parse(sample[other].day));
+      if (diff > (cadence==="week" ? 7 : 1)*86400000) return "";
+      return '<line x1="50" y1="'+level(i)+'" x2="'+x+'" y2="'+(level(i)+level(other))/2+'"/>';
     }
-    return '<div aria-hidden="true" class="period-axis">' +
-      (isCup && !changes.length ? "" : ticks.join("")) + '</div>';
-  }
-  function bar(value, step, x, cls) {
-    if (!Number.isFinite(value)) return "";
-    const width = 19;
-    const level = zero - value / step * 40;
-    if (value === 0) return '<line class="' + cls + '" x1="' + x + '" x2="' + (x + width) +
-      '" y1="' + zero + '" y2="' + zero + '"/>';
-    return '<rect class="' + cls + '" x="' + x + '" y="' + Math.min(zero, level) +
-      '" width="' + width + '" height="' + Math.abs(zero - level) + '" rx="1.5"/>';
-  }
-  const groups = buckets.map(b => {
-    const day = esc(b.day);
-    const label = bucketLabel(b, cadence);
-    const content = '<svg viewBox="0 0 50 160" preserveAspectRatio="none" aria-hidden="true">' +
-      bar(b.games, gameStep, 4, "games-bar") + bar(b.change, cupStep, 27, "cups-bar") +
-      '</svg><time datetime="' + day + '">' + day.slice(5).replace("-", "/") + '</time>';
-    return '<button type="button" class="period-group" data-tip-toggle aria-pressed="false" data-day="' + day +
-      '" aria-label="' + label + '" data-tip="' + label + '">' + content + '</button>';
+    return '<button type="button" class="period-group" data-tip-toggle aria-pressed="false" data-day="'+
+      esc(b.day)+'" aria-label="'+tip+'" data-tip="'+tip+'">' +
+      '<span class="net-plot"><span class="activity-bar '+kind+'" style="height:'+height+'%">' +
+      '<b class="activity-value'+(label.length>5?' long':'')+'">'+label+'</b></span></span>' +
+      '<span class="games-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+      segment(i-1,0) + segment(i+1,100) + '</svg><i style="top:'+level(i)+'%"></i></span>' +
+      '<b class="games-count">'+num(b.games)+'</b><time datetime="'+esc(b.day)+'">'+day(b)+'</time></button>';
   }).join("");
-  const columns = '<span class="period-groups" style="--groups:' + buckets.length +
-    ';--zero:' + above * 25 + '%">' + groups + '</span>';
-  return '<div class="period-chart"><div class="period-legend">' +
-    '<span><i class="games-key"></i>对局数（左轴 · 场）</span>' +
-    '<span><i class="cups-key"></i>对局净杯（右轴 · 杯）</span></div>' +
-    '<div class="period-frame">' + axis(gameStep, false) +
-    '<div class="period-scroll">' + columns + '</div>' + axis(cupStep, true) + '</div></div>';
+  return '<div class="period-chart" style="--groups:'+sample.length+';--zero:'+zero+'%">' + nav +
+    '<div class="period-plots"><div class="period-label net-label"><span>逐局净杯</span><b>'+net+'</b></div>' +
+    '<div class="period-label games-label"><span>对局数</span><b>'+num(games)+' 场</b></div>' +
+    '<div class="period-groups" role="group" aria-label="按'+(cadence==="week"?"周":"日")+'查看净杯与对局数">' +
+    groups+'</div></div></div>';
 }
 // Round the axis, never the observations. Give a flat or single-point series
 // enough space without inventing fractional trophies or ranking points.
@@ -244,7 +249,7 @@ export function timeTicks(first, last, limit, timeZone) {
 let shadeId = 0;
 export function chart(
   node,
-  { points, kind, timeZone, unit, inspect, interactive = true },
+  { points, kind, timeZone, unit, inspect, interactive = true, peak = null },
 ) {
   const plot = node.querySelector(".trend-plot");
   const rate = kind === "winrate";
@@ -260,6 +265,7 @@ export function chart(
     <path class="chart-area" fill="url(#${shade})"/>
     <g class="chart-interval"></g><path class="chart-series" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
     <g class="chart-dots" fill="currentColor"></g>
+    <circle class="chart-peak" r="3.5" fill="var(--surface)" stroke="currentColor" stroke-width="2" visibility="hidden"/>
     <line class="chart-cursor" stroke="var(--muted)" visibility="hidden"/>
     <g class="chart-point">
       <circle r="7" fill="currentColor" opacity=".16"/>
@@ -270,6 +276,8 @@ export function chart(
   const series = plot.querySelector(".chart-series");
   const area = plot.querySelector(".chart-area");
   const dots = plot.querySelector(".chart-dots");
+  const peakLink = node.querySelector(".rolling-peak");
+  const peakIndex = peak ? points.indexOf(peak) : -1;
   const cursor = plot.querySelector(".chart-cursor");
   const point = plot.querySelector(".chart-point");
   let active = -1, coords = [], contact = null, originX = 0, originY = 0;
@@ -292,7 +300,7 @@ export function chart(
       : scoreScale(values);
     probe.textContent = rate ? "100%" : num(hi);
     const left = Math.max(38, Math.ceil(probe.getComputedTextLength()) + 10);
-    const right = w - 9, top = 10;
+    const right = w - 9, top = peakLink ? 27 : 10;
     const xs = points.map(p => rate ? p.i : Date.parse(p.t));
     const span = xs.at(-1) - xs[0];
     const maxTicks = right - left < 190 ? 2 : w < 500 ? 3 : 5;
@@ -343,6 +351,17 @@ export function chart(
       const i = points.findIndex(p => p.t === stamp);
       if (i >= 0 || !interactive) { active = i; markSelection(); }
     };
+    if (peakLink && peakIndex >= 0) {
+      const [x,y] = coords[peakIndex];
+      const peakDot = plot.querySelector(".chart-peak");
+      peakDot.setAttribute("cx", x);
+      peakDot.setAttribute("cy", y);
+      peakDot.setAttribute("visibility", "visible");
+      const width = peakLink.offsetWidth;
+      peakLink.style.left = Math.max(left, Math.min(x - width/2, w - width)) + "px";
+      peakLink.style.top = Math.max(0, y - peakLink.offsetHeight - 4) + "px";
+      peakLink.setAttribute("aria-label", "回看图中最高胜率对应的对局，第 " + num(peak.i) + " 局，" + num(peak.value) + "%");
+    }
     markSelection();
   }
   function select(i) {
