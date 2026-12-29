@@ -1,10 +1,10 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=1831aca4512e8886";
-import { shareDialog, shareModel } from "./souvenir.js?v=1831aca4512e8886";
-import { teamPage, matchRanking, caseName } from "./team.js?v=1831aca4512e8886";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=1831aca4512e8886";
-import { mapLabel } from "./map-names.js?v=1831aca4512e8886";
-import { requestData, deviceNotes } from "./transport.js?v=1831aca4512e8886";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=1831aca4512e8886";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=3e6da1cea136937a";
+import { shareDialog, shareModel } from "./souvenir.js?v=3e6da1cea136937a";
+import { teamPage, matchRanking, caseName } from "./team.js?v=3e6da1cea136937a";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=3e6da1cea136937a";
+import { mapLabel } from "./map-names.js?v=3e6da1cea136937a";
+import { requestData, deviceNotes } from "./transport.js?v=3e6da1cea136937a";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=3e6da1cea136937a";
 import {
   combatSummary,
   comparisonsCard,
@@ -12,9 +12,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=1831aca4512e8886";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=1831aca4512e8886";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=1831aca4512e8886";
+} from "./combat.js?v=3e6da1cea136937a";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=3e6da1cea136937a";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=3e6da1cea136937a";
 import {
   pages as views,
   journalZone,
@@ -27,7 +27,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=1831aca4512e8886";
+} from "./routes.js?v=3e6da1cea136937a";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -92,7 +92,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=1831aca4512e8886")
+  fetch("./media/catalog.json?v=3e6da1cea136937a")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -1141,7 +1141,6 @@ function homePerformance() {
     "</div>" +
     (last ? windowChange(last, r.size) : "") +
     "</div>" +
-    (last && r.points.length ? rollingCaption(r.size) : "") +
     spark + lastTwenty(r) +
     "</section>"
   );

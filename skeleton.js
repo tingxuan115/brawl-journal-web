@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, pages, section, journalZone, href } from "./routes.js?v=1831aca4512e8886";
+import { cleanRoute, pages, section, journalZone, href } from "./routes.js?v=3e6da1cea136937a";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -45,7 +45,7 @@ function overview() {
   <section class="full home-history">
     <h2 class="history-title">近期表现</h2>
     <div class="history-panels">
-      ${cover("近 100 局胜率",split(line("26%",39),line("40%"))+line("61%")+graph+split(line(71),line(74))+strip)}
+      ${cover("近 100 局胜率",split(line("26%",39),line("40%"))+graph+split(line(71),line(74))+strip)}
       <div class="sk-aside">
         ${cover("最近一次游戏",split(line(94),line(64))+rows(1,40)+strip+split(line("74%",44),face(34)))}
         ${cover("近 7 天赛果",stats(3))}

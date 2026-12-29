@@ -358,7 +358,8 @@ export function chart(
       peakDot.setAttribute("cy", y);
       peakDot.setAttribute("visibility", "visible");
       const width = peakLink.offsetWidth;
-      peakLink.style.left = Math.max(left, Math.min(x - width/2, w - width)) + "px";
+      // The plot can narrow before ResizeObserver redraws the series.
+      peakLink.style.left = `min(${Math.max(left, x - width/2)}px, 100% - ${width}px)`;
       peakLink.style.top = Math.max(0, y - peakLink.offsetHeight - 4) + "px";
       peakLink.setAttribute("aria-label", "回看图中最高胜率对应的对局，第 " + num(peak.i) + " 局，" + num(peak.value) + "%");
     }

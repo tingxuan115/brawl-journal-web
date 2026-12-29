@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=1831aca4512e8886") format("woff2");
+  src:url("./media/barlow-800.woff2?v=3e6da1cea136937a") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=1831aca4512e8886") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=3e6da1cea136937a") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -255,7 +255,6 @@
   #rangeCoverage {margin-top:5px}
   .scoreboard .home-heading {margin-bottom:12px}
   .scoreboard .growth-tile .large {margin-block:3px 6px}
-  .home-current.scoreboard {--cover-inset:15px}
   .home-current .today-play small {font-size:clamp(11px,3vw,13px);letter-spacing:-.01em}
   .home-current .scorecard .large {font-size:clamp(30px,8.5vw,43px)}
   .home-current .today-play .large {font-size:clamp(25px,7.25vw,35px)}
@@ -274,6 +273,8 @@
   .fighter-head .statgrid strong {font-size:clamp(16px,5vw,18px)}
   .home-current .scorecard .large {font-size:28px}
   .home-current .today-play .large {font-size:25px}
+  .home-current .growth-pair {margin-inline-end:3px;column-gap:6px}
+  .home-current .today-play {padding-inline-start:7px}
   .home-current .player-name {font-size:11px}
   .tile-record {font-size:11px}
   .topic-index .hub-tile-title {gap:4px}
@@ -566,8 +567,9 @@ button:is(.play-mark,.pick-result) {
   .home-performance {display:flex;flex-direction:column}
   .home-performance :is(.short-form,.short-form + .match-trail) {flex:none}
   .home-performance .short-form {margin-top:auto}
-  .home-performance [data-chart] {display:grid;flex:1;min-height:190px}
-  .home-performance .compact-plot {height:auto;margin-bottom:13px}
+  .history-panels {--home-plot:169px}
+  .home-performance [data-chart] {display:grid;flex:1}
+  .home-performance .compact-plot {min-height:var(--home-plot);margin-bottom:13px}
   .home-performance .compact-plot .trend-plot {height:100%;position:absolute;inset:0}
   .home-performance .chart-axes {font-size:12px}
   .analysis-heading {margin-bottom:14px}
@@ -638,33 +640,70 @@ button:is(.play-mark,.pick-result) {
 .rolling-peak:focus-visible {outline:2px solid var(--accent)}
 .home-performance .short-form {padding-top:14px;min-height:40px}
 .short-form b {font-weight:630;color:var(--text)}
-.expand-trail, .trail-gesture {display:none}
-@media(min-width:371px) and (max-width:780px) {
-  .trail-legend .trail-gesture {display:inline;font-weight:400}
+/* Keep both dates above the title when the browser chrome limits the first
+   screen. Use the small viewport so scrolling cannot resize the chart. */
+@media (max-width:780px), (max-height:980px) {
+  [data-view=overview] .mast > div {
+    display:grid; grid-template-columns:auto 1fr; align-items:center; gap:4px 8px;
+  }
+  [data-view=overview] .account {margin:0}
+  [data-view=overview] #rangeCoverage {grid-area:1 / 2;margin:0;text-align:end}
+  [data-view=overview] .mast-title {grid-column:1 / -1}
 }
-.match-trail[data-trail=twenty] {margin-bottom:0}
 @media(max-width:780px) {
+  [data-view=overview] {
+    --home-height:calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    --home-space:clamp(0px, (var(--home-height) - 650px) / 13, 8px);
+    --home-plot:clamp(98px, (var(--home-height) - 400px) * .4, 154px);
+  }
+  [data-view=overview] .mast {padding-block:calc(6px + var(--home-space))}
+  .home-current.scoreboard {--cover-inset:calc(9px + var(--home-space) * .75)}
+  .home-history > .history-title {margin-bottom:calc(6px + var(--home-space) * .5)}
+  .home-performance, .history-panels > .sk-cover {
+    padding:calc(6px + var(--home-space)) 18px calc(4px + var(--home-space));
+  }
   .home-performance .home-trend-link {min-height:36px;font-size:16px}
-  .home-performance .feature-value {margin-top:4px}
-  .home-performance .compact-plot .trend-plot {height:clamp(125px,16svh,154px)}
+  .home-performance .feature-value {margin:0}
+  .home-performance .trend-reading {margin-bottom:0}
+  .home-performance .compact-plot {margin-top:var(--home-space)}
+  .home-performance .compact-plot .trend-plot {height:var(--home-plot)}
+  .home-performance .short-form {
+    margin-top:calc(6px + var(--home-space));padding-top:calc(7px + var(--home-space));
+    min-height:calc(32px + var(--home-space));
+  }
   .rolling-caption {margin-top:8px;gap:4px 8px}
   .rolling-caption span {padding-left:8px}
   .rolling-peak {font-size:11px}
-  .trail-legend:has(.expand-trail) .trail-hint {display:none}
-  .expand-trail {
-    display:inline-flex; align-items:center; gap:7px; padding:0 4px 0 10px;
-    min-height:44px; margin-block:-9px; color:var(--accent); font-weight:660; font-size:13px;
-  }
-  .expand-trail:after {
-    content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.6px 1.6px 0;
-    transform:translateY(-2px) rotate(45deg);
-  }
-  .expand-trail[aria-expanded=true]:after {transform:translateY(2px) rotate(225deg)}
-  .match-trail.expanded .trail-track {
-    display:grid; grid-template-columns:repeat(10,minmax(0,1fr));grid-auto-rows:44px;
-  }
-  .match-trail.expanded .play-mark {max-width:none;--mark-height:24px;--mark-selected:31px}
-  .match-trail.expanded .play-mark i {width:calc(100% - 3px)}
+}
+@media (max-width:780px) and (max-height:639px) {
+  [data-view=overview] .bar {height:46px;min-height:46px}
+  [data-view=overview] .mast h1 {font-size:24px}
+  .home-current.scoreboard {--cover-inset:7px}
+  .home-current .home-heading {margin-bottom:5px}
+  .home-history > .history-title {position:absolute;clip-path:inset(50%)}
+  .home-performance {--display-type:38px}
+  .home-performance .home-trend-link {min-height:32px}
+}
+/* On short, wide screens the session list may run past the fold. Let the
+   chart use its own height instead of stretching to match the whole list. */
+@media (min-width:781px) and (max-height:940px) {
+  [data-view=overview] .mast {padding-block:14px}
+  [data-view=overview] .mast-title {align-items:center}
+  [data-view=overview] .mast h1 {font-size:clamp(30px,2.6vw,38px)}
+  .home-history {padding-top:0}
+  .home-history > .history-title {margin-bottom:8px}
+  .home-performance, .history-panels > .sk-cover {padding-block:12px;align-self:start}
+  .history-panels {--home-plot:clamp(124px, 100svh - 620px, 250px)}
+}
+@media (min-width:781px) and (max-width:1099px) and (max-height:940px),
+       (min-width:1100px) and (max-height:699px) {
+  .home-performance .feature-value {margin:0}
+  .home-performance .home-trend-link {min-height:36px}
+  .home-performance .short-form {padding-top:8px;min-height:32px}
+  .home-performance .compact-plot {margin-block:0 9px}
+}
+@media (min-width:781px) and (max-width:1099px) and (max-height:940px) {
+  .history-panels {--home-plot:clamp(124px, 100svh - 640px, 250px)}
 }
 @media(max-width:370px){
   #overviewUpdated {font-size:11px}
@@ -751,6 +790,14 @@ button:is(.play-mark,.pick-result) {
 @media(max-width:780px) {
   .daily-heading {padding-top:4px}
   .daily-link {min-height:145px}
+}
+@media (min-width:781px) and (max-height:759px) {
+  [data-view=overview] .mast {padding-block:9px}
+  .grid:has(> .daily-pick) > .home-current {--cover-inset:15px}
+  .home-current .home-heading {margin-bottom:10px}
+  .grid > .daily-pick {min-height:184px}
+  .daily-heading {padding-top:2px}
+  .daily-link {min-height:132px;padding-block:2px 10px}
 }
 
 /* Open a specific short game or the complete session. */

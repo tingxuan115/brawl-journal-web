@@ -70,8 +70,14 @@
 .sk-pick .daily-heading {min-height:44px}
 .sk-cover {padding:var(--inset)}
 .sk-cover > .sk-ink {margin-top:16px}
-.sk-layout .history-panels > .sk-cover {min-height:405px}
-.sk-layout .history-panels .sk-graph {height:142px;margin-bottom:42px}
+.history-panels > .sk-cover {display:flex;flex-direction:column}
+/* The compact chart reserves 27px for the peak label and 25px for ticks. */
+.history-panels > .sk-cover .sk-graph {
+  flex:1 0 auto;
+  height:calc(var(--home-plot) - 52px);
+  margin-block:70px 64px;
+}
+.history-panels > .sk-cover .sk-graph i:nth-child(even) {display:none}
 .sk-aside {display:grid;gap:var(--gap)}
 .sk-layout .history-panels {align-items:stretch}
 .sk-layout .metric-state {min-height:clamp(259px,62cqi,340px)}
@@ -158,9 +164,24 @@
   .sk-layout .home-current {grid-column:span 8;align-self:stretch;--cover-inset:clamp(20px,2vw,32px)}
   .sk-layout .sk-pick {grid-column:9/-1;grid-row:1;align-self:stretch;min-height:216px}
 }
+@media (min-width:781px) and (max-width:1099px) and (max-height:940px),
+       (min-width:1100px) and (max-height:699px) {
+  .history-panels > .sk-cover .sk-graph {margin-block:44px 52px}
+}
+@media (min-width:781px) and (max-height:759px) {
+  .sk-layout .home-current {--cover-inset:15px}
+  .sk-layout .sk-pick {min-height:184px}
+}
 @media(max-width:780px) {
   .sk-aside {gap:12px}
-  .sk-layout .sk-growth {min-height:81px}
+  .sk-layout .sk-growth {min-height:clamp(73px,8.75vw + 47px,91px)}
+  .history-panels > .sk-cover .cardhead {height:36px;margin:0}
+  .history-panels > .sk-cover h2 {font-size:16px}
+  .history-panels > .sk-cover .sk-split {min-height:calc(32px + var(--home-space))}
+  .history-panels > .sk-cover .sk-graph {
+    margin-block:calc(32px + var(--home-space)) calc(31px + var(--home-space));
+  }
+  .history-panels > .sk-cover .sk-strip {margin:0;align-items:center;height:40px}
   .sk-pick .sk-split {min-height:106px}
   .sk-layout .team-kpis .sk-stack {height:110px}
   .sk-layout .career-name {min-height:102px}
@@ -171,6 +192,10 @@
   .sk-layout .hero-collection .cardhead {margin-bottom:4px}
   #filters [inert] .sk-controls {max-width:58%}
   #filters [inert] .sk-controls:only-child {max-width:100%}
+}
+@media (max-width:780px) and (max-height:639px) {
+  .history-panels > .sk-cover .cardhead {height:32px}
+  .history-panels > .sk-cover .sk-graph {margin-top:27px}
 }
 @media(max-width:359px) {
   .sk-layout .team-controls > * {width:100%}
