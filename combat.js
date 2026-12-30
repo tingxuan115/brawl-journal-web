@@ -1,5 +1,5 @@
-import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=3e6da1cea136937a";
-import { choiceField } from "./choices.js?v=3e6da1cea136937a";
+import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=e0f3fefcfe8f248c";
+import { choiceField } from "./choices.js?v=e0f3fefcfe8f248c";
 
 export const roleNames = {
   "Damage Dealer": "火力手",

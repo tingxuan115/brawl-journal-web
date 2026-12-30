@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=3e6da1cea136937a") format("woff2");
+  src:url("./media/barlow-800.woff2?v=e0f3fefcfe8f248c") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=3e6da1cea136937a") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=e0f3fefcfe8f248c") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
