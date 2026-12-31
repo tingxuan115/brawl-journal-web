@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, pages, section, journalZone, href } from "./routes.js?v=e0f3fefcfe8f248c";
+import { cleanRoute, pages, section, journalZone, href } from "./routes.js?v=eccfdc22b3f1e089";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -65,8 +65,8 @@ function analysis() {
     <div class="analysis-heading"><h2>${name}</h2>${line(68)}</div>
     <div class="analysis-tiles">${body}</div></section>`;
   return block("竞技趋势",
-    tile("奖杯趋势","metric-cups hub-wide sk-dark") + tile("胜率趋势") + tile("排位趋势") +
-    `<div class="hub-tile hub-wide metric-state"><b>竞技状态</b>${stats(2)}${graph}</div>`) +
+    `<div class="hub-tile hub-wide metric-state"><b>竞技状态</b>${stats(2)}${graph}</div>` +
+    tile("奖杯趋势","metric-cups hub-wide sk-dark") + tile("胜率趋势") + tile("排位趋势")) +
     block("游戏理解",["英雄表现","地图与模式","阵容分析","团队贡献"].map(t=>tile(t)).join(""));
 }
 
