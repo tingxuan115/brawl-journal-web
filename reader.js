@@ -13,7 +13,8 @@ function behind(feed) {
   const now = Date.now() - 2 * 60000;
   const local = new Date(now + 8 * 3600000);
   const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  const slot = minutes < 510 ? -30 : Math.floor(minutes / 30) * 30;
+  // Midnight is the final edition until the 08:30 Beijing release.
+  const slot = minutes < 8 * 60 + 30 ? 0 : Math.floor(minutes / 30) * 30;
   const expected = Math.floor(now / 60000) - minutes + slot;
   return Date.parse(feed.published) < expected * 60000;
 }
