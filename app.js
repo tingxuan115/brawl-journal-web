@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=3d7bd311a209135d";
-import { shareDialog, shareModel } from "./souvenir.js?v=3d7bd311a209135d";
-import { teamPage, matchRanking, caseName } from "./team.js?v=3d7bd311a209135d";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=3d7bd311a209135d";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=3d7bd311a209135d";
-import { mapLabel } from "./map-names.js?v=3d7bd311a209135d";
-import { requestData, deviceNotes } from "./transport.js?v=3d7bd311a209135d";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=3d7bd311a209135d";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=bcf8f5c49106e365";
+import { shareDialog, shareModel } from "./souvenir.js?v=bcf8f5c49106e365";
+import { teamPage, matchRanking, caseName } from "./team.js?v=bcf8f5c49106e365";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=bcf8f5c49106e365";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=bcf8f5c49106e365";
+import { mapLabel } from "./map-names.js?v=bcf8f5c49106e365";
+import { requestData, deviceNotes } from "./transport.js?v=bcf8f5c49106e365";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=bcf8f5c49106e365";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,9 +13,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=3d7bd311a209135d";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=3d7bd311a209135d";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=3d7bd311a209135d";
+} from "./combat.js?v=bcf8f5c49106e365";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=bcf8f5c49106e365";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=bcf8f5c49106e365";
 import {
   pages as views,
   journalZone,
@@ -28,7 +28,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=3d7bd311a209135d";
+} from "./routes.js?v=bcf8f5c49106e365";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -93,7 +93,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=3d7bd311a209135d")
+  fetch("./media/catalog.json?v=bcf8f5c49106e365")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -403,7 +403,6 @@ let q,
   request,
   charts = [],
   heroSearch = "",
-  galleryExpanded = false,
   arrangingHeroes = false,
   pinOrder = new Set(),
   heroRole = "",
@@ -1545,36 +1544,11 @@ function matchups() {
       : "")
   );
 }
-function usage() {
-  const total = D.hero_stats
-      .filter((g) => g.brawler)
-      .reduce((n, g) => n + g.games, 0),
-    used = D.hero_stats.filter((g) => g.brawler);
-  const top = (n) =>
-    total
-      ? (100 * used.slice(0, n).reduce((v, g) => v + g.games, 0)) / total
-      : null;
-  return stattiles([
-    ["出场英雄", num(used.length)],
-    ["前三占比", pct(top(3))],
-    ["前五占比", pct(top(5))],
-    ["选人场次", num(total)],
-  ]);
-}
-function deckContents() {
-  const owned = new Map(D.owned.map(b => [String(b.id),b]));
-  const used = new Map(Object.entries(D.hero_trios || {}));
-  const ids = [...used.keys()].filter(id => /^\d+$/.test(id) && used.get(id).games);
-  return heroCards(orderedHeroes(ids, owned, used).map(id => ({
-    ...used.get(id), id, name:hero(id), cups:owned.get(id)?.trophies,
-    job:roles[id] || "", href:url({view:"heroes",brawler:id,page:""}),
-  })));
-}
 let unmountDeck, deckKey, deckHero;
 function syncDeck() {
   unmountDeck?.();
   unmountDeck = null;
-  const root = $("heroDeck");
+  const root = $("herorows");
   if (!root) return;
   const key = JSON.stringify([journalQuery(), heroRole, heroSearch, heroRole ? roleSort : sortHero,
     [...(arrangingHeroes ? pinOrder : pins)]]);
@@ -1605,89 +1579,21 @@ function orderedHeroes(ids, owned, used) {
     .sort((a,b) => priority(b) - priority(a) || value(b) - value(a) || a.localeCompare(b));
 }
 function heroRows() {
-  const owned = new Map(D.owned.map((b) => [String(b.id), b])),
-    used = new Map(D.hero_stats.map((s) => [String(s.brawler), s]));
-  const list = orderedHeroes(Object.keys(D.names),owned,used);
+  const owned = new Map(D.owned.map(b => [String(b.id),b]));
+  const used = new Map(Object.entries(D.hero_trios || {}));
+  const ids = Object.keys(D.names).filter(id=>/^\d+$/.test(id));
+  const list = orderedHeroes(ids,owned,used);
   if (!list.length) return blank("没有找到符合条件的英雄");
-  const limit = heroRole ? Math.min(4, list.filter(id=>used.get(id)?.games>0).length) : Math.max(20, pins.size);
-  const canFold = list.length > limit && !arrangingHeroes && !heroSearch.trim();
-  const collapsed = canFold && !galleryExpanded;
-  const visible = collapsed ? list.slice(0, limit) : list;
-  const more = galleryExpanded ? (heroRole ? "收起完整名单" : "收起图鉴") :
-    "展开" + (limit ? "其余 " : "全部 ") + num(list.length-limit) + " 位英雄";
-  return (
-    '<div class="hero-gallery' + (heroRole && collapsed ? " role-top" : "") + '" id="heroGallery"' +
-    (visible.length ? '' : ' hidden') + '>' +
-    visible
-      .map((id) => {
-        const b = owned.get(id),
-          s = used.get(id),
-          pinned = pins.has(id),
-          name = hero(id);
-        const record = s ? num(s.games) + " 场" : "0 场";
-        const score = s ? pct(s.rate) : "—";
-        const facts =
-          e([name, roleNames[roles[id]], b ? "已拥有" : "未拥有"].filter(Boolean).join("，")) +
-          (b ? "，" + num(b.trophies) + " 杯" : "") + "，" +
-          record +
-          "，胜率 " +
-          score;
-        const contents =
-          '<span class="tile-image' + (b ? "" : " unowned") + '">' +
-          art(id, name) +
-          (arrangingHeroes || pinned
-            ? '<span class="tile-pin ' +
-              (pinned ? "is-pinned" : "") +
-              '">' +
-              icon("star") +
-              "</span>"
-            : "") +
-          "</span>" +
-          '<span class="tile-name">' +
-          e(name) +
-          '</span>' +
-          (!heroRole && roleNames[roles[id]] ? '<span class="tile-role">' + roleNames[roles[id]] + '</span>' : "") +
-          '<span class="tile-cups">' +
-          (b ? icon("trophy") + num(b.trophies) : "未拥有") +
-          "</span>" +
-          '<span class="tile-stats"><span class="tile-record"><span>' +
-          record +
-          "</span><span>" +
-          score +
-          "</span></span></span>";
-        if (arrangingHeroes)
-          return (
-            '<button type="button" class="hero-tile hero-pin-toggle" data-id="' +
-            e(id) +
-            '" aria-label="固定 ' +
-            facts +
-            '" aria-pressed="' +
-            pinned +
-            '">' +
-            contents +
-            "</button>"
-          );
-        return (
-          '<a class="hero-tile" data-go aria-label="' +
-          facts +
-          '" href="' +
-          e(url({ view: "heroes", brawler: id, page: "" })) +
-          '">' +
-          contents +
-          "</a>"
-        );
-      })
-      .join("") +
-    "</div>" + (canFold
-      ? '<button type="button" class="textbtn gallery-more" id="galleryMore" aria-controls="heroGallery" aria-expanded="' +
-          galleryExpanded + '">' + more + '<span class="choice-chevron" aria-hidden="true"></span></button>'
-      : "")
-  );
+  return heroCards(list.map(id => ({
+    ...used.get(id), id, name:hero(id), job:roles[id] || "",
+    owned:owned.has(id), cups:owned.get(id)?.trophies, pinned:pins.has(id),
+    href:url({view:"heroes",brawler:id,page:""}),
+  })),arrangingHeroes);
 }
 // Watch both the available column and the natural text width. Transforms do
 // not change either observation or move the next row when the font loads.
 const readingWidths = new WeakMap();
-const readingColumns = ".growth-pair .growth-tile, #heroGallery .tile-stats";
+const readingColumns = ".growth-pair .growth-tile";
 const readingSizer = new ResizeObserver(entries => {
   const columns = new Set();
   for (const {target, contentRect, borderBoxSize} of entries) {
@@ -1725,7 +1631,7 @@ if (!$("heroRoles")) {
     .catch(() => {});
 }
 function activeRole() {
-  return roleProfiles(D.hero_stats, roles).find(group => group.key === heroRole);
+  return roleProfiles(D.hero_trios, roles).find(group => group.key === heroRole);
 }
 function roleMean(metric, digits = 0) {
   return metric ? metric.mean.toLocaleString("zh-CN", {minimumFractionDigits:digits,maximumFractionDigits:digits}) : "—";
@@ -1737,7 +1643,7 @@ function roleCard() {
   const figure = main && /^\d+$/.test(main.id) ? '<div class="role-art" aria-hidden="true">' +
     '<img class="role-model" src="./media/model-' + main.id + '.webp" data-model="' + main.id + '" alt=""></div>' : "";
   const record = games ? num(games) + " 场 · 出场占比 " + pct(share) : "当前筛选下暂无出场";
-  const cover = '<div class="role-cover"><div class="role-copy"><small>职业画像</small><h3>' +
+  const cover = '<div class="role-cover"><div class="role-copy"><h3>' +
     roleNames[key] + '</h3><span>' + record + '</span></div>' + figure +
     (main ? link(e(name) + " · " + num(main.games) + " 场",
       { view:"heroes", brawler:main.id }, "role-lead") : "") + '</div>';
@@ -1747,7 +1653,7 @@ function roleCard() {
     ["场均阵亡", roleMean(metrics.deaths,2)],
   ]);
   const otherN = n - (main?.n || 0);
-  const insight = !main ? "可展开查看该职业的全部英雄" :
+  const insight = !main ? "图鉴保留该职业的全部英雄" :
     otherN && main.n ? e(name) + "胜率 " + pct(main.w*100/main.n) +
       "，其余 " + (count-1) + " 位合计 " + pct((w-main.w)*100/otherN) :
     e(name) + "占该职业场次的 " + pct(main.games*100/games);
@@ -1772,14 +1678,13 @@ function roleSection() {
   if (!Object.keys(roles).length) return "";
   const choices = [["", "全部"], ...Object.entries(roleNames)].map(([key,label]) =>
     '<button type="button" data-hero-role="' + key + '" aria-pressed="' + (key === heroRole) +
-    '" aria-controls="roleProfile herorows heroDeck">' + label + '</button>'
+    '" aria-controls="herorows">' + label + '</button>'
   ).join("");
-  return '<div class="role-section"><div class="role-switch" role="group" aria-label="按职业查看画像和图鉴">' +
-    choices + '</div><div id="roleProfile" aria-live="polite"' + (heroRole ? "" : " hidden") +
-    '>' + roleCard() + '</div></div>';
+  return '<div class="role-section"><div class="role-switch" role="group" aria-label="按职业筛选英雄">' +
+    choices + '</div></div>';
 }
 function compareRoles() {
-  const profiles = roleProfiles(D.hero_stats, roles);
+  const profiles = roleProfiles(D.hero_trios, roles);
   const focus = heroRole ? profiles.find(g => g.key === heroRole) : profiles[0];
   const concentration = focus.main
     ? roleNames[focus.key] + "出场 " + num(focus.games) + " 场，其中" + e(hero(focus.main.id)) +
@@ -1806,7 +1711,6 @@ function selectHeroRole(key) {
   roleSort = "games";
   heroSearch = "";
   $("herosearch").value = "";
-  galleryExpanded = false;
   render(true);
   if (fromDialog) document.querySelector(".role-switch").scrollIntoView({block:"nearest"});
 }
@@ -1919,11 +1823,6 @@ function heroes() {
     );
   }
   return (
-    '<section class="full hero-deck" id="heroDeck" aria-roledescription="轮播" aria-labelledby="deckTitle">' +
-    deckContents() + '</section>' +
-    panel("英雄使用分布", usage(), "full hero-usage", "pool",
-      D.hero_stats.some(s => s.games > (D.hero_trios?.[s.brawler]?.games || 0))
-        ? "<small>含非 3v3 对局</small>" : "") +
     panel(
       "英雄图鉴",
       '<div class="toolbar hero-toolbar"><input id="herosearch" type="search" aria-label="搜索英雄" placeholder="搜索英雄" value="' +
@@ -1944,7 +1843,9 @@ function heroes() {
         "</div>",
       "full hero-collection",
       "",
-      '<div class="gallery-actions"><button type="button" id="compareRoles" class="textbtn">职业对比</button>' +
+      '<div class="gallery-actions">' +
+      (heroRole ? '<button type="button" id="roleOverview" class="textbtn">职业画像</button>' : "") +
+      '<button type="button" id="compareRoles" class="textbtn">职业对比</button>' +
       '<button class="textbtn arrange-heroes" aria-pressed="' +
         arrangingHeroes +
         '">' +
@@ -3575,10 +3476,12 @@ function render(quiet = false) {
     art("profile-" + D.profile.icon?.id, "", "avatar-img") +
       '<span class="rail-label">' + e(D.profile.name || "我的档案") + '</span>',
   );
-  if (view === "overview") {
+  const galleryTime = view === "heroes" && !q.brawler && isStale(D);
+  if (view === "overview" || view === "heroes") {
     const updated = $("overviewUpdated");
     // The previous public cache format didn't retain the edition's timestamp.
-    const stamp = deviceNotes && !D.published ? null : updateStamp(D);
+    const showStamp = view === "overview" ? !deviceNotes || D.published : galleryTime;
+    const stamp = showStamp ? updateStamp(D) : null;
     setHidden(updated,!stamp);
     if (stamp) {
       if (updated.dateTime !== stamp) updated.dateTime = stamp;
@@ -3591,7 +3494,7 @@ function render(quiet = false) {
   const message =
     D.status.latest?.battle_error || D.status.latest?.profile_error
       ? "暂时无法更新，当前显示上次记录。"
-      : isStale(D) && view !== "overview"
+      : isStale(D) && view !== "overview" && !galleryTime
         ? "最近更新 " + date(updateStamp(D), true) + " · 北京时间"
         : D.health.gaps.length
           ? "部分日期的对局可能记录不全。"
@@ -3924,7 +3827,6 @@ document.addEventListener("change", (ev) => {
     herosort: () => {
       if (heroRole) {
         roleSort = el.value;
-        galleryExpanded = roleSort !== "games";
       } else sortHero = el.value;
     },
     mapsort: () => (mapSort = el.value),
@@ -3962,19 +3864,10 @@ document.addEventListener("input", (ev) => {
     refreshGallery();
   }
 });
-function refreshGallery(updateDeck = true) {
+function refreshGallery() {
   const rows = $("herorows");
   setMarkup(rows,heroRows());
-  const deck = $("heroDeck");
-  if (deck && updateDeck) {
-    // Keep the search field still while the card count narrows to one or zero.
-    if (!heroSearch.trim()) deck.style.removeProperty("min-height");
-    else if (!deck.style.minHeight) deck.style.minHeight = deck.offsetHeight + "px";
-    setMarkup(deck,deckContents());
-    cardSignatures.delete(deck);
-    syncDeck();
-  }
-  observeReadings();
+  syncDeck();
   cardSignatures.delete(rows.closest(".hero-collection"));
 }
 document.addEventListener("submit", (ev) => {
@@ -3987,6 +3880,7 @@ document.addEventListener("click", (ev) => {
   const el = ev.target.closest("button");
   if (!el) return;
   if (el.id === "compareRoles") return compareRoles();
+  if (el.id === "roleOverview") return modal("职业画像", '<div id="roleProfile">'+roleCard()+'</div>');
   if (el.id === "roleStats") return showRoleStats();
   if (el.hasAttribute("data-hero-role")) return selectHeroRole(el.dataset.heroRole);
   if (el.hasAttribute("data-activity-page")) {
@@ -4021,23 +3915,12 @@ document.addEventListener("click", (ev) => {
     const key = el.dataset.group || el.closest(".session-card")?.querySelector("[data-trail]")?.dataset.trail;
     return detail(el.dataset.id, {source:key ? getSession(key) : null});
   }
-  if (el.id === "galleryMore") {
-    galleryExpanded = !galleryExpanded;
-    const previous = $("heroGallery").children.length;
-    if (heroRole && !galleryExpanded && roleSort !== "games") {
-      roleSort = "games";
-      render(true);
-    } else refreshGallery(false);
-    if (galleryExpanded) $("heroGallery").children[previous]?.focus({preventScroll:true});
-    else $("galleryMore").focus();
-    return;
-  }
   if (el.classList.contains("arrange-heroes")) {
     arrangingHeroes = !arrangingHeroes;
     if (arrangingHeroes) pinOrder = new Set(pins);
     el.textContent = arrangingHeroes ? "完成" : "固定英雄";
     el.setAttribute("aria-pressed", String(arrangingHeroes));
-    refreshGallery(!arrangingHeroes);
+    refreshGallery();
     return;
   }
   if (el.classList.contains("hero-pin-toggle")) {

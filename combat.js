@@ -1,5 +1,5 @@
-import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=3d7bd311a209135d";
-import { choiceField } from "./choices.js?v=3d7bd311a209135d";
+import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=bcf8f5c49106e365";
+import { choiceField } from "./choices.js?v=bcf8f5c49106e365";
 
 export const roleNames = {
   "Damage Dealer": "火力手",
@@ -13,32 +13,27 @@ export const roleNames = {
 
 // Reuse the filtered hero sample. Win rates use eligible games, not an
 // average of hero percentages. Missing trophy changes stay unknown.
-export function roleProfiles(rows, roles) {
+export function roleProfiles(rows = {}, roles) {
   const groups = new Map(Object.keys(roleNames).map(key => [key, {
     key, games: 0, w: 0, n: 0, change: null, heroes: new Map(), metrics: {},
   }]));
   let total = 0;
-  for (const row of rows) {
-    if (!row.brawler || !row.games) continue;
+  for (const [id,row] of Object.entries(rows)) {
+    if (!row.games) continue;
     total += row.games;
-    const group = groups.get(roles[row.brawler]);
+    const group = groups.get(roles[id]);
     if (!group) continue;
-    const id = String(row.brawler);
-    const member = group.heroes.get(id) || { id, games: 0, w: 0, n: 0 };
-    for (const item of [group, member]) {
-      item.games += row.games;
-      item.w += row.w;
-      item.n += row.n;
-    }
-    group.heroes.set(id, member);
+    group.games += row.games;
+    group.w += row.wins;
+    group.n += row.games;
+    group.heroes.set(id, {id, games:row.games, w:row.wins, n:row.games});
     if (Number.isFinite(row.trophy_change))
       group.change = (group.change ?? 0) + row.trophy_change;
-    for (const key of ["damage_dealt","kills","deaths","damage_taken","healing"]) {
-      const value = row[key], n = row[key + "_n"];
-      if (!Number.isFinite(value) || !(n > 0)) continue;
-      const metric = group.metrics[key] ??= { total: 0, n: 0 };
-      metric.total += value;
-      metric.n += n;
+    for (const [key,field] of Object.entries(row.metrics || {})) {
+      if (!Number.isFinite(field.total) || !(field.n > 0)) continue;
+      const metric = group.metrics[key] ??= { total:0, n:0 };
+      metric.total += field.total;
+      metric.n += field.n;
     }
   }
   return [...groups.values()].map(group => {

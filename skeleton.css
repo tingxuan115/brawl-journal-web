@@ -117,17 +117,19 @@
 .sk-compare > .sk-stack {margin-top:19px}
 .sk-layout .hero-collection .cardhead {min-height:44px;justify-content:space-between}
 .sk-layout .hero-lane {overflow:hidden}
-.sk-layout .deck-poster {display:flex;align-items:center}
-.sk-layout .deck-poster::before {display:none}
-.sk-layout .deck-copy {align-items:flex-start}
-.sk-layout .deck-copy i:last-child {margin-top:auto}
-.sk-layout .deck-poster > i {border-radius:50% 50% 0 0;align-self:end;width:38%;height:85%}
-.sk-layout .deck-stats .sk-stack {align-items:center;gap:7px;min-height:42px}
-.sk-layout .hero-deck > i {margin:18px 0 6px}
-.sk-layout .hero-toolbar {margin-bottom:10px}
-.sk-layout .hero-gallery {grid-column:1/-1}
+.sk-layout .deck-item {visibility:visible;background:var(--page)}
+.sk-layout .deck-item:first-child {z-index:3}
+.sk-layout .deck-item:nth-child(2) {z-index:2;transform:translateX(50%) perspective(810px) rotateY(-55deg) scale(.84)}
+.sk-layout .deck-item:nth-child(3) {transform:translateX(70%) perspective(810px) rotateY(-57deg) scale(.735)}
+.sk-layout .deck-poster.sk-ink {background:var(--line);border-radius:0}
+.sk-layout .deck-stats .sk-stack {align-items:center;gap:5px}
+.sk-layout .hero-toolbar {margin-bottom:8px}
 @media(min-width:720px){.sk-layout .hero-toolbar {margin:0}}
-.sk-layout .hero-gallery .sk-stack {justify-content:start;padding-bottom:22px}
+@media(max-height:645px) and (max-width:780px) {
+  .sk-layout .hero-collection .cardhead {min-height:36px}
+  .sk-layout .hero-toolbar .sk-ink {max-height:36px}
+  .sk-layout .role-switch .sk-ink {max-height:34px}
+}
 .sk-layout .role-switch i {border:8px solid var(--subtle);border-radius:12px}
 .sk-layout .fighter-head .sk-row {border:none}
 .sk-layout .fighter-head .sk-stats {margin:18px 0 16px}
@@ -164,7 +166,6 @@
 }
 @media(min-width:781px) {
   .sk-layout .sk-fold {height:38px}
-  .sk-layout .hero-usage .sk-stack {min-height:55px}
   .sk-matchups .sk-row {min-height:66px}
   .sk-modes .sk-row {min-height:68.5px}
 }
@@ -195,9 +196,6 @@
   .sk-layout .career-name {min-height:102px}
   .sk-layout .career .statgrid > div {min-height:51px}
   .sk-layout .personal-records .history-title {margin:7px 0 15px}
-  .sk-layout .hero-usage .sk-stack {min-height:49px}
-  .sk-layout .hero-usage small {font-size:clamp(11px,3vw,13px)}
-  .sk-layout .hero-collection .cardhead {margin-bottom:4px}
   #filters [inert] .sk-controls {max-width:58%}
   #filters [inert] .sk-controls:only-child {max-width:100%}
 }
@@ -209,6 +207,5 @@
   .sk-layout .team-controls > * {width:100%}
   .sk-layout .team-period {min-height:38px}
   .sk-layout .team-kpis small {font-size:11px}
-  .sk-layout .hero-usage small {font-size:10px}
   .sk-controls {gap:12px}
 }
