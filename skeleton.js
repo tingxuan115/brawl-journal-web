@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, pages, section, journalZone, href } from "./routes.js?v=723239dbbab4beba";
+import { cleanRoute, pages, section, journalZone, href } from "./routes.js?v=3d7bd311a209135d";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -118,7 +118,13 @@ function heroes(q) {
       <div class="sk-fold">${line(136,14)}</div></section>`;
     return head + panel("战斗表现",line(94)+stats(3,["击杀","阵亡","K/D"])+rows(5),"full sk-combat");
   }
-  return panel("英雄使用分布",stats(4,["出场英雄","前三占比","前五占比","选人场次"]),"full hero-usage") +
+  const cards = repeat(3, () => `<div class="deck-item"><div class="deck-card">
+    <div class="deck-poster sk-dark"><div class="deck-copy sk-stack">
+      ${line(82,11)}${line("75%",24)}${line("80%",33)}</div><i class="sk-ink"></i></div>
+    <div class="deck-stats">${repeat(5,()=>pair("65%","80%"))}</div></div></div>`);
+  return `<section class="full hero-deck"><div class="deck-head"><h2>3v3 场均表现</h2>
+      ${line("30%",22)}</div><div class="hero-lane" data-size="3">${cards}</div>${line("100%",4)}</section>` +
+    panel("英雄使用分布",stats(4,["出场英雄","前三占比","前五占比","选人场次"]),"full hero-usage") +
     `<section class="full panel hero-collection">
       <div class="cardhead"><h2>英雄图鉴</h2>${line(110)}</div>
       <div class="toolbar hero-toolbar">${line("100%",44)}${line("100%",44)}</div>

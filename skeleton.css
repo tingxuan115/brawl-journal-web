@@ -116,6 +116,14 @@
 .sk-table > :not(:nth-child(4n+1)) {justify-self:end}
 .sk-compare > .sk-stack {margin-top:19px}
 .sk-layout .hero-collection .cardhead {min-height:44px;justify-content:space-between}
+.sk-layout .hero-lane {overflow:hidden}
+.sk-layout .deck-poster {display:flex;align-items:center}
+.sk-layout .deck-poster::before {display:none}
+.sk-layout .deck-copy {align-items:flex-start}
+.sk-layout .deck-copy i:last-child {margin-top:auto}
+.sk-layout .deck-poster > i {border-radius:50% 50% 0 0;align-self:end;width:38%;height:85%}
+.sk-layout .deck-stats .sk-stack {align-items:center;gap:7px;min-height:42px}
+.sk-layout .hero-deck > i {margin:18px 0 6px}
 .sk-layout .hero-toolbar {margin-bottom:10px}
 .sk-layout .hero-gallery {grid-column:1/-1}
 @media(min-width:720px){.sk-layout .hero-toolbar {margin:0}}
