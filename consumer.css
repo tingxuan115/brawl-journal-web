@@ -939,19 +939,21 @@ h2,
   height: 12px;
   color: var(--trophy);
 }
+.tile-stats {
+  min-width: 0;
+  margin-top: 2px;
+  overflow: clip;
+}
 .tile-record {
   display: flex;
-  flex-wrap: wrap;
-  gap: 1px 5px;
+  width: max-content;
+  gap: 4px;
   font-size: 11px;
   line-height: 1.45;
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
-  margin-top: 2px;
-  white-space: normal;
-}
-.tile-record span {
   white-space: nowrap;
+  transform-origin: left center;
 }
 .tile-pin {
   position: absolute;
@@ -1011,7 +1013,7 @@ h2,
   .role-top .tile-image { grid-row:1/4;max-width:106px;justify-self:end; }
   .role-top .tile-name { margin:0;align-self:end; }
   .role-top .tile-cups { margin:0; }
-  .role-top .tile-record { align-self:start;margin:0; }
+  .role-top .tile-stats { align-self:start;margin:0; }
 }
 @media (hover: hover) {
   .hero-tile:hover .tile-name {

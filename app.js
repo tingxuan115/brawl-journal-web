@@ -1,10 +1,10 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=fecd8b3e56c77155";
-import { shareDialog, shareModel } from "./souvenir.js?v=fecd8b3e56c77155";
-import { teamPage, matchRanking, caseName } from "./team.js?v=fecd8b3e56c77155";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=fecd8b3e56c77155";
-import { mapLabel } from "./map-names.js?v=fecd8b3e56c77155";
-import { requestData, deviceNotes } from "./transport.js?v=fecd8b3e56c77155";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=fecd8b3e56c77155";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=7389afcc10de785a";
+import { shareDialog, shareModel } from "./souvenir.js?v=7389afcc10de785a";
+import { teamPage, matchRanking, caseName } from "./team.js?v=7389afcc10de785a";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=7389afcc10de785a";
+import { mapLabel } from "./map-names.js?v=7389afcc10de785a";
+import { requestData, deviceNotes } from "./transport.js?v=7389afcc10de785a";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=7389afcc10de785a";
 import {
   combatSummary,
   comparisonsCard,
@@ -12,9 +12,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=fecd8b3e56c77155";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=fecd8b3e56c77155";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=fecd8b3e56c77155";
+} from "./combat.js?v=7389afcc10de785a";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=7389afcc10de785a";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=7389afcc10de785a";
 import {
   pages as views,
   journalZone,
@@ -27,7 +27,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=fecd8b3e56c77155";
+} from "./routes.js?v=7389afcc10de785a";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -92,7 +92,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=fecd8b3e56c77155")
+  fetch("./media/catalog.json?v=7389afcc10de785a")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -1591,11 +1591,11 @@ function heroRows() {
           '<span class="tile-cups">' +
           (b ? icon("trophy") + num(b.trophies) : "未拥有") +
           "</span>" +
-          '<span class="tile-record"><span>' +
+          '<span class="tile-stats"><span class="tile-record"><span>' +
           record +
           "</span><span>" +
           score +
-          "</span></span>";
+          "</span></span></span>";
         if (arrangingHeroes)
           return (
             '<button type="button" class="hero-tile hero-pin-toggle" data-id="' +
@@ -1624,6 +1624,27 @@ function heroRows() {
           galleryExpanded + '">' + more + '<span class="choice-chevron" aria-hidden="true"></span></button>'
       : "")
   );
+}
+// The column and the text can resize independently (rotation, fonts, live updates).
+// Transform only overflowing lines so the font height stays aligned across tiles.
+const recordWidths = new WeakMap();
+const recordSizer = new ResizeObserver(entries => {
+  const lines = new Set();
+  for (const {target, contentRect} of entries) {
+    recordWidths.set(target, contentRect.width);
+    lines.add(target.classList.contains("tile-record") ? target : target.firstElementChild);
+  }
+  for (const line of lines) {
+    const room = recordWidths.get(line.parentElement), width = recordWidths.get(line);
+    line.style.transform = room && width > room ? `scaleX(${room / width})` : "";
+  }
+});
+function observeHeroRecords() {
+  recordSizer.disconnect();
+  for (const line of document.querySelectorAll("#heroGallery .tile-record")) {
+    recordSizer.observe(line.parentElement);
+    recordSizer.observe(line);
+  }
 }
 let roles = JSON.parse($("heroRoles")?.textContent || "{}");
 const combatUnits = new Map();
@@ -3572,6 +3593,7 @@ function render(quiet = false) {
     }
   }
   bindCharts();
+  observeHeroRecords();
   trails.refresh();
   finishVisuals(quiet);
   scheduleHero();
@@ -3873,6 +3895,7 @@ document.addEventListener("input", (ev) => {
 function refreshGallery() {
   const rows = $("herorows");
   setMarkup(rows,heroRows());
+  observeHeroRecords();
   cardSignatures.delete(rows.closest(".hero-collection"));
 }
 document.addEventListener("submit", (ev) => {
