@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=bcf8f5c49106e365") format("woff2");
+  src:url("./media/barlow-800.woff2?v=9e9f8efd6e518c36") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=bcf8f5c49106e365") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=9e9f8efd6e518c36") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -141,7 +141,6 @@
   .role-summary {padding-top:9px;gap:7px}
   .role-summary .statgrid {row-gap:8px}
   .role-switch {gap:0;padding:2px}
-  .hero-collection .cardhead {margin-bottom:4px}
   .hero-collection .hero-toolbar {margin-top:4px}
 }
 @media(max-width:719px) {
@@ -946,8 +945,6 @@ button:is(.play-mark,.pick-result) {
   }
   #nav .slide-signal {animation:signal-contrast .23s both}
   #nav .slide-signal .icon {animation:icon-lift .23s var(--easy)}
-  .hero-tile .tile-pin {transition:color .16s,background .16s}
-  .hero-tile .tile-pin.is-pinned {animation:star-pop .3s var(--easy)}
   .role-model {animation:pose-in .32s var(--easy)}
   @keyframes signal-arrival {from{transform:var(--from-tab)}to{transform:none}}
   @keyframes signal-contrast {0%,18%{color:var(--cover-muted)}65%,100%{color:var(--on-signal)}}
@@ -955,11 +952,45 @@ button:is(.play-mark,.pick-result) {
   @keyframes pose-in {from{opacity:.4;transform:translateX(8px) scale(.98)}}
 }
 
+/* The two filter rows share column edges on phones. */
+body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap:10px}
+.grid .hero-collection.panel {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gallery-gap);padding:0}
+.hero-collection .hero-toolbar {
+  margin:0;min-width:0;grid-template-columns:minmax(0,1fr) var(--picker-width);gap:var(--gallery-gap);
+}
+.hero-search {position:relative;display:flex;align-items:center;min-width:0}
+.hero-search .icon {position:absolute;left:12px;width:17px;height:17px;color:var(--muted);pointer-events:none}
+.hero-search #herosearch {padding-left:36px}
+.hero-collection .role-section {margin:0}
+.hero-collection .role-switch {
+  display:flex;align-items:stretch;padding:3px;gap:0;justify-content:space-between;
+}
+.hero-collection .role-switch button {
+  flex:1 0 auto;min-width:0;padding:0 2px;min-height:40px;white-space:nowrap;
+  font-size:clamp(12px,3.45vw,14px);
+}
+body:has(.hero-collection) .browse-tools {margin:0 0 var(--gallery-gap)}
+body:has(.hero-collection) #advanced {justify-content:center}
+@media (min-width:940px) {
+  .grid .hero-collection.panel {grid-template-columns:minmax(320px,37%) minmax(0,1fr);align-items:center;gap:18px}
+  .hero-collection .role-section {grid-column:2}
+  .hero-collection .hero-toolbar {grid-template-columns:minmax(0,1fr) 138px}
+  .hero-collection .role-switch button {min-height:36px}
+}
+@media (max-width:780px) {
+  body:has(.hero-collection) .browse-tools {
+    display:grid;grid-template-columns:minmax(0,1fr) var(--picker-width);gap:var(--gallery-gap);
+  }
+  body:has(.hero-collection) #period {display:grid;grid-template-columns:repeat(4,1fr);min-width:0}
+  body:has(.hero-collection) #period button {min-width:0;min-height:38px;padding-inline:1px}
+  body:has(.hero-collection) #advanced {height:100%;gap:7px;justify-content:flex-start;padding-left:11px}
+  .hero-collection .hero-toolbar .choice-trigger {padding-inline:11px 10px;gap:6px}
+}
 /* One cover at a time, with its real neighbours receding on each side. */
 #herorows,.hero-collection>.hero-stack {grid-column:1/-1;min-width:0}
 .hero-stack {position:relative;isolation:isolate;container-type:inline-size}
 .hero-lane {
-  --card-width:min(63cqi,clamp(185px,calc((100svh - 417px - env(safe-area-inset-bottom,0px)) * .71),292px));
+  --card-width:min(68cqi,clamp(191px,calc((100svh - 388px - env(safe-area-inset-bottom,0px)) * .71),298px));
   display:flex;align-items:center;position:relative;overflow-x:auto;overflow-y:hidden;
   overscroll-behavior-x:contain;scrollbar-width:none;isolation:isolate;
   user-select:none;-webkit-user-select:none;overflow-anchor:none;
@@ -1029,9 +1060,6 @@ button:is(.play-mark,.pick-result) {
 }
 .tile-cups .icon {width:5.8cqi;height:5.8cqi;color:var(--signal)}
 .unowned .tile-cups {font:650 12px/1.3 system-ui}
-.deck-poster .tile-pin {top:5%;right:4%;width:12cqi;height:12cqi;background:var(--cover);color:#fff}
-.deck-poster .tile-pin.is-pinned {color:var(--signal)}
-.deck-poster .tile-pin svg {width:7cqi;height:7cqi}
 .deck-copy {
   position:relative;display:flex;align-items:center;justify-content:space-between;
   margin-top:-4.7cqi;padding:3.9cqi 6cqi 0;height:23cqi;flex:none;gap:3px;
@@ -1044,11 +1072,11 @@ button:is(.play-mark,.pick-result) {
 .deck-meta span {color:#efefec;font-size:clamp(11px,4.95cqi,14px);font-variant-numeric:tabular-nums}
 .deck-stats {
   flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);
-  padding:2.5cqi 3cqi 3.5cqi;
+  padding:2.8cqi 3cqi 3.8cqi;
 }
-.deck-stat {display:grid;gap:1.45cqi;text-align:center;align-content:center;min-width:0;position:relative}
+.deck-stat {display:grid;gap:1.6cqi;text-align:center;align-content:center;min-width:0;position:relative}
 .deck-stat small {font-size:clamp(11px,5cqi,13px);font-weight:520;color:var(--secondary);line-height:1.12}
-.deck-stat strong {font:800 9.2cqi/1 var(--display-font);letter-spacing:-.012em;white-space:nowrap}
+.deck-stat strong {font:800 clamp(16px,9cqi,26px)/1 var(--display-font);letter-spacing:-.012em;white-space:nowrap}
 .deck-stat i {font:650 .57em/1 system-ui,sans-serif;margin-left:.6cqi}
 .deck-result strong {color:var(--accent)}
 .deck-result i {font:inherit;font-size:.73em}
@@ -1072,30 +1100,20 @@ button:is(.play-mark,.pick-result) {
   .hero-lane {margin-inline:-14px}
 }
 @media (max-width:780px) {
-  body:has(.hero-collection) .mast {padding-block:3px 8px}
   body:has(.hero-collection) .mast>div {
     display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 8px;width:100%;
   }
-  body:has(.hero-collection) #rangeCoverage {grid-area:1/2;text-align:right;font-size:11px;margin:0}
+  body:has(.hero-collection) #rangeCoverage {grid-area:1/2;text-align:right;font-size:12px;margin:0}
   body:has(.hero-collection) .mast-title {grid-column:1/-1}
   body:has(.hero-collection) #backSection {margin:0;min-height:35px}
-  body:has(.hero-collection) .browse-tools {margin-bottom:3px}
-  .hero-collection .cardhead {margin:0}
-  .hero-collection .hero-toolbar {margin:0 0 8px}
-  .hero-collection .role-section {margin-bottom:3px}
-  .hero-collection .role-switch {
-    display:flex;align-items:stretch;gap:0;padding:2px;justify-content:space-between;
-  }
-  .hero-collection .role-switch button {
-    flex:1 0 auto;padding:0 2px;min-height:40px;font-size:clamp(12px,3.33vw,14px);
-  }
+  body:has(.hero-collection) .mast {padding-block:5px 13px}
+  body:has(.hero-collection) #title {font-size:28px}
 }
-@media (max-width:375px) {
-  .gallery-actions {gap:9px}
-  .gallery-actions .textbtn {font-size:12px}
+@media (min-width:940px) {
+  .hero-lane {--card-width:min(36cqi,clamp(225px,calc((100svh - 340px) * .71),333px))}
 }
-@media (min-width:781px) {
-  .hero-lane {--card-width:min(38cqi,clamp(217px,calc((100svh - 420px) * .715),310px))}
+@media (min-width:781px) and (max-width:939px) {
+  .hero-lane {--card-width:min(38cqi,clamp(220px,calc((100svh - 385px) * .71),320px))}
 }
 @media (prefers-reduced-motion:no-preference) {
   .deck-card {transition:transform .14s ease-out}
@@ -1114,15 +1132,14 @@ body:has(.hero-collection) #message:not([hidden],[data-network-error]) {
   body:has(.hero-collection) .mast:has(#overviewUpdated:not([hidden])) #rangeCoverage {margin-bottom:15px}
   body:has(.hero-collection) #backSection {font-size:0;min-width:22px}
   body:has(.hero-collection) #backSection::before {content:"‹";font-size:27px;line-height:1}
-  .hero-lane {--card-width:min(63cqi,clamp(182px,calc((100svh - 383px - env(safe-area-inset-bottom,0px)) * .71),258px))}
+  .hero-lane {--card-width:min(68cqi,clamp(185px,calc((100svh - 350px - env(safe-area-inset-bottom,0px)) * .71),268px))}
 }
 @media (max-width:780px) and (max-height:645px) {
   body:has(.hero-collection) #period button {min-height:34px}
-  .hero-collection .gallery-actions .textbtn {min-height:36px}
   .hero-collection .hero-toolbar :is(#herosearch,.choice-trigger) {height:36px;min-height:36px}
   .hero-collection .role-switch button {min-height:34px}
-  .hero-collection .hero-toolbar {margin-bottom:5px}
-  .hero-lane {--card-width:min(63cqi,clamp(170px,calc((100svh - 345px - env(safe-area-inset-bottom,0px)) * .71),228px))}
+  body:has(.hero-collection) {--gallery-gap:7px}
+  .hero-lane {--card-width:min(68cqi,clamp(176px,calc((100svh - 320px - env(safe-area-inset-bottom,0px)) * .71),228px))}
   .hero-gallery {height:calc(var(--card-width) * 1.40 + 22px)}
 }
 @media (max-width:780px) and (max-height:600px) {
@@ -1131,18 +1148,17 @@ body:has(.hero-collection) #message:not([hidden],[data-network-error]) {
   .deck-stat small {font-size:10px}
 }
 @media (max-width:359px) {
-  body:has(.hero-collection) .browse-tools {gap:4px}
-  body:has(.hero-collection) #period button {min-width:39px;padding-inline:5px;font-size:13px}
-  body:has(.hero-collection) .filter-trigger {font-size:12px}
-  body:has(.hero-collection) #title {font-size:17px}
+  body:has(.hero-collection) {--picker-width:103px;--gallery-gap:7px}
+  body:has(.hero-collection) #period button {font-size:12px}
+  body:has(.hero-collection) #advanced,.hero-collection .hero-toolbar .choice-trigger {padding-inline:7px;gap:5px;font-size:12px}
   body:has(.hero-collection) .mast>div {gap:4px}
   body:has(.hero-collection) #rangeCoverage {font-size:10px;letter-spacing:-.025em;white-space:nowrap}
-  .gallery-actions {gap:6px}
-  .gallery-actions .textbtn {font-size:11px}
+}
+@media (max-width:359px) and (max-height:714px) {
+  body:has(.hero-collection) #title {font-size:17px}
 }
 @media (max-width:780px) and (min-height:780px) {
-  body:has(.hero-collection) .browse-tools {margin-bottom:10px}
-  .hero-collection .cardhead {margin-bottom:6px}
-  .hero-collection .role-section {margin-bottom:12px}
-  .hero-lane {--card-width:min(66cqi,290px,calc((100svh - 444px - env(safe-area-inset-bottom,0px)) * .71))}
+  body:has(.hero-collection) {--gallery-gap:12px}
+  .hero-lane {--card-width:min(70cqi,295px,calc((100svh - 412px - env(safe-area-inset-bottom,0px)) * .71))}
+  .hero-stack {margin-top:clamp(5px,calc(15svh - 112px),28px)}
 }

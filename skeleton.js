@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, pages, section, journalZone, href } from "./routes.js?v=bcf8f5c49106e365";
+import { cleanRoute, pages, section, journalZone, href } from "./routes.js?v=9e9f8efd6e518c36";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -122,7 +122,6 @@ function heroes(q) {
     <div class="deck-poster sk-ink"></div><div class="deck-copy sk-dark">${line("48%",19)}${line("21%",11)}</div>
     <div class="deck-stats">${repeat(6,()=>pair("50%","64%"))}</div></div></div>`);
   return `<section class="full panel hero-collection">
-      <div class="cardhead"><h2>英雄图鉴</h2>${line(110)}</div>
       <div class="toolbar hero-toolbar">${line("100%",44)}${line("100%",44)}</div>
       <div class="role-section"><div class="role-switch">${line("100%",40).repeat(8)}</div></div>
       <div class="hero-stack"><div class="hero-lane"><div class="hero-gallery">${cards}</div></div></div>

@@ -872,32 +872,6 @@ h2,
   border-radius: 0;
   box-shadow: none;
 }
-.hero-collection .cardhead {
-  margin: 0 0 12px;
-}
-.tile-pin {
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--muted);
-  box-shadow: 0 0 0 1px var(--line);
-}
-.tile-pin .icon {
-  width: 12px;
-  height: 12px;
-}
-.tile-pin.is-pinned {
-  color: var(--trophy);
-}
-.tile-pin.is-pinned svg {
-  fill: currentColor;
-}
 .toolbar.hero-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(125px, 32vw, 182px);
@@ -910,17 +884,6 @@ h2,
 }
 .hero-toolbar .choice-trigger { gap: 7px; padding-inline: 10px 13px; }
 .fighter-identity .portrait.unowned, .role-face.unowned { filter: grayscale(1); }
-@media (min-width: 720px) {
-  .hero-collection.panel {
-    display:grid;
-    grid-template-columns: minmax(270px,1fr) minmax(320px,46%);
-    align-items:center;
-    gap:14px 24px;
-  }
-  .hero-collection .cardhead,.hero-collection .hero-toolbar { margin:0; }
-  .hero-collection .arrange-heroes { min-height:44px; }
-  #herorows { grid-column:1/-1; min-width:0; }
-}
 .map-gallery {
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
 }

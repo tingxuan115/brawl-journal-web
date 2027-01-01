@@ -1,5 +1,5 @@
-import {esc, icon, num, pct} from "./charts.js?v=bcf8f5c49106e365";
-import {roleNames} from "./combat.js?v=bcf8f5c49106e365";
+import {esc, icon, num, pct} from "./charts.js?v=9e9f8efd6e518c36";
+import {roleNames} from "./combat.js?v=9e9f8efd6e518c36";
 
 const fields = [
   ["kills","击杀"], ["deaths","阵亡"], ["damage_dealt","输出"],
@@ -16,24 +16,21 @@ function reading(metrics, key, label) {
     : ["kills","deaths"].includes(key) ? decimal.format(mean) : num(Math.round(mean));
   const detail = mean == null ? "暂无记录" : decimal.format(mean) + "，记录 " + num(n) + " 场";
   return `<span class="deck-stat" aria-label="场均${label}，${detail}">
-    <small><span class="sr-only">场均</span>${label}</small><strong>${value}${large ? "<i>万</i>" : ""}</strong></span>`;
+    <small>场均${label}</small><strong>${value}${large ? "<i>万</i>" : ""}</strong></span>`;
 }
 
-function card(item, index, count, editing) {
-  const {id, name, job, owned, cups, href, games=0, wins=0, metrics, pinned} = item;
+function card(item, index, count) {
+  const {id, name, job, owned, cups, href, games=0, wins=0, metrics} = item;
   const rate = games ? pct(100*wins/games) : "—";
   const jobName = roleNames[job] || "英雄";
   const facts = [name, jobName, owned ? "已拥有" : "未拥有", owned ? num(cups)+" 杯" : "",
     num(games)+" 场", "胜率 "+rate, "第 "+(index+1)+" 位，共 "+count+" 位"].filter(Boolean).join("，");
-  const tag = editing ? "button" : "a";
-  const action = editing ? `type="button" aria-pressed="${pinned}"` : `data-go href="${esc(href)}"`;
-  const flag = editing || pinned ? `<span class="tile-pin${pinned?" is-pinned":""}">${icon("star")}</span>` : "";
-  return `<${tag} class="hero-tile deck-item${editing?" hero-pin-toggle":""}" ${action}
-      aria-label="${editing?"固定 ":""}${esc(facts)}" data-id="${id}" aria-describedby="hero-means-${id}" draggable="false" tabindex="-1">
+  return `<a class="hero-tile deck-item" data-go href="${esc(href)}"
+      aria-label="${esc(facts)}" data-id="${id}" aria-describedby="hero-means-${id}" draggable="false" tabindex="-1">
     <span class="deck-card" data-job="${esc(job)}">
       <span class="deck-poster${owned?"":" unowned"}">
         <img alt="" draggable="false" decoding="async" data-reel-art="${id}">
-        <span class="tile-cups">${owned?icon("trophy")+num(cups):"未拥有"}</span>${flag}
+        <span class="tile-cups">${owned?icon("trophy")+num(cups):"未拥有"}</span>
       </span>
       <span class="deck-copy"><strong class="tile-name"${name.length>4?" data-long":""}>${esc(name)}</strong>
         <span class="deck-meta">${esc(jobName)}<span>${num(games)} 场</span></span>
@@ -43,15 +40,15 @@ function card(item, index, count, editing) {
         ${fields.map(([key,label]) => reading(metrics,key,label)).join("")}
       </span>
     </span>
-  </${tag}>`;
+  </a>`;
 }
 
-export function heroCards(items, editing) {
+export function heroCards(items) {
   const turn = (step, text) => `<button type="button" data-deck-step="${step}" aria-label="${text}"
     aria-controls="heroGallery">${icon("arrow")}</button>`;
   return `<div class="hero-stack" role="region" aria-label="英雄图鉴" aria-roledescription="轮播">
     <div class="hero-lane" id="heroLane">
-      <div class="hero-gallery" id="heroGallery">${items.map((it,i)=>card(it,i,items.length,editing)).join("")}</div>
+      <div class="hero-gallery" id="heroGallery">${items.map((it,i)=>card(it,i,items.length)).join("")}</div>
     </div>
     ${items.length>1 ? turn(-1,"上一位英雄")+turn(1,"下一位英雄") : ""}
     <span class="sr-only" aria-live="polite" aria-atomic="true" id="deckNotice"></span>
@@ -70,7 +67,7 @@ export function mountHeroCards(root, {initial, remember, reduced}) {
   const events = new AbortController();
   const on = (el,type,fn,opts={}) => el.addEventListener(type,fn,{...opts,signal:events.signal});
   const clamp = i => Math.max(0, Math.min(max,i));
-  let pitch, spacing, angle, index=-1, frame, settle, requested, drag, idle;
+  let pitch, spacing, index=-1, frame, settle, requested, drag, idle;
   let touching=false, suppressClick=false;
   let visible = new Set();
 
@@ -96,8 +93,8 @@ export function mountHeroCards(root, {initial, remember, reduced}) {
     },180);
   }
 
-  // At a half-step the two covers meet edge to edge before exchanging depth.
-  // Outside that central pair, project each successively narrower exposed edge.
+  // All cards stay face-on. Separate the closest pair during a swipe so
+  // exchanging their stacking order at the halfway mark has no visible seam.
   function paint(position) {
     const next = Math.round(position);
     const active = new Set();
@@ -115,12 +112,17 @@ export function mountHeroCards(root, {initial, remember, reduced}) {
       const t = Math.min(d,1);
       const side = Math.sign(offset);
       const scale = 1-.16*t-.095*Math.max(0,d-1);
-      const turn = angle*t + Math.max(0,d-1)*2;
-      const mid = .44;
-      const shift = d<.5 ? d*mid*2 : mid+(t-.5)*2*(spacing-mid) + Math.max(0,d-1)*(spacing-.30);
-      const opacity = d<1 ? 1-.17*d : Math.max(0,.83-(d-1)*.34);
-      item.style.transform = `translate3d(${shift*side*100}%,0,0) perspective(810px) rotateY(${-side*turn}deg) scale(${scale})`;
+      const spread = .46;
+      const shift = d<.5 ? d*spread*2 :
+        spread+(t-.5)*2*(spacing-spread) + Math.max(0,d-1)*(.05+(spacing-.08)*.62);
+      const opacity = d<1 ? 1-.19*d : Math.max(0,.81-(d-1)*.33);
+      item.style.transform = `translateX(${shift*side*100}%) scale(${scale})`;
       item.firstElementChild.style.opacity = opacity;
+      // On phones the exposed edge is narrow. Pan the portrait within its
+      // frame and soften clipped figures without changing the card's proportions.
+      const crop = Math.max(0,.64-spacing)*t;
+      item.querySelector("img").style.translate = (side*crop*80)+"% 0";
+      item.querySelector(".deck-stats").style.opacity = 1-crop*1.94;
       item.style.zIndex = 500-Math.round(d*100);
     }
     for (const item of visible) {
@@ -164,9 +166,8 @@ export function mountHeroCards(root, {initial, remember, reduced}) {
   function measure() {
     const width = cards[0].offsetWidth;
     if (!width) return;
-    const wide = Math.max(0,Math.min(1,(lane.clientWidth/width-1.52)/2.2));
-    spacing = .5+wide*.24;
-    angle = 57-wide*25;
+    const room = (lane.clientWidth/width-1)/2;
+    spacing = Math.max(.285,Math.min(.7,.155+.46*room));
     pitch = Math.round(width*.92);
     lane.style.setProperty("--travel",pitch*max+"px");
     move(index<0 ? cards.findIndex(c=>c.dataset.id===initial) : index,true);
