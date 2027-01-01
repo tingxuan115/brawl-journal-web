@@ -1,5 +1,5 @@
-import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=9e9f8efd6e518c36";
-import { choiceField } from "./choices.js?v=9e9f8efd6e518c36";
+import { esc as e, num, pct, signed, objectiveName } from "./charts.js?v=6d0a9be4d82f60f2";
+import { choiceField } from "./choices.js?v=6d0a9be4d82f60f2";
 
 export const roleNames = {
   "Damage Dealer": "火力手",
@@ -13,27 +13,28 @@ export const roleNames = {
 
 // Reuse the filtered hero sample. Win rates use eligible games, not an
 // average of hero percentages. Missing trophy changes stay unknown.
-export function roleProfiles(rows = {}, roles) {
+export function roleProfiles(rows = [], roles) {
   const groups = new Map(Object.keys(roleNames).map(key => [key, {
     key, games: 0, w: 0, n: 0, change: null, heroes: new Map(), metrics: {},
   }]));
   let total = 0;
-  for (const [id,row] of Object.entries(rows)) {
-    if (!row.games) continue;
+  for (const row of rows) {
+    if (!row.brawler || !row.games) continue;
+    const id = String(row.brawler);
     total += row.games;
     const group = groups.get(roles[id]);
     if (!group) continue;
     group.games += row.games;
-    group.w += row.wins;
-    group.n += row.games;
-    group.heroes.set(id, {id, games:row.games, w:row.wins, n:row.games});
+    group.w += row.w;
+    group.n += row.n;
+    group.heroes.set(id, {id, games:row.games, w:row.w, n:row.n});
     if (Number.isFinite(row.trophy_change))
       group.change = (group.change ?? 0) + row.trophy_change;
-    for (const [key,field] of Object.entries(row.metrics || {})) {
-      if (!Number.isFinite(field.total) || !(field.n > 0)) continue;
+    for (const key of ["damage_dealt","kills","deaths","damage_taken","healing"]) {
+      if (!Number.isFinite(row[key]) || !(row[key+"_n"] > 0)) continue;
       const metric = group.metrics[key] ??= { total:0, n:0 };
-      metric.total += field.total;
-      metric.n += field.n;
+      metric.total += row[key];
+      metric.n += row[key+"_n"];
     }
   }
   return [...groups.values()].map(group => {

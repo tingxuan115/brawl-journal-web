@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=9e9f8efd6e518c36") format("woff2");
+  src:url("./media/barlow-800.woff2?v=6d0a9be4d82f60f2") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=9e9f8efd6e518c36") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=6d0a9be4d82f60f2") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -90,13 +90,29 @@
 .role-meta>span {padding-block:7px;text-wrap:pretty}
 .role-meta button {color:var(--accent);flex:none;min-height:44px;font-size:13px;font-weight:650;padding:0}
 .role-switch {
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
-  padding:4px;background:var(--subtle);border:1px solid var(--line);border-radius:11px;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  align-items:center;row-gap:2px;
 }
-.role-switch button {min-height:44px;border-radius:7px;font-size:14px;font-weight:600;color:var(--secondary)}
-.role-switch button[aria-pressed=true] {color:var(--on-signal);background:var(--signal);font-weight:750}
+.role-switch button {
+  position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;
+  gap:6px;min-width:0;min-height:44px;padding:0 2px;border-radius:6px;background:transparent;
+  white-space:nowrap;font-size:14px;font-weight:600;color:var(--secondary);
+}
+.role-switch button .icon {width:17px;height:17px;flex:none;stroke-width:1.9}
+.role-switch button::before {
+  content:"";position:absolute;inset:5px max(5px,calc(50% - 46px));border-radius:5px;
+  z-index:-1;transform:skewX(-9deg) scale(.93);opacity:0;background:var(--signal);
+}
+.role-switch button[aria-pressed=true] {color:var(--on-signal);font-weight:750}
+.role-switch button[aria-pressed=true]::before {transform:skewX(-9deg);opacity:1}
+@media (hover:hover) and (pointer:fine) {
+  .role-switch button[aria-pressed=false]:hover {color:var(--text)}
+  .role-switch button[aria-pressed=false]:hover::before {background:var(--line);opacity:.65}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .role-switch button::before {transition:transform .16s var(--easy),opacity .14s ease}
+}
 @media (hover:hover) {
-  .role-switch button[aria-pressed=false]:hover {background:var(--surface);color:var(--text)}
   .role-meta button:hover {background:none;text-decoration:underline}
 }
 #drawer:has(.role-comparison) {width:min(100%,620px)}
@@ -121,14 +137,15 @@
   .role-art .role-model {height:116%}
   .role-summary {padding:16px 22px 7px;gap:16px}
   .role-meta {font-size:13px}
-  .role-switch {grid-template-columns:repeat(8,minmax(0,1fr))}
 }
 @container (max-width:330px) {
   .role-copy>span,.role-lead {font-size:12px}
   .role-cover {padding-inline:11px}
   .role-summary {padding-inline:11px}
   .role-summary .statgrid strong {font-size:18px}
-  .role-switch button {font-size:13px;padding:0 2px}
+  .role-switch button {font-size:13px;gap:4px}
+  .role-switch button .icon {width:15px;height:15px}
+  .role-switch button::before {inset-inline:3px}
 }
 @media(max-width:365px) {
   .role-row {padding-inline:0;grid-template-columns:1.35fr .8fr 1fr 1fr 1.24fr}
@@ -140,11 +157,6 @@
   .role-copy h3 {font-size:27px}
   .role-summary {padding-top:9px;gap:7px}
   .role-summary .statgrid {row-gap:8px}
-  .role-switch {gap:0;padding:2px}
-  .hero-collection .hero-toolbar {margin-top:4px}
-}
-@media(max-width:719px) {
-  .role-section {margin-bottom:12px}
 }
 @media(min-width:720px) and (max-width:860px) {
   .gallery-actions {gap:9px}
@@ -934,8 +946,7 @@ button:is(.play-mark,.pick-result) {
 /* Short feedback for deliberate actions. Background refreshes never replay it. */
 @media (prefers-reduced-motion:no-preference) {
   #nav a.slide-signal[aria-current=page],
-  .seg button.slide-signal.on,
-  .role-switch button.slide-signal[aria-pressed=true] {
+  .seg button.slide-signal.on {
     background:transparent;transition:none;
   }
   .slide-signal:is([aria-current=page],[aria-pressed=true])::before {
@@ -952,7 +963,7 @@ button:is(.play-mark,.pick-result) {
   @keyframes pose-in {from{opacity:.4;transform:translateX(8px) scale(.98)}}
 }
 
-/* The two filter rows share column edges on phones. */
+/* Search and sort are fields. Role selection is a two-row strip of game symbols. */
 body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap:10px}
 .grid .hero-collection.panel {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gallery-gap);padding:0}
 .hero-collection .hero-toolbar {
@@ -961,55 +972,43 @@ body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap
 .hero-search {position:relative;display:flex;align-items:center;min-width:0}
 .hero-search .icon {position:absolute;left:12px;width:17px;height:17px;color:var(--muted);pointer-events:none}
 .hero-search #herosearch {padding-left:36px}
-.hero-collection .role-section {margin:0}
-.hero-collection .role-switch {
-  display:flex;align-items:stretch;padding:3px;gap:0;justify-content:space-between;
-}
-.hero-collection .role-switch button {
-  flex:1 0 auto;min-width:0;padding:0 2px;min-height:40px;white-space:nowrap;
-  font-size:clamp(12px,3.45vw,14px);
-}
-body:has(.hero-collection) .browse-tools {margin:0 0 var(--gallery-gap)}
-body:has(.hero-collection) #advanced {justify-content:center}
+.hero-collection .hero-toolbar :is(#herosearch,.choice-trigger) {background:var(--surface);border-color:var(--outline)}
+.hero-collection .hero-toolbar .choice-trigger {padding-inline:11px 10px;gap:6px}
+.hero-collection .role-section {margin:0;padding-bottom:6px;border-bottom:1px solid var(--line)}
 @media (min-width:940px) {
-  .grid .hero-collection.panel {grid-template-columns:minmax(320px,37%) minmax(0,1fr);align-items:center;gap:18px}
-  .hero-collection .role-section {grid-column:2}
+  .grid .hero-collection.panel {grid-template-columns:minmax(320px,40%) minmax(0,1fr);align-items:center;gap:16px 26px}
+  .hero-collection .role-section {grid-column:2;padding:0 0 0 20px;border:0;border-left:1px solid var(--line)}
   .hero-collection .hero-toolbar {grid-template-columns:minmax(0,1fr) 138px}
-  .hero-collection .role-switch button {min-height:36px}
-}
-@media (max-width:780px) {
-  body:has(.hero-collection) .browse-tools {
-    display:grid;grid-template-columns:minmax(0,1fr) var(--picker-width);gap:var(--gallery-gap);
-  }
-  body:has(.hero-collection) #period {display:grid;grid-template-columns:repeat(4,1fr);min-width:0}
-  body:has(.hero-collection) #period button {min-width:0;min-height:38px;padding-inline:1px}
-  body:has(.hero-collection) #advanced {height:100%;gap:7px;justify-content:flex-start;padding-left:11px}
-  .hero-collection .hero-toolbar .choice-trigger {padding-inline:11px 10px;gap:6px}
+  .hero-collection .role-switch button {min-height:42px}
 }
 /* One cover at a time, with its real neighbours receding on each side. */
 #herorows,.hero-collection>.hero-stack {grid-column:1/-1;min-width:0}
 .hero-stack {position:relative;isolation:isolate;container-type:inline-size}
 .hero-lane {
-  --card-width:min(68cqi,clamp(191px,calc((100svh - 388px - env(safe-area-inset-bottom,0px)) * .71),298px));
-  display:flex;align-items:center;position:relative;overflow-x:auto;overflow-y:hidden;
-  overscroll-behavior-x:contain;scrollbar-width:none;isolation:isolate;
+  --card-width:min(63cqi,clamp(187px,calc((100svh - 384px - env(safe-area-inset-bottom,0px)) * .71),298px));
+  position:relative;touch-action:pan-y pinch-zoom;overflow:clip;isolation:isolate;
   user-select:none;-webkit-user-select:none;overflow-anchor:none;
 }
-.hero-lane::-webkit-scrollbar {display:none}
-.hero-lane::after {content:"";flex:none;width:var(--travel,0px);height:1px}
 .hero-gallery {
-  position:sticky;left:0;flex:0 0 100%;height:calc(var(--card-width) * 1.40 + 38px);
-  display:grid;place-items:center;overflow:clip;isolation:isolate;
-  mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);
+  position:relative;height:calc(var(--card-width) * 1.40 + 38px);
+  contain:layout paint;isolation:isolate;
 }
+.hero-lane::before,.hero-lane::after {
+  content:"";position:absolute;inset-block:0;width:5%;pointer-events:none;z-index:1;
+  background:linear-gradient(90deg,var(--page),transparent);
+}
+.hero-lane::before {left:0}
+.hero-lane::after {right:0;transform:scaleX(-1)}
 .deck-item {
-  display:block;visibility:hidden;position:absolute;left:50%;top:50%;translate:-50% -51%;
-  width:var(--card-width);aspect-ratio:5/7;border:0;border-radius:6.5% / 4.65%;
-  padding:0;margin:0;container-type:inline-size;transform-origin:center center;
+  display:block;visibility:hidden;position:absolute;inset:0 0 6px;
+  width:var(--card-width);height:calc(var(--card-width)*1.4);border:0;border-radius:6.5% / 4.65%;
+  padding:0;margin:auto;container-type:inline-size;transform-origin:center center;
   color:var(--text);background:none;text-align:left;-webkit-user-drag:none;
   -webkit-tap-highlight-color:transparent;line-height:1;
 }
 .deck-item.on-stage {visibility:visible;background:var(--page)}
+.hero-lane:is(.dragging,.coasting) .on-stage {will-change:transform}
+.hero-lane:is(.dragging,.coasting) .on-stage .deck-card {will-change:opacity}
 .hero-lane .deck-item:active {opacity:1}
 .deck-item:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 .hero-lane.dragging,.hero-lane.dragging .deck-item {cursor:grabbing}
@@ -1116,8 +1115,7 @@ body:has(.hero-collection) #advanced {justify-content:center}
   .hero-lane {--card-width:min(38cqi,clamp(220px,calc((100svh - 385px) * .71),320px))}
 }
 @media (prefers-reduced-motion:no-preference) {
-  .deck-card {transition:transform .14s ease-out}
-  .hero-lane:not(.coasting,.dragging) .deck-item.in-view:active .deck-card {transform:scale(.985)}
+  .hero-stack [data-deck-step] {transition:background-color .16s ease}
 }
 
 body:has(.hero-collection) #message:not([hidden],[data-network-error]) {
@@ -1132,14 +1130,15 @@ body:has(.hero-collection) #message:not([hidden],[data-network-error]) {
   body:has(.hero-collection) .mast:has(#overviewUpdated:not([hidden])) #rangeCoverage {margin-bottom:15px}
   body:has(.hero-collection) #backSection {font-size:0;min-width:22px}
   body:has(.hero-collection) #backSection::before {content:"‹";font-size:27px;line-height:1}
-  .hero-lane {--card-width:min(68cqi,clamp(185px,calc((100svh - 350px - env(safe-area-inset-bottom,0px)) * .71),268px))}
+  .hero-lane {--card-width:min(63cqi,clamp(181px,calc((100svh - 350px - env(safe-area-inset-bottom,0px)) * .71),268px))}
 }
 @media (max-width:780px) and (max-height:645px) {
-  body:has(.hero-collection) #period button {min-height:34px}
   .hero-collection .hero-toolbar :is(#herosearch,.choice-trigger) {height:36px;min-height:36px}
-  .hero-collection .role-switch button {min-height:34px}
+  .hero-collection .role-switch button {min-height:37px}
+  .hero-collection .role-switch button::before {inset-block:3px}
+  .hero-collection .role-section {padding-bottom:3px}
   body:has(.hero-collection) {--gallery-gap:7px}
-  .hero-lane {--card-width:min(68cqi,clamp(176px,calc((100svh - 320px - env(safe-area-inset-bottom,0px)) * .71),228px))}
+  .hero-lane {--card-width:min(63cqi,clamp(174px,calc((100svh - 314px - env(safe-area-inset-bottom,0px)) * .71),228px))}
   .hero-gallery {height:calc(var(--card-width) * 1.40 + 22px)}
 }
 @media (max-width:780px) and (max-height:600px) {
@@ -1149,8 +1148,7 @@ body:has(.hero-collection) #message:not([hidden],[data-network-error]) {
 }
 @media (max-width:359px) {
   body:has(.hero-collection) {--picker-width:103px;--gallery-gap:7px}
-  body:has(.hero-collection) #period button {font-size:12px}
-  body:has(.hero-collection) #advanced,.hero-collection .hero-toolbar .choice-trigger {padding-inline:7px;gap:5px;font-size:12px}
+  .hero-collection .hero-toolbar .choice-trigger {padding-inline:7px;gap:5px;font-size:12px}
   body:has(.hero-collection) .mast>div {gap:4px}
   body:has(.hero-collection) #rangeCoverage {font-size:10px;letter-spacing:-.025em;white-space:nowrap}
 }
@@ -1159,6 +1157,6 @@ body:has(.hero-collection) #message:not([hidden],[data-network-error]) {
 }
 @media (max-width:780px) and (min-height:780px) {
   body:has(.hero-collection) {--gallery-gap:12px}
-  .hero-lane {--card-width:min(70cqi,295px,calc((100svh - 412px - env(safe-area-inset-bottom,0px)) * .71))}
+  .hero-lane {--card-width:min(64cqi,295px,calc((100svh - 412px - env(safe-area-inset-bottom,0px)) * .71))}
   .hero-stack {margin-top:clamp(5px,calc(15svh - 112px),28px)}
 }

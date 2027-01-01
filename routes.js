@@ -58,16 +58,19 @@ export const localKeys = [
   "team_case",
   "page",
 ];
+export function isHeroGallery(q) {
+  return q.view === "heroes" && !q.brawler;
+}
 export function cleanRoute(values) {
   const q = { ...values };
   if ("tz" in q) q.tz = journalZone;
   if (!["24h","168h"].includes(q.period)) delete q.asof;
   if (q.view === "practice" || q.view === "insights") q.view = "analysis";
   q.view = Object.hasOwn(pages, q.view) ? q.view : "overview";
-  if (["overview", "analysis", "profile"].includes(q.view)) {
+  if (isHeroGallery(q) || ["overview", "analysis", "profile"].includes(q.view)) {
     for (const k of Object.keys(q))
       if (!["view", "period", "tz"].includes(k)) delete q[k];
-    // Overview always reads the all-history summary, including old bookmarked URLs.
+    // Overview and the hero gallery always open on full history, also from old links.
     if (q.view !== "analysis" || !["7", "30", "90", "all"].includes(q.period)) delete q.period;
   } else {
     if (q.queue) q.queue = normalizeQueue(q.queue);

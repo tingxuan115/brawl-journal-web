@@ -1,5 +1,5 @@
-import {readFeed, readPacket} from "./reader.js?v=9e9f8efd6e518c36";
-import {browse} from "./log.js?v=9e9f8efd6e518c36";
+import {readFeed, readPacket} from "./reader.js?v=6d0a9be4d82f60f2";
+import {browse} from "./log.js?v=6d0a9be4d82f60f2";
 export const deviceNotes=true;
 const storageName="brawl-journal-device-records-v1";
 let key,localReady,privateWriteError,feed,offline=false,worker,ready,lastCheck=0,checking,changes={notes:{},favorites:{}},sequence=0;
@@ -59,7 +59,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=9e9f8efd6e518c36",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=6d0a9be4d82f60f2",import.meta.url));
     worker.onmessage=({data,ports})=>{
       if (data.packet && ports[0]) {
         const port = ports[0];
@@ -112,7 +112,7 @@ async function preset(q, data) {
     const tiles = data.overview.analysis_tiles;
     const at = Date.parse(q.asof);
     if (!(at >= Date.parse(tiles?.topic_asof) && at <= Date.now())) return;
-    const {lineupRanks, recentTopics} = await import("./daily.js?v=9e9f8efd6e518c36");
+    const {lineupRanks, recentTopics} = await import("./daily.js?v=6d0a9be4d82f60f2");
     const snapshot = recentTopics(tiles, at);
     if (snapshot.asof !== q.asof) return;
     for (const [rank, field] of lineupRanks) {
@@ -127,10 +127,8 @@ async function preset(q, data) {
     if (["7","30","90","season"].includes(period)) return "hero-" + period + "-" + q.brawler;
     if (period === "24h" && q.asof) return "hero-24h-" + q.brawler + "-" + q.asof;
   }
-  if (queue === "all" && q.view === "heroes" && period === "24h" && q.asof && only("asof"))
-    return "heroes-24h-" + q.asof;
   if (queue === "all" && ["7","30","90","season"].includes(period)) {
-    if (["trends","heroes","maps"].includes(q.view) && only()) return q.view + "-" + period;
+    if (["trends","maps"].includes(q.view) && only()) return q.view + "-" + period;
     if (q.view === "maps" && q.mode && only("mode")) return "maps-" + period + "-mode-" + q.mode;
     if (q.view === "team" && q.team_views === "1" && only("team_views")) return "team-views-" + period;
   }

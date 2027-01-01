@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, pages, section, journalZone, href } from "./routes.js?v=9e9f8efd6e518c36";
+import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=6d0a9be4d82f60f2";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -123,7 +123,7 @@ function heroes(q) {
     <div class="deck-stats">${repeat(6,()=>pair("50%","64%"))}</div></div></div>`);
   return `<section class="full panel hero-collection">
       <div class="toolbar hero-toolbar">${line("100%",44)}${line("100%",44)}</div>
-      <div class="role-section"><div class="role-switch">${line("100%",40).repeat(8)}</div></div>
+      <div class="role-section"><div class="role-switch">${line(52,13).repeat(8)}</div></div>
       <div class="hero-stack"><div class="hero-lane"><div class="hero-gallery">${cards}</div></div></div>
     </section>`;
 }
@@ -185,7 +185,7 @@ const hasContext = q => (q.queue && q.queue !== "all") ||
   ["mode","map","power","enemies","allies","lineup","favorite","noted","result","team_case","eligible"].some(key=>q[key]);
 
 function loadingFilters(q) {
-  if (["overview","analysis","profile","battles"].includes(q.view)) return "";
+  if (isHeroGallery(q) || ["overview","analysis","profile","battles"].includes(q.view)) return "";
   const timeOnly = q.view==="trends" && ["cups","elo"].includes(q.metric);
   const context = !timeOnly && (hasContext(q) || (q.view!=="heroes" && q.brawler));
   return `<div aria-hidden="true" inert>

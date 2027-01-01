@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=9e9f8efd6e518c36";
-import { shareDialog, shareModel } from "./souvenir.js?v=9e9f8efd6e518c36";
-import { teamPage, matchRanking, caseName } from "./team.js?v=9e9f8efd6e518c36";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=9e9f8efd6e518c36";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=9e9f8efd6e518c36";
-import { mapLabel } from "./map-names.js?v=9e9f8efd6e518c36";
-import { requestData, deviceNotes } from "./transport.js?v=9e9f8efd6e518c36";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=9e9f8efd6e518c36";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=6d0a9be4d82f60f2";
+import { shareDialog, shareModel } from "./souvenir.js?v=6d0a9be4d82f60f2";
+import { teamPage, matchRanking, caseName } from "./team.js?v=6d0a9be4d82f60f2";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=6d0a9be4d82f60f2";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=6d0a9be4d82f60f2";
+import { mapLabel } from "./map-names.js?v=6d0a9be4d82f60f2";
+import { requestData, deviceNotes } from "./transport.js?v=6d0a9be4d82f60f2";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=6d0a9be4d82f60f2";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,14 +13,15 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=9e9f8efd6e518c36";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=9e9f8efd6e518c36";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=9e9f8efd6e518c36";
+} from "./combat.js?v=6d0a9be4d82f60f2";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=6d0a9be4d82f60f2";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=6d0a9be4d82f60f2";
 import {
   pages as views,
   journalZone,
   section,
   cleanRoute,
+  isHeroGallery,
   screenKey,
   drill,
   href,
@@ -28,7 +29,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=9e9f8efd6e518c36";
+} from "./routes.js?v=6d0a9be4d82f60f2";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -93,7 +94,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=9e9f8efd6e518c36")
+  fetch("./media/catalog.json?v=6d0a9be4d82f60f2")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -425,7 +426,7 @@ const systemMotion = matchMedia("(prefers-reduced-motion:reduce)");
 // Move the selection paint, never the link, its label or the focus target.
 document.addEventListener("click", event => {
   if (systemMotion.matches || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  const next = event.target.closest("#nav a, .seg button, .role-switch button");
+  const next = event.target.closest("#nav a, .seg button");
   if (!next) return;
   const selected = '[aria-current="page"],[aria-pressed="true"]';
   const old = next.parentElement.querySelector(selected);
@@ -510,7 +511,7 @@ function navigate(target) {
     return;
   }
   const different = screenKey(search) !== screenKey(location.search);
-  if (view === "heroes" && !q.brawler && deckHero) {
+  if (isHeroGallery(q) && deckHero) {
     // The browser may recreate this document on Back, including after a worker update.
     history.replaceState({...history.state, gallery:{heroRole,heroSearch,sortHero,roleSort,deckHero}}, "");
   }
@@ -747,7 +748,7 @@ function trendSwitch() {
       ).join("") + '</div>';
 }
 function filters() {
-  if (["overview", "profile", "analysis", "battles"].includes(view)) return "";
+  if (isHeroGallery(q) || ["overview", "profile", "analysis", "battles"].includes(view)) return "";
   if (view === "trends" && ["cups", "elo"].includes(q.metric))
     return '<div class="browse-tools">' + periodButtons() + "</div>";
   const active = [
@@ -1580,7 +1581,7 @@ function orderedHeroes(ids, owned, used) {
 }
 function heroRows() {
   const owned = new Map(D.owned.map(b => [String(b.id),b]));
-  const used = new Map(Object.entries(D.hero_trios || {}));
+  const used = new Map(D.hero_stats.map(row => [String(row.brawler),row]));
   const ids = Object.keys(D.names).filter(id=>/^\d+$/.test(id));
   const list = orderedHeroes(ids,owned,used);
   if (!list.length) return blank("没有找到符合条件的英雄");
@@ -1633,7 +1634,7 @@ if (!$("heroRoles")) {
 // Keep the profile and comparison tools available for a future opt-in view.
 const showRoleInsights = false;
 function activeRole() {
-  return roleProfiles(D.hero_trios, roles).find(group => group.key === heroRole);
+  return roleProfiles(D.hero_stats, roles).find(group => group.key === heroRole);
 }
 function roleMean(metric, digits = 0) {
   return metric ? metric.mean.toLocaleString("zh-CN", {minimumFractionDigits:digits,maximumFractionDigits:digits}) : "—";
@@ -1676,17 +1677,21 @@ function showRoleStats() {
     table(["数据","记录场次","合计","场均"],rows) +
     caption("场均只计算该项有记录的对局，零值计入，缺失不计。"));
 }
+const roleSymbols = {
+  "":"pool", "Damage Dealer":"fire", Assassin:"bolt", Marksman:"sight",
+  Controller:"controls", Tank:"guard", Support:"plus", Artillery:"bomb",
+};
 function roleSection() {
   if (!Object.keys(roles).length) return "";
   const choices = [["", "全部"], ...Object.entries(roleNames)].map(([key,label]) =>
     '<button type="button" data-hero-role="' + key + '" aria-pressed="' + (key === heroRole) +
-    '" aria-controls="herorows">' + label + '</button>'
+    '" aria-controls="herorows">' + icon(roleSymbols[key]) + label + '</button>'
   ).join("");
   return '<div class="role-section"><div class="role-switch" role="group" aria-label="按职业筛选英雄">' +
     choices + '</div></div>';
 }
 function compareRoles() {
-  const profiles = roleProfiles(D.hero_trios, roles);
+  const profiles = roleProfiles(D.hero_stats, roles);
   const focus = heroRole ? profiles.find(g => g.key === heroRole) : profiles[0];
   const concentration = focus.main
     ? roleNames[focus.key] + "出场 " + num(focus.games) + " 场，其中" + e(hero(focus.main.id)) +
@@ -3459,7 +3464,7 @@ function render(quiet = false) {
     art("profile-" + D.profile.icon?.id, "", "avatar-img") +
       '<span class="rail-label">' + e(D.profile.name || "我的档案") + '</span>',
   );
-  const galleryTime = view === "heroes" && !q.brawler && isStale(D);
+  const galleryTime = isHeroGallery(q) && isStale(D);
   if (view === "overview" || view === "heroes") {
     const updated = $("overviewUpdated");
     // The previous public cache format didn't retain the edition's timestamp.
@@ -3621,7 +3626,7 @@ function saveSummary(data) {
 async function load(background = false, retry = false) {
   if (background && $("content").getAttribute("aria-busy") === "true") return;
   read();
-  if (view === "heroes" && !q.brawler && paintedRoute !== location.search && history.state?.gallery) {
+  if (isHeroGallery(q) && paintedRoute !== location.search && history.state?.gallery) {
     ({heroRole,heroSearch,sortHero,roleSort,deckHero} = history.state.gallery);
     deckKey = galleryKey();
   }
