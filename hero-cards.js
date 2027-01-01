@@ -1,5 +1,5 @@
-import {esc, icon, num, pct} from "./charts.js?v=6d0a9be4d82f60f2";
-import {roleNames} from "./combat.js?v=6d0a9be4d82f60f2";
+import {esc, icon, num, pct} from "./charts.js?v=f79bceec4320f287";
+import {roleNames} from "./combat.js?v=f79bceec4320f287";
 
 const fields = [
   ["kills","击杀"], ["deaths","阵亡"], ["damage_dealt","输出"],
@@ -54,24 +54,12 @@ export function heroCards(items) {
   </div>`;
 }
 
-// The two closest cards meet edge to edge at a half-step (2 × .43 = .86).
-// Their centres move monotonically even on a phone where the sides overlap.
-function centreOffset(distance, spacing) {
-  if (distance >= 1) return spacing + (distance-1)*spacing*.59;
-  if (distance <= .5) {
-    const u = distance*2;
-    return u*(.46 + u*(.27 - .30*u));
-  }
-  const u = 2*distance-1;
-  return .43 + (spacing-.43)*u;
-}
-
-const smoothstep = t => t*t*(3-2*t);
-
-export function mountHeroCards(root, {initial, remember, reduced}) {
+// Real overflow owns touch and trackpad scrolling. Only explicit navigation
+// requests a centre position. An arbitrary resting offset is a valid selection.
+export function mountHeroCards(root, {initial, offset=0, remember, reduced}) {
   const lane = root.querySelector(".hero-lane");
   if (!lane) return;
-  const cards = [...lane.querySelector(".hero-gallery").children].map(el => ({
+  const cards = [...lane.querySelector(".hero-gallery").children].map(el=>({
     el, face:el.firstElementChild, img:el.querySelector("img"), name:el.querySelector(".tile-name").textContent,
   }));
   const max = cards.length-1;
@@ -80,187 +68,139 @@ export function mountHeroCards(root, {initial, remember, reduced}) {
   const events = new AbortController();
   const on = (el,type,fn,opts={}) => el.addEventListener(type,fn,{...opts,signal:events.signal});
   const clamp = i => Math.max(0, Math.min(max,i));
-  let pitch, spacing, index=-1, frame=0, drag, glide, wheelTimer, announce, suppressClick=false;
-  let position=clamp(cards.findIndex(c=>c.el.dataset.id===initial));
-  let input=position;
+  const native = CSS.supports("animation-timeline: view(inline)") && CSS.supports("view-timeline-inset: 0px");
+  let pitch, index=-1, drag, requested, idle, suppressClick=false;
+  let position=clamp(cards.findIndex(c=>c.el.dataset.id===initial)+offset);
 
   function warm(i) {
     const card=cards[i];
     if (!card || card.img.hasAttribute("src")) return;
     card.img.src="./media/model-"+card.el.dataset.id+".webp";
-    card.img.decode?.().catch(()=>{}); // The shared image error handler supplies a fallback.
+    card.img.decode?.().catch(()=>{}); // The shared image handler provides the fallback.
   }
 
-  // Only touch membership, layer order, focus and resources when crossing a slot.
+  // Keep a small prepared window. The two front cards do not overlap when
+  // the stack order changes. Only compositor-friendly properties interpolate.
   function select(next) {
     const old=index;
     if (old===next) return;
     const previous=cards[old]?.el;
+    const followFocus=previous===document.activeElement && previous.matches(":focus-visible");
     if (previous) {
       previous.tabIndex=-1;
       previous.classList.remove("in-view");
-      for (let i=clamp(old-3);i<=clamp(old+3);i++) {
-        if (Math.abs(i-next)>3) cards[i].el.classList.remove("on-stage");
+      for (let i=clamp(old-4);i<=clamp(old+4);i++) {
+        if (Math.abs(i-next)>4) cards[i].el.classList.remove("on-stage");
       }
     }
     index=next;
-    const current=cards[index].el;
     warm(index);
-    for (let i=clamp(index-3);i<=clamp(index+3);i++) {
+    for (let i=clamp(index-4);i<=clamp(index+4);i++) {
       warm(i);
-      cards[i].el.classList.add("on-stage");
-      cards[i].el.style.zIndex=4-Math.abs(i-index);
+      if (old<0 || Math.abs(i-old)>4) cards[i].el.classList.add("on-stage");
+      cards[i].el.style.zIndex=5-Math.abs(i-index);
     }
-    // Decode the next two portraits ahead of a fast flick, not the entire roster.
-    const direction=next<old ? -1 : 1;
-    warm(next+direction*4);
-    warm(next+direction*5);
+    warm(next+(next<old ? -5 : 5));
+    const current=cards[index].el;
     current.tabIndex=0;
     current.classList.add("in-view");
-    if (previous?.matches(":focus-visible")) current.focus({preventScroll:true});
-    remember(current.dataset.id);
-    if (!max) return;
-    arrows[0].disabled=index===0;
-    arrows[1].disabled=index===max;
-    clearTimeout(announce);
-    announce=setTimeout(()=>{
-      notice.textContent=cards[index].name+"，第 "+(index+1)+" 位，共 "+cards.length+" 位";
-    },200);
-  }
-
-  // No geometry reads or work on the contents of a card in an animation frame.
-  function paint(value) {
-    position=value;
-    select(Math.round(value));
-    for (let i=clamp(index-3);i<=clamp(index+3);i++) {
-      const delta=i-value, d=Math.abs(delta);
-      const shift=Math.sign(delta)*centreOffset(d,spacing);
-      const scale=d<1 ? 1-.28*smoothstep(d) : .72-.08*(d-1);
-      const opacity=d<1 ? 1-.2*smoothstep(d) : Math.max(0,.8-.32*(d-1));
-      const {el,face}=cards[i];
-      el.style.transform=d===0 ? "none" : "translate3d("+shift*100+"%,0,0) scale("+scale+")";
-      face.style.opacity=opacity;
+    if (followFocus) current.focus({preventScroll:true});
+    if (max) {
+      arrows[0].disabled=index===0;
+      arrows[1].disabled=index===max;
     }
   }
 
-  function redraw() {
-    if (!frame) frame=requestAnimationFrame(tick);
+  function sync() {
+    if (!pitch) return;
+    // A browser can report scrollLeft in whole pixels. Don't accumulate that
+    // rounding error across orientation changes, or ever scroll on release.
+    const x=lane.scrollLeft;
+    if (Math.abs(position*pitch-x)>.5) position=clamp(x/pitch);
+    select(Math.round(position));
+    remember(cards[index].el.dataset.id,position-index);
+    if (native) return;
+    // Older engines scrub the same paused CSS keyframes. The track itself
+    // always moves with the browser, independently of this decoration.
+    for (let i=clamp(index-4);i<=clamp(index+4);i++) {
+      const delay=-Math.min(1,Math.max(0,.5+(position-i)/8))+"s";
+      cards[i].el.style.animationDelay=delay;
+      cards[i].face.style.animationDelay=delay;
+    }
   }
-  function tick(now) {
-    frame=0;
-    if (!glide) return paint(input);
-    const {from,to,start,duration,slope}=glide;
-    const t=Math.min(1,Math.max(0,(now-start)/duration));
-    if (t===1 || reduced.matches) return finish(to);
-    // Match the release velocity, decelerating directly to the exact card centre.
-    const progress=smoothstep(t)+slope*t*(1-t)*(1-t);
-    paint(from+(to-from)*progress);
-    redraw();
-  }
-  function stop() {
-    clearTimeout(wheelTimer);
-    cancelAnimationFrame(frame);
-    frame=0;
-    glide=null;
-    lane.classList.remove("coasting");
-  }
-  function finish(to) {
-    stop();
-    input=to;
-    paint(to);
-  }
-  function move(i,velocity=0) {
-    const to=clamp(i), distance=to-position;
-    stop();
-    if (reduced.matches || Math.abs(distance)<.002 || Math.abs(distance)>10) return finish(to);
-    warm(to);
-    warm(to-1);
-    warm(to+1);
-    const duration=Math.min(600,160+82*Math.abs(distance));
-    const slope=velocity ? Math.max(1,Math.min(3,velocity*duration/distance)) : 2.5;
-    glide={from:position,to,start:performance.now(),duration,slope};
-    lane.classList.add("coasting");
-    redraw();
+
+  function settled() {
+    clearTimeout(idle);
+    requested=null;
+    notice.textContent=cards[index].name+"，第 "+(index+1)+" 位，共 "+cards.length+" 位";
   }
   function measure() {
-    const width=cards[0].el.offsetWidth;
-    if (!width) return;
-    const room=(lane.clientWidth/width-1)/2;
-    pitch=Math.round(width*.92);
-    spacing=Math.max(.445,Math.min(.72,.285+.36*room));
-    paint(position);
+    const nextPitch=max ? (lane.scrollWidth-lane.clientWidth)/max : 1;
+    if (!nextPitch || nextPitch===pitch) return;
+    pitch=nextPitch;
+    lane.scrollLeft=Math.round(position*pitch);
+    sync();
   }
+  function move(i) {
+    const to=clamp(i);
+    requested=to;
+    warm(to);
+    lane.scrollTo({left:Math.round(to*pitch),behavior:reduced.matches || Math.abs(to-index)>4 ? "instant" : "smooth"});
+  }
+
   const resize=new ResizeObserver(measure);
   resize.observe(lane);
   measure();
-
-  for (const arrow of arrows) on(arrow,"click",()=>move((glide?.to ?? index)+Number(arrow.dataset.deckStep)));
+  on(lane,"scroll",()=>{
+    sync();
+    if (!("onscrollend" in lane)) {
+      clearTimeout(idle);
+      idle=setTimeout(settled,150);
+    }
+  },{passive:true});
+  on(lane,"scrollend",settled);
+  on(lane,"wheel",()=>{requested=null;},{passive:true});
+  for (const arrow of arrows) on(arrow,"click",()=>move((requested ?? index)+Number(arrow.dataset.deckStep)));
   on(lane,"keydown",ev=>{
     if (ev.altKey || ev.metaKey || ev.ctrlKey) return;
-    const from=glide?.to ?? index;
+    const from=requested ?? index;
     const target={ArrowLeft:from-1, ArrowRight:from+1, Home:0, End:max}[ev.key];
     if (target==null) return;
     ev.preventDefault();
-    if (ev.key==="Home" || ev.key==="End") finish(target);
-    else move(target);
+    move(target);
   });
 
-  // pan-y leaves vertical page scrolling and pinch zoom to the browser.
+  // A mouse needs a drag-to-scroll adapter. Touch has no move/up handler.
   on(lane,"pointerdown",ev=>{
-    if (ev.button!==0 || !ev.isPrimary || !max) return;
-    suppressClick=!!glide;
-    stop();
-    input=position;
-    drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,origin:position,last:ev.clientX,t:ev.timeStamp,v:0};
-  });
-  on(window,"pointermove",ev=>{
+    requested=null;
+    suppressClick=false;
+    if (ev.pointerType!=="mouse" || ev.button!==0 || !max) return;
+    drag={id:ev.pointerId,x:ev.clientX,origin:lane.scrollLeft};
+  },{passive:true});
+  on(lane,"pointermove",ev=>{
     if (!drag || drag.id!==ev.pointerId) return;
+    if (!(ev.buttons&1)) return release(ev);
     const dx=drag.x-ev.clientX;
     if (!drag.moved) {
       if (Math.abs(dx)<4) return;
-      if (Math.abs(dx)<Math.abs(ev.clientY-drag.y)) return release(ev);
       drag.moved=suppressClick=true;
-      if (ev.pointerType==="mouse" && ev.isTrusted) lane.setPointerCapture(ev.pointerId);
+      lane.setPointerCapture(ev.pointerId);
       lane.classList.add("dragging");
     }
-    const dt=ev.timeStamp-drag.t;
-    if (dt>0) {
-      const v=(drag.last-ev.clientX)/dt;
-      drag.v=dt>80 || drag.v*v<=0 ? v : drag.v*.42+v*.58;
-      drag.last=ev.clientX;
-      drag.t=ev.timeStamp;
-    }
-    input=clamp(drag.origin+dx/pitch);
-    redraw();
+    lane.scrollLeft=drag.origin+dx;
   },{passive:true});
   function release(ev) {
     if (!drag || drag.id!==ev.pointerId) return;
-    const {moved,v,t}=drag;
     drag=null;
     lane.classList.remove("dragging");
-    if (moved) {
-      const velocity=ev.type==="pointerup" && ev.timeStamp-t<85 ? v/pitch : 0;
-      const coast=Math.sign(velocity)*Math.min(8,Math.abs(velocity)*165);
-      move(Math.round(input+coast),velocity);
-    } else if (suppressClick) move(Math.round(position));
   }
-  for (const type of ["pointerup","pointercancel"]) on(window,type,release);
-  on(lane,"lostpointercapture",ev=>{ if (ev.target===lane) release(ev); });
-  on(lane,"wheel",ev=>{
-    if (drag || !max || ev.ctrlKey || (!ev.shiftKey && Math.abs(ev.deltaX)<=Math.abs(ev.deltaY))) return;
-    ev.preventDefault();
-    if (glide) { stop(); input=position; }
-    const delta=ev.deltaX || ev.deltaY;
-    input=clamp(input+delta*(ev.deltaMode===1?16:ev.deltaMode===2?pitch:1)/pitch);
-    redraw();
-    clearTimeout(wheelTimer);
-    wheelTimer=setTimeout(()=>move(Math.round(input)),75);
-  },{passive:false});
+  for (const type of ["pointerup","pointercancel","lostpointercapture"]) on(lane,type,release);
   on(lane,"click",ev=>{
     const item=ev.target.closest(".deck-item");
     if (!item) return;
     const target=cards.findIndex(card=>card.el===item);
-    if ((suppressClick && ev.detail) || target!==index) {
+    // At the midpoint either fully exposed card can be opened directly.
+    if ((suppressClick && ev.detail) || Math.abs(target-position)>.6) {
       ev.preventDefault();
       ev.stopPropagation();
       if (!suppressClick) move(target);
@@ -270,8 +210,7 @@ export function mountHeroCards(root, {initial, remember, reduced}) {
   return ()=>{
     events.abort();
     resize.disconnect();
-    stop();
+    clearTimeout(idle);
     lane.classList.remove("dragging");
-    clearTimeout(announce);
   };
 }

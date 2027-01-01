@@ -5,11 +5,11 @@ let loaded = new Set();
 async function init({tag, changes}) {
   python = await loadPyodide({indexURL:new URL("./runtime/",self.location).href});
   await python.loadPackage(["sqlite3","tzdata"]);
-  const zip = await fetch("./analysis.zip?v=6d0a9be4d82f60f2");
+  const zip = await fetch("./analysis.zip?v=f79bceec4320f287");
   if (!zip.ok) throw Error("分析模块加载失败");
   python.unpackArchive(await zip.arrayBuffer(),"zip",{extractDir:"/home/pyodide"});
   python.globals.set("player_tag",tag);
-  const source = await fetch("./browser.py?v=6d0a9be4d82f60f2");
+  const source = await fetch("./browser.py?v=f79bceec4320f287");
   await python.runPythonAsync(await source.text());
   python.globals.set("local_changes",JSON.stringify(changes));
   python.runPython("overlay_changes(json.loads(local_changes))");

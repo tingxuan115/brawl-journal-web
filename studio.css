@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=6d0a9be4d82f60f2") format("woff2");
+  src:url("./media/barlow-800.woff2?v=f79bceec4320f287") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=6d0a9be4d82f60f2") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=f79bceec4320f287") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -637,14 +637,12 @@ button:is(.play-mark,.pick-result) {
 .rolling-peak:focus-visible {outline:2px solid var(--accent)}
 .home-performance .short-form {padding-top:14px;min-height:40px}
 .short-form b {font-weight:630;color:var(--text)}
-/* Keep both dates above the title when the browser chrome limits the first
-   screen. Use the small viewport so scrolling cannot resize the chart. */
+/* Keep the overview date and title stable when the browser chrome moves. */
 @media (max-width:780px), (max-height:980px) {
   [data-view=overview] .mast > div {
     display:grid; grid-template-columns:auto 1fr; align-items:center; gap:4px 8px;
   }
   [data-view=overview] .account {margin:0}
-  [data-view=overview] #rangeCoverage {grid-area:1 / 2;margin:0;text-align:end}
   [data-view=overview] .mast-title {grid-column:1 / -1}
 }
 @media(max-width:780px) {
@@ -981,35 +979,82 @@ body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap
   .hero-collection .hero-toolbar {grid-template-columns:minmax(0,1fr) 138px}
   .hero-collection .role-switch button {min-height:42px}
 }
-/* One cover at a time, with its real neighbours receding on each side. */
+/* A real horizontal list. At a crossover both covers move with the
+   scrollport. Only the covers outside the central pair tuck into the stack. */
 #herorows,.hero-collection>.hero-stack {grid-column:1/-1;min-width:0}
 .hero-stack {position:relative;isolation:isolate;container-type:inline-size}
 .hero-lane {
   --card-width:min(63cqi,clamp(187px,calc((100svh - 384px - env(safe-area-inset-bottom,0px)) * .71),298px));
-  position:relative;touch-action:pan-y pinch-zoom;overflow:clip;isolation:isolate;
-  user-select:none;-webkit-user-select:none;overflow-anchor:none;
+  --tuck:33%;--second:96%;--third:159%;--fourth:222%;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:none;
+  overscroll-behavior-x:none;overflow-anchor:none;isolation:isolate;
+  user-select:none;-webkit-user-select:none;
 }
+.hero-lane::-webkit-scrollbar {display:none}
 .hero-gallery {
-  position:relative;height:calc(var(--card-width) * 1.40 + 38px);
-  contain:layout paint;isolation:isolate;
+  display:flex;align-items:center;width:max-content;padding-inline:calc((100% - var(--card-width))/2);
+  height:calc(var(--card-width) * 1.40 + 38px);padding-bottom:6px;
 }
-.hero-lane::before,.hero-lane::after {
+.hero-stack::before,.hero-stack::after {
   content:"";position:absolute;inset-block:0;width:5%;pointer-events:none;z-index:1;
   background:linear-gradient(90deg,var(--page),transparent);
 }
-.hero-lane::before {left:0}
-.hero-lane::after {right:0;transform:scaleX(-1)}
+.hero-stack::before {left:0}
+.hero-stack::after {right:0;transform:scaleX(-1)}
 .deck-item {
-  display:block;visibility:hidden;position:absolute;inset:0 0 6px;
+  display:block;visibility:hidden;position:relative;flex:none;min-width:0;
   width:var(--card-width);height:calc(var(--card-width)*1.4);border:0;border-radius:6.5% / 4.65%;
-  padding:0;margin:auto;container-type:inline-size;transform-origin:center center;
-  color:var(--text);background:none;text-align:left;-webkit-user-drag:none;
-  -webkit-tap-highlight-color:transparent;line-height:1;
+  padding:0;margin:0;container-type:inline-size;transform-origin:center;
+  color:var(--text);background:var(--page);text-align:left;-webkit-user-drag:none;line-height:1;
+  -webkit-tap-highlight-color:transparent;
 }
-.deck-item.on-stage {visibility:visible;background:var(--page)}
-.hero-lane:is(.dragging,.coasting) .on-stage {will-change:transform}
-.hero-lane:is(.dragging,.coasting) .on-stage .deck-card {will-change:opacity}
-.hero-lane .deck-item:active {opacity:1}
+.deck-item+.deck-item {margin-inline-start:calc(-.15 * var(--card-width))}
+/* Reuse the rasterized cover while scaling, only in the prepared window. */
+.deck-item.on-stage {visibility:visible;will-change:transform;animation:deck-position 1s linear both paused}
+.deck-item.on-stage .deck-card {animation:deck-shade 1s linear both paused}
+@supports (animation-timeline:view(inline)) and (view-timeline-inset:0px) {
+  /* Eight pitches, each 85% of a card. The timeline includes the subject
+     itself, so half of the remaining track is (8 × .85 - 1) / 2 = 2.9. */
+  .deck-item.on-stage {view-timeline:--hero inline;view-timeline-inset:calc(50% - 2.9 * var(--card-width))}
+  .deck-item.on-stage,.deck-item.on-stage .deck-card {
+    animation-duration:auto;animation-play-state:running;animation-timeline:--hero;
+  }
+}
+@keyframes deck-position {
+  0%      {transform:translateX(calc(-1 * var(--fourth))) scale(.48)}
+  12.5%   {transform:translateX(calc(-1 * var(--third))) scale(.53)}
+  25%     {transform:translateX(calc(-1 * var(--second))) scale(.59)}
+  37.5%   {transform:translateX(calc(-1 * var(--tuck))) scale(.66)}
+  42.1875%{transform:translateX(calc(-.14 * var(--tuck))) scale(.75)}
+  42.96875% {transform:translateX(0) scale(.78)}
+  43.75%  {transform:translateX(0) scale(.81)}
+  46.875% {transform:translateX(0) scale(.935)}
+  48.4375%{transform:translateX(0) scale(.981)}
+  50%     {transform:translateX(0) scale(1)}
+  51.5625%{transform:translateX(0) scale(.981)}
+  53.125% {transform:translateX(0) scale(.935)}
+  56.25%  {transform:translateX(0) scale(.81)}
+  57.03125% {transform:translateX(0) scale(.78)}
+  57.8125%{transform:translateX(calc(.14 * var(--tuck))) scale(.75)}
+  62.5%   {transform:translateX(var(--tuck)) scale(.66)}
+  75%     {transform:translateX(var(--second)) scale(.59)}
+  87.5%   {transform:translateX(var(--third)) scale(.53)}
+  100%    {transform:translateX(var(--fourth)) scale(.48)}
+}
+@keyframes deck-shade {
+  0%,100% {opacity:0}
+  12.5%,87.5% {opacity:.19}
+  25%,75% {opacity:.48}
+  37.5%,62.5% {opacity:.78}
+  43.75%,56.25% {opacity:.97}
+  48%,52% {opacity:1}
+}
+@container (min-width:520px) {
+  .hero-lane {--tuck:22%;--second:75%;--third:128%;--fourth:181%}
+}
+@container (min-width:880px) {
+  .hero-lane {--tuck:15%;--second:57%;--third:99%;--fourth:141%}
+}
 .deck-item:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 .hero-lane.dragging,.hero-lane.dragging .deck-item {cursor:grabbing}
 .deck-card {
@@ -1018,7 +1063,6 @@ body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap
   box-shadow:0 3px 12px #17160e21,0 1px 2px #10100826;
   --foil:#ffd229;
 }
-.deck-item.in-view .deck-card {box-shadow:0 8px 14px -5px #17160e42,0 2px 3px #18181822}
 .deck-card::after {
   content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
   box-shadow:inset 0 0 0 1px #17181628,inset 0 2px 0 #fff6;
@@ -1097,12 +1141,13 @@ body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap
 @container (max-width:619px) {
   .hero-stack [data-deck-step]:not(:focus-visible) {clip-path:inset(50%);pointer-events:none}
   .hero-lane {margin-inline:-14px}
+  .hero-stack::before {left:-14px}
+  .hero-stack::after {right:-14px}
 }
 @media (max-width:780px) {
   body:has(.hero-collection) .mast>div {
     display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 8px;width:100%;
   }
-  body:has(.hero-collection) #rangeCoverage {grid-area:1/2;text-align:right;font-size:12px;margin:0}
   body:has(.hero-collection) .mast-title {grid-column:1/-1}
   body:has(.hero-collection) #backSection {margin:0;min-height:35px}
   body:has(.hero-collection) .mast {padding-block:5px 13px}
@@ -1123,11 +1168,9 @@ body:has(.hero-collection) #message:not([hidden],[data-network-error]) {
 }
 @media (max-width:780px) and (max-height:714px) {
   body:has(.hero-collection) .mast>div {display:flex;gap:7px;align-items:center;position:relative}
-  body:has(.hero-collection) #overviewUpdated {position:absolute;right:0;bottom:0;font-size:10px}
+  body:has(.hero-collection) #overviewUpdated {position:absolute;right:0;align-self:center;font-size:11px}
   body:has(.hero-collection) .mast {padding-block:1px 4px}
   body:has(.hero-collection) #title {font-size:19px;white-space:nowrap}
-  body:has(.hero-collection) #rangeCoverage {margin-left:auto;font-size:clamp(10px,2.72vw,12px)}
-  body:has(.hero-collection) .mast:has(#overviewUpdated:not([hidden])) #rangeCoverage {margin-bottom:15px}
   body:has(.hero-collection) #backSection {font-size:0;min-width:22px}
   body:has(.hero-collection) #backSection::before {content:"‹";font-size:27px;line-height:1}
   .hero-lane {--card-width:min(63cqi,clamp(181px,calc((100svh - 350px - env(safe-area-inset-bottom,0px)) * .71),268px))}
@@ -1150,7 +1193,6 @@ body:has(.hero-collection) #message:not([hidden],[data-network-error]) {
   body:has(.hero-collection) {--picker-width:103px;--gallery-gap:7px}
   .hero-collection .hero-toolbar .choice-trigger {padding-inline:7px;gap:5px;font-size:12px}
   body:has(.hero-collection) .mast>div {gap:4px}
-  body:has(.hero-collection) #rangeCoverage {font-size:10px;letter-spacing:-.025em;white-space:nowrap}
 }
 @media (max-width:359px) and (max-height:714px) {
   body:has(.hero-collection) #title {font-size:17px}

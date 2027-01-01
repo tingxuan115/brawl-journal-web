@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=6d0a9be4d82f60f2";
-import { shareDialog, shareModel } from "./souvenir.js?v=6d0a9be4d82f60f2";
-import { teamPage, matchRanking, caseName } from "./team.js?v=6d0a9be4d82f60f2";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=6d0a9be4d82f60f2";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=6d0a9be4d82f60f2";
-import { mapLabel } from "./map-names.js?v=6d0a9be4d82f60f2";
-import { requestData, deviceNotes } from "./transport.js?v=6d0a9be4d82f60f2";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=6d0a9be4d82f60f2";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=f79bceec4320f287";
+import { shareDialog, shareModel } from "./souvenir.js?v=f79bceec4320f287";
+import { teamPage, matchRanking, caseName } from "./team.js?v=f79bceec4320f287";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=f79bceec4320f287";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=f79bceec4320f287";
+import { mapLabel } from "./map-names.js?v=f79bceec4320f287";
+import { requestData, deviceNotes } from "./transport.js?v=f79bceec4320f287";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=f79bceec4320f287";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,9 +13,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=6d0a9be4d82f60f2";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=6d0a9be4d82f60f2";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=6d0a9be4d82f60f2";
+} from "./combat.js?v=f79bceec4320f287";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=f79bceec4320f287";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=f79bceec4320f287";
 import {
   pages as views,
   journalZone,
@@ -29,7 +29,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=6d0a9be4d82f60f2";
+} from "./routes.js?v=f79bceec4320f287";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -94,7 +94,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=6d0a9be4d82f60f2")
+  fetch("./media/catalog.json?v=f79bceec4320f287")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -513,7 +513,7 @@ function navigate(target) {
   const different = screenKey(search) !== screenKey(location.search);
   if (isHeroGallery(q) && deckHero) {
     // The browser may recreate this document on Back, including after a worker update.
-    history.replaceState({...history.state, gallery:{heroRole,heroSearch,sortHero,roleSort,deckHero}}, "");
+    history.replaceState({...history.state, gallery:{heroRole,heroSearch,sortHero,roleSort,deckHero,deckOffset}}, "");
   }
   position.set(positionKey(location.search), scrollY);
   history.pushState({}, "", search);
@@ -1544,7 +1544,7 @@ function matchups() {
       : "")
   );
 }
-let unmountDeck, deckKey, deckHero;
+let unmountDeck, deckKey, deckHero, deckOffset=0;
 function galleryKey() {
   return JSON.stringify([journalQuery(),heroRole,heroSearch,heroRole ? roleSort : sortHero]);
 }
@@ -1554,10 +1554,11 @@ function syncDeck() {
   const root = $("herorows");
   if (!root) return;
   const key = galleryKey();
-  if (deckKey !== key) deckHero = null;
+  if (deckKey !== key) { deckHero=null; deckOffset=0; }
   deckKey = key;
   unmountDeck = mountHeroCards(root, {
-    initial:deckHero, remember:id=>{ deckHero=id; }, reduced:systemMotion,
+    initial:deckHero, offset:deckOffset, reduced:systemMotion,
+    remember:(id,offset)=>{ deckHero=id; deckOffset=offset; },
   });
 }
 function orderedHeroes(ids, owned, used) {
@@ -2387,7 +2388,7 @@ function analysisHome() {
     elo = a.elo || [];
   const window = win.length ? a.win.window : null,
     winValue = window ? win.at(-1).value : s.rate;
-  const period = periodName();
+  const period = showPeriodRange(q) ? periodName() : "";
   const topics = recentTopics(a);
   const best = topics.frequent_hero, map = topics.frequent_map;
   const trends = analysisSection(
@@ -3384,13 +3385,14 @@ function isStale(data) {
 }
 function showRange(dates) {
   const range = $("rangeCoverage");
+  setHidden(range,!showPeriodRange(q));
+  if (range.hidden) return setText(range,"");
   let coverage = coveredDates(dates);
   const end = Date.parse(q.asof);
   if (Number.isFinite(end) && ["24h","168h"].includes(q.period)) {
     coverage = date(end-parseInt(q.period)*3600000,true)+" – "+date(end,true);
   }
-  setHidden(range, view === "profile");
-  setText(range, view === "profile" ? "" : periodName() + (coverage ? " · " + coverage : ""));
+  setText(range, periodName() + (coverage ? " · " + coverage : ""));
 }
 function shellChrome() {
   const tab = group(),
@@ -3627,7 +3629,7 @@ async function load(background = false, retry = false) {
   if (background && $("content").getAttribute("aria-busy") === "true") return;
   read();
   if (isHeroGallery(q) && paintedRoute !== location.search && history.state?.gallery) {
-    ({heroRole,heroSearch,sortHero,roleSort,deckHero} = history.state.gallery);
+    ({heroRole,heroSearch,sortHero,roleSort,deckHero,deckOffset=0} = history.state.gallery);
     deckKey = galleryKey();
   }
   const route = location.search,

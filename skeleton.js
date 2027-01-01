@@ -1,12 +1,15 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=6d0a9be4d82f60f2";
+import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=f79bceec4320f287";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
   if (q.view === "trends") return {cups:"奖杯趋势", elo:"排位趋势"}[q.metric] || "胜率趋势";
   if (q.view === "battles" && q.session) return "这次游戏";
   return titles[q.view];
+}
+export function showPeriodRange(q) {
+  return q.view!=="profile" && !!q.period && q.period!=="all";
 }
 export function periodLabel(period = "all") {
   return {all:"全部历史", season:"本赛季", custom:"自选日期", "24h":"过去 24 小时",
@@ -58,11 +61,11 @@ function overview() {
   </section>`;
 }
 
-function analysis() {
+function analysis(q) {
   const tile = (name, extra="") => `<div class="hub-tile ${extra}"><b>${name}</b>
     ${line("57%",29)}${line("100%",21)}${line("70%",10)}</div>`;
   const block = (name, body) => `<section class="analysis-section full">
-    <div class="analysis-heading"><h2>${name}</h2>${line(68)}</div>
+    <div class="analysis-heading"><h2>${name}</h2>${name==="竞技趋势" && !showPeriodRange(q) ? "" : line(68)}</div>
     <div class="analysis-tiles">${body}</div></section>`;
   return block("竞技趋势",
     `<div class="hub-tile hub-wide metric-state"><b>竞技状态</b>${stats(2)}${graph}</div>` +
@@ -239,8 +242,8 @@ function firstPaint() {
   }
   byId("account").hidden = q.view !== "overview";
   if (q.view === "overview") byId("account").textContent = beijingDateLabel.format(new Date());
-  byId("rangeCoverage").hidden = q.view === "profile";
-  if (q.view !== "profile") byId("rangeCoverage").textContent = periodLabel(q.period);
+  byId("rangeCoverage").hidden = !showPeriodRange(q);
+  if (showPeriodRange(q)) byId("rangeCoverage").textContent = periodLabel(q.period);
   if (q.view === "trends") byId("subnav").innerHTML = controls(3,"100%");
   showSkeleton(q);
 }

@@ -1,5 +1,5 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=6d0a9be4d82f60f2";
-import { mapLabel } from "./map-names.js?v=6d0a9be4d82f60f2";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=f79bceec4320f287";
+import { mapLabel } from "./map-names.js?v=f79bceec4320f287";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };

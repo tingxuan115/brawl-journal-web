@@ -119,8 +119,8 @@
 .sk-layout .deck-item:first-child {z-index:3}
 .sk-layout .deck-item:nth-child(2) .deck-card {opacity:.81}
 .sk-layout .deck-item:nth-child(3) .deck-card {opacity:.48}
-.sk-layout .deck-item:nth-child(2) {z-index:2;transform:translateX(44.5%) scale(.72)}
-.sk-layout .deck-item:nth-child(3) {transform:translateX(71%) scale(.64)}
+.sk-layout .deck-item:nth-child(2) {z-index:2;transform:translateX(calc(-1 * var(--tuck))) scale(.66)}
+.sk-layout .deck-item:nth-child(3) {transform:translateX(calc(-1 * var(--second))) scale(.59)}
 .sk-layout .deck-poster.sk-ink {background:var(--line);border-radius:0}
 .sk-layout .deck-stats .sk-stack {align-items:center;gap:5px}
 @media(max-height:645px) and (max-width:780px) {
@@ -206,9 +206,4 @@
   .sk-layout .team-period {min-height:38px}
   .sk-layout .team-kpis small {font-size:11px}
   .sk-controls {gap:12px}
-}
-
-@media(min-width:940px) {
-  .sk-layout .deck-item:nth-child(2) {transform:translateX(62%) scale(.72)}
-  .sk-layout .deck-item:nth-child(3) {transform:translateX(99%) scale(.64)}
 }
