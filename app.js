@@ -1,10 +1,10 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=7389afcc10de785a";
-import { shareDialog, shareModel } from "./souvenir.js?v=7389afcc10de785a";
-import { teamPage, matchRanking, caseName } from "./team.js?v=7389afcc10de785a";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=7389afcc10de785a";
-import { mapLabel } from "./map-names.js?v=7389afcc10de785a";
-import { requestData, deviceNotes } from "./transport.js?v=7389afcc10de785a";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=7389afcc10de785a";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=723239dbbab4beba";
+import { shareDialog, shareModel } from "./souvenir.js?v=723239dbbab4beba";
+import { teamPage, matchRanking, caseName } from "./team.js?v=723239dbbab4beba";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=723239dbbab4beba";
+import { mapLabel } from "./map-names.js?v=723239dbbab4beba";
+import { requestData, deviceNotes } from "./transport.js?v=723239dbbab4beba";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=723239dbbab4beba";
 import {
   combatSummary,
   comparisonsCard,
@@ -12,9 +12,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=7389afcc10de785a";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=7389afcc10de785a";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=7389afcc10de785a";
+} from "./combat.js?v=723239dbbab4beba";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=723239dbbab4beba";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, beijingDateLabel } from "./skeleton.js?v=723239dbbab4beba";
 import {
   pages as views,
   journalZone,
@@ -27,7 +27,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=7389afcc10de785a";
+} from "./routes.js?v=723239dbbab4beba";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -92,7 +92,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=7389afcc10de785a")
+  fetch("./media/catalog.json?v=723239dbbab4beba")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -1025,7 +1025,7 @@ function cupAudit() {
     '</b></span><span>已知逐局累计 <b>' + cupChange(check.logged) + '</b></span></div>' +
     '<small>有杯变记录 ' + num(check.known) + ' / ' + num(check.games) + ' 场奖杯对局' +
     (difference == null ? "" : difference === 0 ? " · 两项一致" : " · 未对齐 " + cupChange(difference)) +
-    '</small>' +
+    '</small><small>今日杯变按北京时间逐局累计，账号曲线按档案采集时间绘制。</small>' +
     (D.health.archive_count ? link("首份快照前 " + num(D.health.archive_count) + " 场仅存档 ›",
       {view:"battles", archive:"only", period:"all", queue:"all", mode:"", map:"", brawler:"",
         enemies:"", allies:"", lineup:"", power:""}, "archive-jump") : "") + "</div>";
@@ -1625,25 +1625,31 @@ function heroRows() {
       : "")
   );
 }
-// The column and the text can resize independently (rotation, fonts, live updates).
-// Transform only overflowing lines so the font height stays aligned across tiles.
-const recordWidths = new WeakMap();
-const recordSizer = new ResizeObserver(entries => {
-  const lines = new Set();
-  for (const {target, contentRect} of entries) {
-    recordWidths.set(target, contentRect.width);
-    lines.add(target.classList.contains("tile-record") ? target : target.firstElementChild);
+// Watch both the available column and the natural text width. Transforms do
+// not change either observation or move the next row when the font loads.
+const readingWidths = new WeakMap();
+const readingColumns = ".growth-pair .growth-tile, #heroGallery .tile-stats";
+const readingSizer = new ResizeObserver(entries => {
+  const columns = new Set();
+  for (const {target, contentRect, borderBoxSize} of entries) {
+    const column = target.matches(readingColumns);
+    // Respect the divider's inset and the italic number's trailing padding.
+    readingWidths.set(target, column ? contentRect.width : borderBoxSize?.[0]?.inlineSize ?? target.offsetWidth);
+    columns.add(column ? target : target.parentElement);
   }
-  for (const line of lines) {
-    const room = recordWidths.get(line.parentElement), width = recordWidths.get(line);
-    line.style.transform = room && width > room ? `scaleX(${room / width})` : "";
+  for (const column of columns) {
+    const room = readingWidths.get(column);
+    for (const line of column.children) {
+      const width = readingWidths.get(line);
+      line.style.transform = room && width > room ? `scaleX(${room / width})` : "";
+    }
   }
 });
-function observeHeroRecords() {
-  recordSizer.disconnect();
-  for (const line of document.querySelectorAll("#heroGallery .tile-record")) {
-    recordSizer.observe(line.parentElement);
-    recordSizer.observe(line);
+function observeReadings() {
+  readingSizer.disconnect();
+  for (const column of document.querySelectorAll(readingColumns)) {
+    readingSizer.observe(column);
+    for (const line of column.children) readingSizer.observe(line);
   }
 }
 let roles = JSON.parse($("heroRoles")?.textContent || "{}");
@@ -2074,7 +2080,7 @@ function activityView() {
     '<section class="panel half period-panel"><div class="cardhead"><h2>对局量与杯变</h2>' +
       seg("cadence", { day: "按日", week: "按周" }, cadence) + "</div>" +
       periodBars(buckets, cadence, activityPage) +
-        "<details><summary>周期数据明细</summary>" +
+        '<details><summary>周期数据明细</summary><p class="caption">对局按对战时间归属，快照按采集时间归属。跨日采集时，两列可能不同。</p>' +
         table(
           ["周期起点", "场数", "对局净杯", "快照差额"],
           buckets.map((v) => [
@@ -3593,7 +3599,7 @@ function render(quiet = false) {
     }
   }
   bindCharts();
-  observeHeroRecords();
+  observeReadings();
   trails.refresh();
   finishVisuals(quiet);
   scheduleHero();
@@ -3895,7 +3901,7 @@ document.addEventListener("input", (ev) => {
 function refreshGallery() {
   const rows = $("herorows");
   setMarkup(rows,heroRows());
-  observeHeroRecords();
+  observeReadings();
   cardSignatures.delete(rows.closest(".hero-collection"));
 }
 document.addEventListener("submit", (ev) => {

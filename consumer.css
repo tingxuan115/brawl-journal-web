@@ -286,6 +286,15 @@ body[data-phase="ready"] #message[data-network-error] #retry {color:var(--signal
   font-size: 12px;
   white-space: nowrap;
 }
+/* A cross-year range includes both years. Keep the score strip above the nav. */
+@media (max-width: 359px) {
+  [data-view=overview] .account,
+  [data-view=overview] #rangeCoverage {
+    font-size: 11px;
+    letter-spacing: -.02em;
+    font-variant-numeric: proportional-nums;
+  }
+}
 .account {
   font-size: 13px;
   font-weight: 550;
@@ -660,20 +669,26 @@ h2,
 }
 .growth-pair {
   grid-row: 2;
+  min-width: 0;
   margin: 0 6px var(--cover-inset) var(--cover-inset);
   display: flex;
-  flex-wrap: wrap;
   gap: 14px clamp(14px, 2.8vw, 40px);
   align-items: stretch;
 }
 .growth-tile {
-  flex: 1 0 max-content;
+  flex: 1 1 max-content;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   align-items: baseline;
   justify-items: start;
   min-width: 0;
   color: var(--text);
+}
+.growth-tile > * {
+  width: max-content;
+  white-space: nowrap;
+  transform-origin: left center;
 }
 .growth-tile .metric-title {
   gap: 6px;
@@ -2170,7 +2185,7 @@ body[data-phase="error"] footer,
 }
 @media (max-width: 600px) {
   .scoreboard {
-    grid-template-columns: fit-content(74%) minmax(0, 1fr);
+    grid-template-columns: fit-content(68%) minmax(0, 1fr);
   }
   .scoreboard .growth-pair { margin-inline-end: clamp(8px, calc(40vw - 142px), 14px); }
   .scoreboard .today-play { padding-inline-start: 10px; }
