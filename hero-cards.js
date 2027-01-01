@@ -1,5 +1,5 @@
-import {esc, icon, num, pct} from "./charts.js?v=f79bceec4320f287";
-import {roleNames} from "./combat.js?v=f79bceec4320f287";
+import {esc, icon, num, pct} from "./charts.js?v=00f668491f45c2e3";
+import {roleNames} from "./combat.js?v=00f668491f45c2e3";
 
 const fields = [
   ["kills","击杀"], ["deaths","阵亡"], ["damage_dealt","输出"],
@@ -54,9 +54,36 @@ export function heroCards(items) {
   </div>`;
 }
 
+// Distance in card pitches, translation in percent of card width, scale, opacity.
+// Both front cards track the scrollport 1:1 across the midpoint. Use the
+// existing scroll position directly, without attaching timelines to moving
+// cards or allocating and cancelling animations as they enter and leave.
+function coverStops(lane) {
+  const style=getComputedStyle(lane);
+  const tuck=parseFloat(style.getPropertyValue("--tuck"));
+  const second=parseFloat(style.getPropertyValue("--second"));
+  const step=second-tuck;
+  return [
+    [0,0,1,1], [.125,0,.981,1], [.25,0,.935,.99], [.5,0,.81,.97],
+    [.5625,0,.78,.95], [.625,.14*tuck,.75,.92], [1,tuck,.66,.78],
+    [2,second,.59,.48], [3,second+step,.53,.19], [4,second+2*step,.48,0],
+  ];
+}
+
+function positionCard({el,face},delta,stops) {
+  const d=Math.min(Math.abs(delta),4);
+  let k=1;
+  while (stops[k][0]<d) k++;
+  const a=stops[k-1], b=stops[k], t=(d-a[0])/(b[0]-a[0]);
+  const x=-Math.sign(delta)*(a[1]+t*(b[1]-a[1]));
+  const scale=a[2]+t*(b[2]-a[2]);
+  el.style.transform="translateX("+x.toFixed(3)+"%) scale("+scale.toFixed(4)+")";
+  face.style.opacity=(a[3]+t*(b[3]-a[3])).toFixed(3);
+}
+
 // Real overflow owns touch and trackpad scrolling. Only explicit navigation
 // requests a centre position. An arbitrary resting offset is a valid selection.
-export function mountHeroCards(root, {initial, offset=0, remember, reduced}) {
+export function mountHeroCards(root, {initial, offset=0, remember, save, reduced}) {
   const lane = root.querySelector(".hero-lane");
   if (!lane) return;
   const cards = [...lane.querySelector(".hero-gallery").children].map(el=>({
@@ -68,15 +95,28 @@ export function mountHeroCards(root, {initial, offset=0, remember, reduced}) {
   const events = new AbortController();
   const on = (el,type,fn,opts={}) => el.addEventListener(type,fn,{...opts,signal:events.signal});
   const clamp = i => Math.max(0, Math.min(max,i));
-  const native = CSS.supports("animation-timeline: view(inline)") && CSS.supports("view-timeline-inset: 0px");
-  let pitch, index=-1, drag, requested, idle, suppressClick=false;
+  let pitch, stops, index=-1, drag, requested, idle, checkpoint, suppressClick=false;
   let position=clamp(cards.findIndex(c=>c.el.dataset.id===initial)+offset);
 
+  // Keep a bounded set of image sources, including during long flings and
+  // jumps to the ends. Hiding a card alone keeps its decoded portrait alive.
+  const portraits=new Set();
+  cards.forEach(({img},i)=>{if (img.hasAttribute("src")) portraits.add(i);});
   function warm(i) {
     const card=cards[i];
-    if (!card || card.img.hasAttribute("src")) return;
+    if (!card || portraits.has(i)) return;
+    portraits.add(i);
     card.img.src="./media/model-"+card.el.dataset.id+".webp";
-    card.img.decode?.().catch(()=>{}); // The shared image handler provides the fallback.
+  }
+  function trimPortraits(center) {
+    for (const i of portraits) {
+      if (Math.abs(i-center)<=5) continue;
+      const {img}=cards[i];
+      portraits.delete(i);
+      img.removeAttribute("src");
+      delete img.dataset.fallback;
+      img.hidden=false;
+    }
   }
 
   // Keep a small prepared window. The two front cards do not overlap when
@@ -90,10 +130,14 @@ export function mountHeroCards(root, {initial, offset=0, remember, reduced}) {
       previous.tabIndex=-1;
       previous.classList.remove("in-view");
       for (let i=clamp(old-4);i<=clamp(old+4);i++) {
-        if (Math.abs(i-next)>4) cards[i].el.classList.remove("on-stage");
+        if (Math.abs(i-next)<=4) continue;
+        const {el,face}=cards[i];
+        el.classList.remove("on-stage");
+        el.style.transform=el.style.zIndex=face.style.opacity="";
       }
     }
     index=next;
+    trimPortraits(index);
     warm(index);
     for (let i=clamp(index-4);i<=clamp(index+4);i++) {
       warm(i);
@@ -119,13 +163,8 @@ export function mountHeroCards(root, {initial, offset=0, remember, reduced}) {
     if (Math.abs(position*pitch-x)>.5) position=clamp(x/pitch);
     select(Math.round(position));
     remember(cards[index].el.dataset.id,position-index);
-    if (native) return;
-    // Older engines scrub the same paused CSS keyframes. The track itself
-    // always moves with the browser, independently of this decoration.
     for (let i=clamp(index-4);i<=clamp(index+4);i++) {
-      const delay=-Math.min(1,Math.max(0,.5+(position-i)/8))+"s";
-      cards[i].el.style.animationDelay=delay;
-      cards[i].face.style.animationDelay=delay;
+      positionCard(cards[i],i-position,stops);
     }
   }
 
@@ -133,10 +172,15 @@ export function mountHeroCards(root, {initial, offset=0, remember, reduced}) {
     clearTimeout(idle);
     requested=null;
     notice.textContent=cards[index].name+"，第 "+(index+1)+" 位，共 "+cards.length+" 位";
+    // Save only at rest. Some engines fire scrollend for each mouse move.
+    clearTimeout(checkpoint);
+    checkpoint=setTimeout(save,300);
   }
   function measure() {
     const nextPitch=max ? (lane.scrollWidth-lane.clientWidth)/max : 1;
-    if (!nextPitch || nextPitch===pitch) return;
+    if (!nextPitch) return;
+    stops=coverStops(lane);
+    if (nextPitch===pitch) return sync();
     pitch=nextPitch;
     lane.scrollLeft=Math.round(position*pitch);
     sync();
@@ -144,7 +188,6 @@ export function mountHeroCards(root, {initial, offset=0, remember, reduced}) {
   function move(i) {
     const to=clamp(i);
     requested=to;
-    warm(to);
     lane.scrollTo({left:Math.round(to*pitch),behavior:reduced.matches || Math.abs(to-index)>4 ? "instant" : "smooth"});
   }
 
@@ -152,6 +195,7 @@ export function mountHeroCards(root, {initial, offset=0, remember, reduced}) {
   resize.observe(lane);
   measure();
   on(lane,"scroll",()=>{
+    clearTimeout(checkpoint);
     sync();
     if (!("onscrollend" in lane)) {
       clearTimeout(idle);
@@ -211,6 +255,7 @@ export function mountHeroCards(root, {initial, offset=0, remember, reduced}) {
     events.abort();
     resize.disconnect();
     clearTimeout(idle);
+    clearTimeout(checkpoint);
     lane.classList.remove("dragging");
   };
 }

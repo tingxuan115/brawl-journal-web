@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=f79bceec4320f287") format("woff2");
+  src:url("./media/barlow-800.woff2?v=00f668491f45c2e3") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=f79bceec4320f287") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=00f668491f45c2e3") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -985,7 +985,7 @@ body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap
 .hero-stack {position:relative;isolation:isolate;container-type:inline-size}
 .hero-lane {
   --card-width:min(63cqi,clamp(187px,calc((100svh - 384px - env(safe-area-inset-bottom,0px)) * .71),298px));
-  --tuck:33%;--second:96%;--third:159%;--fourth:222%;
+  --tuck:33%;--second:96%;
   overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:none;
   overscroll-behavior-x:none;overflow-anchor:none;isolation:isolate;
   user-select:none;-webkit-user-select:none;
@@ -1010,50 +1010,12 @@ body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap
 }
 .deck-item+.deck-item {margin-inline-start:calc(-.15 * var(--card-width))}
 /* Reuse the rasterized cover while scaling, only in the prepared window. */
-.deck-item.on-stage {visibility:visible;will-change:transform;animation:deck-position 1s linear both paused}
-.deck-item.on-stage .deck-card {animation:deck-shade 1s linear both paused}
-@supports (animation-timeline:view(inline)) and (view-timeline-inset:0px) {
-  /* Eight pitches, each 85% of a card. The timeline includes the subject
-     itself, so half of the remaining track is (8 × .85 - 1) / 2 = 2.9. */
-  .deck-item.on-stage {view-timeline:--hero inline;view-timeline-inset:calc(50% - 2.9 * var(--card-width))}
-  .deck-item.on-stage,.deck-item.on-stage .deck-card {
-    animation-duration:auto;animation-play-state:running;animation-timeline:--hero;
-  }
-}
-@keyframes deck-position {
-  0%      {transform:translateX(calc(-1 * var(--fourth))) scale(.48)}
-  12.5%   {transform:translateX(calc(-1 * var(--third))) scale(.53)}
-  25%     {transform:translateX(calc(-1 * var(--second))) scale(.59)}
-  37.5%   {transform:translateX(calc(-1 * var(--tuck))) scale(.66)}
-  42.1875%{transform:translateX(calc(-.14 * var(--tuck))) scale(.75)}
-  42.96875% {transform:translateX(0) scale(.78)}
-  43.75%  {transform:translateX(0) scale(.81)}
-  46.875% {transform:translateX(0) scale(.935)}
-  48.4375%{transform:translateX(0) scale(.981)}
-  50%     {transform:translateX(0) scale(1)}
-  51.5625%{transform:translateX(0) scale(.981)}
-  53.125% {transform:translateX(0) scale(.935)}
-  56.25%  {transform:translateX(0) scale(.81)}
-  57.03125% {transform:translateX(0) scale(.78)}
-  57.8125%{transform:translateX(calc(.14 * var(--tuck))) scale(.75)}
-  62.5%   {transform:translateX(var(--tuck)) scale(.66)}
-  75%     {transform:translateX(var(--second)) scale(.59)}
-  87.5%   {transform:translateX(var(--third)) scale(.53)}
-  100%    {transform:translateX(var(--fourth)) scale(.48)}
-}
-@keyframes deck-shade {
-  0%,100% {opacity:0}
-  12.5%,87.5% {opacity:.19}
-  25%,75% {opacity:.48}
-  37.5%,62.5% {opacity:.78}
-  43.75%,56.25% {opacity:.97}
-  48%,52% {opacity:1}
-}
+.deck-item.on-stage {visibility:visible;will-change:transform}
 @container (min-width:520px) {
-  .hero-lane {--tuck:22%;--second:75%;--third:128%;--fourth:181%}
+  .hero-lane {--tuck:22%;--second:75%}
 }
 @container (min-width:880px) {
-  .hero-lane {--tuck:15%;--second:57%;--third:99%;--fourth:141%}
+  .hero-lane {--tuck:15%;--second:57%}
 }
 .deck-item:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 .hero-lane.dragging,.hero-lane.dragging .deck-item {cursor:grabbing}
@@ -1082,7 +1044,7 @@ body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap
 }
 .deck-poster img {
   position:absolute;left:-4%;width:108%;height:131%;top:3%;object-fit:contain;object-position:center top;
-  filter:drop-shadow(0 5px 1px #1617122e);pointer-events:none;
+  pointer-events:none;
 }
 .deck-poster img[data-shape="wide"] {height:102%;top:9%;width:107%;left:-3.5%}
 .deck-poster img[data-shape="tall"] {height:146%}
