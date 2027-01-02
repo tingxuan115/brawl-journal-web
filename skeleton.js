@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=b237b591fd697492";
+import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=c7bbd2ce970a1c22";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -195,6 +195,7 @@ export function matchSkeleton(match) {
 
 const layouts = {overview, analysis, trends, state, heroes, maps, matchups, team, battles, profile};
 const byId = id => document.getElementById(id);
+const currentRoute = () => cleanRoute(Object.fromEntries(new URLSearchParams(location.search)));
 const hasContext = q => (q.queue && q.queue !== "all") ||
   ["mode","map","power","enemies","allies","lineup","favorite","noted","result","team_case","eligible"].some(key=>q[key]);
 
@@ -214,9 +215,11 @@ export function showSkeleton(q) {
   document.body.dataset.phase = "loading";
   content.setAttribute("aria-busy","true");
   byId("switchStatus").textContent = "正在加载" + pageTitle(q);
-  // Leave the first paint intact when the app takes over this exact URL.
-  if (lastPath === location.search && content.firstElementChild?.classList.contains("sk-layout")) return;
-  lastPath = location.search;
+  // The app can remove obsolete query parameters during startup without
+  // changing the layout already on screen.
+  const path = href(currentRoute());
+  if (lastPath === path && content.firstElementChild?.classList.contains("sk-layout")) return;
+  lastPath = path;
   byId("filters").innerHTML = loadingFilters(q);
   const grid = document.createElement("div");
   grid.className = "grid sk-layout";
@@ -229,7 +232,7 @@ export function showSkeleton(q) {
 }
 
 function firstPaint() {
-  const q = cleanRoute(Object.fromEntries(new URLSearchParams(location.search)));
+  const q = currentRoute();
   const tab = section(q.view);
   const detail = tab !== q.view || Boolean(q.session);
   try {
@@ -244,10 +247,11 @@ function firstPaint() {
     const view = new URL(item.href).searchParams.get("view");
     item.href = href({view, tz:journalZone});
     if (item.closest("nav") && view === tab) item.setAttribute("aria-current","page");
+    else item.removeAttribute("aria-current");
   }
+  const back = byId("backSection");
+  back.hidden = !detail;
   if (detail) {
-    const back = byId("backSection");
-    back.hidden = false;
     back.href = href({view:tab,tz:journalZone});
     back.textContent = "‹ " + pages[tab];
   }
@@ -255,8 +259,37 @@ function firstPaint() {
   if (q.view === "overview") byId("account").textContent = beijingDateLabel.format(new Date());
   byId("rangeCoverage").hidden = !showPeriodRange(q);
   if (showPeriodRange(q)) byId("rangeCoverage").textContent = periodLabel(q.period);
-  if (q.view === "trends") byId("subnav").innerHTML = controls(3,"100%");
+  byId("subnav").innerHTML = q.view === "trends" ? controls(3,"100%") : "";
   showSkeleton(q);
 }
 
-if (typeof document !== "undefined" && document.body.dataset.phase === "loading") firstPaint();
+// The header is usable before the rest of the application has downloaded.
+// Route those taps in this document too, including Back during startup.
+let navigate;
+function followLink(event) {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
+      event.shiftKey || event.altKey) return;
+  const link = event.target.closest?.("a[data-go]");
+  if (!link || link.target || link.hasAttribute("download") ||
+      link.origin !== location.origin || link.pathname !== location.pathname) return;
+  event.preventDefault();
+  if (navigate) return navigate(link.href, link.dataset.tab, link.id === "backSection");
+  if (link.search !== location.search) {
+    history.pushState({}, "", link.search);
+    firstPaint();
+  }
+  window.scrollTo(0, 0);
+}
+
+export function bindNavigation(handler) {
+  navigate = handler;
+  window.removeEventListener("popstate", firstPaint);
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("click", followLink);
+  if (document.body.dataset.phase === "loading") {
+    window.addEventListener("popstate", firstPaint);
+    firstPaint();
+  }
+}

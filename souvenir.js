@@ -1,6 +1,6 @@
-import {esc as e, num, pct, signed, icon} from "./charts.js?v=b237b591fd697492";
-import { mapLabel } from "./map-names.js?v=b237b591fd697492";
-import { longestRun } from "./replay.js?v=b237b591fd697492";
+import {esc as e, num, pct, signed, icon} from "./charts.js?v=c7bbd2ce970a1c22";
+import { mapLabel } from "./map-names.js?v=c7bbd2ce970a1c22";
+import { longestRun } from "./replay.js?v=c7bbd2ce970a1c22";
 
 const label = {victory:"胜利",defeat:"失败",draw:"平局"};
 const cap = (x,n=24) => Array.from(String(x || "")).slice(0,n).join("");

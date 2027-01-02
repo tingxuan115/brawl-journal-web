@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, installReview, battleBoard, bindBoard } from "./replay.js?v=b237b591fd697492";
-import { shareDialog, shareModel } from "./souvenir.js?v=b237b591fd697492";
-import { teamPage, matchRanking, caseName } from "./team.js?v=b237b591fd697492";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=b237b591fd697492";
-import { dailyCard, lineupRanks, recentTopics, updateStamp, collectionWarning } from "./daily.js?v=b237b591fd697492";
-import { mapLabel, mapImage } from "./map-names.js?v=b237b591fd697492";
-import { requestData, deviceNotes, isStale } from "./transport.js?v=b237b591fd697492";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=b237b591fd697492";
+import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, installReview, battleBoard, bindBoard } from "./replay.js?v=c7bbd2ce970a1c22";
+import { shareDialog, shareModel } from "./souvenir.js?v=c7bbd2ce970a1c22";
+import { teamPage, matchRanking, caseName } from "./team.js?v=c7bbd2ce970a1c22";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=c7bbd2ce970a1c22";
+import { dailyCard, lineupRanks, recentTopics, updateStamp, collectionWarning } from "./daily.js?v=c7bbd2ce970a1c22";
+import { mapLabel, mapImage } from "./map-names.js?v=c7bbd2ce970a1c22";
+import { requestData, deviceNotes, isStale } from "./transport.js?v=c7bbd2ce970a1c22";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=c7bbd2ce970a1c22";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,9 +13,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=b237b591fd697492";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=b237b591fd697492";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=b237b591fd697492";
+} from "./combat.js?v=c7bbd2ce970a1c22";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=c7bbd2ce970a1c22";
+import { bindNavigation, showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=c7bbd2ce970a1c22";
 import {
   pages as views,
   journalZone,
@@ -29,7 +29,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=b237b591fd697492";
+} from "./routes.js?v=c7bbd2ce970a1c22";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -39,17 +39,21 @@ const tabs = [
   ["profile", "我的", "person"],
 ];
 const mainRoutes = new Map();
+// Tab resumes are local to this document. A link to a specific match or
+// report must always open the URL it names, independent of these bookmarks.
+const tabPages = new Map();
 const position = new Map();
-// Short-lived returns to the exact same query should not flash the boot screen.
-// These entries are in memory only, and expire before the next regular poll.
+// Keep six exact queries in memory. An older edition can serve as a preview,
+// never as the final answer after a newer edition has arrived.
 const recentQueries = new Map();
-let dataRevision = "";
+let dataRevision = "", dataTag;
 function rememberQuery(key, data) {
   const revision = JSON.stringify([data.tag, data.published, data.status.battle_at, data.status.profile_at]);
-  if (revision !== dataRevision) recentQueries.clear();
+  if (data.tag !== dataTag) recentQueries.clear();
+  dataTag = data.tag;
   dataRevision = revision;
   recentQueries.delete(key);
-  recentQueries.set(key, {data, time:Date.now()});
+  recentQueries.set(key, {data, revision, time:Date.now(), day:beijingDay.format(new Date())});
   if (recentQueries.size > 6) recentQueries.delete(recentQueries.keys().next().value);
 }
 function positionKey(search) {
@@ -94,7 +98,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=b237b591fd697492")
+  fetch("./media/catalog.json?v=c7bbd2ce970a1c22")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -503,8 +507,9 @@ function topLink(v) {
     href({ view: v, period: v === "profile" ? undefined : "all", tz: journalZone })
   );
 }
-function navigate(target) {
-  const search = new URL(target, location.href).search;
+function navigate(target, tab, back = false) {
+  const resume = tab && tab !== group() ? tabPages.get(tab) : null;
+  const search = resume?.search || new URL(target, location.href).search;
   if ($("drawer").open) $("drawer").close();
   if (positionKey(search) === positionKey(location.search)) {
     if (document.body.dataset.phase === "error") load(false, true);
@@ -514,11 +519,10 @@ function navigate(target) {
   const different = screenKey(search) !== screenKey(location.search);
   saveGallery();
   rememberDirectory();
-  rememberJournal();
-  position.set(positionKey(location.search), scrollY);
-  history.pushState({}, "", search);
-  load();
-  if (different) window.scrollTo(0, 0);
+  rememberPage();
+  const place = resume || (back && position.get(positionKey(search)));
+  history.pushState(place?.state || {}, "", search);
+  load(false, false, place || (different ? {y:0} : undefined));
 }
 function go(update) {
   const changes = { page: "", ...update };
@@ -543,12 +547,7 @@ function link(text, params, cls = "textbtn") {
     "</a>"
   );
 }
-document.addEventListener("click", (ev) => {
-  const a = ev.target.closest("a[data-go]");
-  if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
-  ev.preventDefault();
-  navigate(a.href);
-});
+bindNavigation(navigate);
 function date(t, short = false) {
   if (!t) return "—";
   return new Intl.DateTimeFormat("zh-CN", {
@@ -1516,10 +1515,13 @@ function comparisonTable(rows, keys) {
 let directory = {term:"", limits:{}};
 let matrixTerm = "";
 const hasDirectory = () => view === "maps" || view === "matchups";
+function directoryState() {
+  return {...directory, view, mapSort, matchupSort, matrixTerm, heatType};
+}
 function rememberDirectory() {
   if (!hasDirectory() || paintedRoute !== location.search) return;
   try {
-    history.replaceState({...history.state,directory:{...directory, view, mapSort, matchupSort, matrixTerm, heatType}}, "");
+    history.replaceState({...history.state,directory:directoryState()}, "");
   } catch (err) {
     if (err.name !== "SecurityError") throw err;
   }
@@ -1591,11 +1593,14 @@ function updateDirectory(key) {
 }
 
 let unmountDeck, deckKey, deckHero, deckOffset=0;
+function galleryState() {
+  return {heroRole,heroSearch,sortHero,roleSort,deckHero,deckOffset};
+}
 function saveGallery() {
   // Keep the resting position on this history entry only. The browser can
   // recreate the document both on Back and when it reloads a discarded tab.
   if (!isHeroGallery(q) || paintedRoute!==location.search) return;
-  const gallery={heroRole,heroSearch,sortHero,roleSort,deckHero,deckOffset};
+  const gallery=galleryState();
   try {
     history.replaceState({...history.state,gallery}, "");
   } catch (error) {
@@ -3057,31 +3062,52 @@ function formEnd(removable) {
     '<span id="formerr" role="status"></span></div><small class="draft-status" role="status"></small></form>'
   );
 }
+// Delay only the placeholder, never the request or the finished screen.
+// Old controls must not be actionable under the new URL or match selection.
+function deferPlaceholder(container, signal, show) {
+  container.inert = true;
+  const timer = setTimeout(() => {
+    release();
+    show();
+  }, 120);
+  function release() {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", release);
+    container.inert = false;
+  }
+  signal.addEventListener("abort", release, {once:true});
+  return release;
+}
 function detail(id, options = {}) {
   const matches = reviewSequence(options.source, id);
   const show = (stamp, direction) => {
     const match = matches.find(m => m.played_at === stamp);
     trails.select(stamp);
-    const panel = $("dialog-content");
     ++detailId;
-    panel.innerHTML = matchSkeleton(match);
-    panel.scrollTop = 0;
-    loadReview(stamp, {...options, write:options.write && !direction}, direction, () => show(stamp, direction));
+    loadReview(stamp, {...options, write:options.write && !direction}, direction, () => show(stamp, direction), match);
   };
   modal("单场复盘", "");
   disposeReview = installReview($("drawer"), matches, id, replayUI, show);
   show(id, 0);
 }
 
-async function loadReview(id, options, direction, retry) {
+async function loadReview(id, options, direction, retry, match) {
   const serial = detailId;
   detailRequest?.abort();
   detailRequest = new AbortController();
+  const panel = $("dialog-content");
+  const placeholder = () => {
+    panel.innerHTML = matchSkeleton(match);
+    panel.scrollTop = 0;
+  };
+  const release = direction && panel.querySelector(".arena-sheet")
+    ? deferPlaceholder(panel, detailRequest.signal, placeholder) : placeholder();
   try {
     const res = await requestData("/api/battle?" + new URLSearchParams({ id }), {signal:detailRequest.signal});
     if (!res.ok) throw Error("读取对局失败");
     const b = await res.json();
     if (serial !== detailId || !$("drawer").open) return;
+    release?.();
     const raw = b.raw?.battle || {};
     const n = b.note || {};
     const sides = Array.isArray(raw.teams) && raw.teams.length ? raw.teams : [raw.players];
@@ -3140,7 +3166,6 @@ async function loadReview(id, options, direction, retry) {
     const index = comparisons.findIndex(g => g.matches.some(m => m.played_at === id));
     const back = options.back || (index < 0 ? null : () =>
       openComparison(comparisons, replayUI, index, {[b.result]:id}));
-    const panel = $("dialog-content");
     panel.innerHTML =
       '<div class="arena-sheet" data-id="' + e(id) + '">' + board + '</div>' +
       (b.archive_only ? '<p class="archive-notice">仅存档 · 首份账号快照前的对局，不计入统计</p>' : "") +
@@ -3241,6 +3266,7 @@ async function loadReview(id, options, direction, retry) {
     }
   } catch (err) {
     if (serial === detailId && $("drawer").open) {
+      release?.();
       $("dialog-content").innerHTML = '<p class="caption">暂时无法读取这局战绩。</p><button class="btn" id="retryMatch">重试</button>';
       $("retryMatch").onclick = retry;
     }
@@ -3315,6 +3341,8 @@ function bindCharts() {
       };
     chartInputs.set(node, {
       signature: JSON.stringify(cfg),
+      selection: () => rate && action && selected && selected !== cfg.series.at(-1)
+        ? {query:paintedRoute, chart:node.dataset.chart, since:selected.start, until:selected.t} : null,
       restore: () => { if (!cfg.compact && selected !== cfg.series.at(-1)) inspect(selected); }
     });
     chartObservers.set(
@@ -3430,21 +3458,25 @@ function showRange(dates) {
   }
   setText(range, periodName() + (coverage ? " · " + coverage : ""));
 }
-function shellChrome() {
-  const tab = group(),
-    child = tab !== view || (view === "battles" && q.session);
-  const depth = child ? "detail" : "root";
-  if (document.body.dataset.view !== view) document.body.dataset.view = view;
-  if (document.body.dataset.depth !== depth) document.body.dataset.depth = depth;
-  const title = pageTitle(q);
-  setText($("title"),title);
-  if (document.title !== title + " · Brawl Journal") document.title = title + " · Brawl Journal";
+function updateTabs(tab) {
+  // A quick page response can arrive halfway through the highlight motion.
+  // Preserve the live links and their animation state across that handoff.
+  const links = $("nav").querySelectorAll("a[data-tab]");
+  if (links.length === tabs.length) {
+    for (const a of links) {
+      const key = a.dataset.tab, href = topLink(key);
+      if (a.getAttribute("href") !== href) a.setAttribute("href",href);
+      if (tab !== key) a.removeAttribute("aria-current");
+      else if (!a.hasAttribute("aria-current")) a.setAttribute("aria-current","page");
+    }
+    return;
+  }
   setMarkup(
     $("nav"),
     tabs
       .map(
         ([v, label, key]) =>
-          '<a data-go href="' +
+          '<a data-go data-tab="' + v + '" href="' +
           e(topLink(v)) +
           '" ' +
           (tab === v ? 'aria-current="page"' : "") +
@@ -3456,6 +3488,17 @@ function shellChrome() {
       )
       .join(""),
   );
+}
+function shellChrome() {
+  const tab = group(),
+    child = tab !== view || (view === "battles" && q.session);
+  const depth = child ? "detail" : "root";
+  if (document.body.dataset.view !== view) document.body.dataset.view = view;
+  if (document.body.dataset.depth !== depth) document.body.dataset.depth = depth;
+  const title = pageTitle(q);
+  setText($("title"),title);
+  if (document.title !== title + " · Brawl Journal") document.title = title + " · Brawl Journal";
+  updateTabs(tab);
   setHidden($("account"),view !== "overview");
   if (view === "overview")
     setText($("account"),beijingDateLabel.format(new Date()));
@@ -3468,6 +3511,10 @@ function shellChrome() {
   }
   setMarkup($("subnav"), view === "trends" ? trendSwitch() : "");
 }
+// Keep only these two small summaries. Never retain a log, roster or detail
+// screen. An inactive grid is detached, with no duplicate IDs in the document.
+const summaryGrids = new Map();
+const isSummary = () => view === "overview" || view === "analysis";
 let renderedDay, displayedCups;
 function finishVisuals(quiet) {
   document.querySelectorAll(".scoreboard-hero,.daily-art img").forEach(frameHero);
@@ -3554,17 +3601,16 @@ function render(quiet = false) {
     battles,
     profile: profileView,
   }[view]();
-  const next = document.createElement("div");
-  next.className = "grid";
+  // An inert template avoids fetching images for cards we are about to reuse.
+  const next = document.createElement("template");
   next.innerHTML = html;
-  let grid = $("content").firstElementChild;
-  if (!quiet || !grid?.classList.contains("grid")) {
-    grid = document.createElement("div");
-    grid.className = "grid";
-    $("content").replaceChildren(grid);
-  }
+  const content = $("content"), current = content.firstElementChild;
+  const retained = summaryGrids.get(view);
+  const reuse = retained || (quiet && current?.matches(".grid:not(.sk-layout)") ? current : null);
+  const grid = reuse || document.createElement("div");
+  if (!reuse) grid.className = "grid";
   const old = [...grid.children],
-    fresh = [...next.children];
+    fresh = [...next.content.children];
   fresh.forEach((card, i) => {
     // Include off-screen data too. The first visible heatmap cells alone
     // cannot detect updates to a hero lower in the table.
@@ -3576,17 +3622,25 @@ function render(quiet = false) {
           (n) => charts[+n.dataset.chart],
         ),
       );
-    if (quiet && old[i] && cardSignatures.get(old[i]) === signature) return;
+    if (old[i] && cardSignatures.get(old[i]) === signature) return;
     cardSignatures.set(card, signature);
-    if (old[i] && quiet) {
+    if (old[i]) {
       reconcile(old[i], card);
-      if (old[i].isConnected) cardSignatures.set(old[i], signature);
-    } else if (old[i]) old[i].replaceWith(card);
-    else grid.append(card);
+      if (old[i].parentNode === grid) cardSignatures.set(old[i], signature);
+    } else grid.append(card);
   });
   old.slice(fresh.length).forEach((el) => el.remove());
+  if (isSummary()) summaryGrids.set(view, grid);
+  if (grid !== current) {
+    // CSS animations restart when a detached element is inserted again.
+    if (retained) {
+      grid.querySelectorAll(".plot-entrance").forEach(el => el.classList.remove("plot-entrance"));
+      grid.querySelectorAll(".trail-track.appear").forEach(el => el.classList.remove("appear"));
+    }
+    content.replaceChildren(grid);
+  }
   for (const [node, dispose] of chartObservers) {
-    if (!node.isConnected) {
+    if (!node.isConnected && ![...summaryGrids.values()].some(saved => saved.contains(node))) {
       dispose();
       chartObservers.delete(node);
     }
@@ -3597,7 +3651,9 @@ function render(quiet = false) {
   syncDeck();
   observeReadings();
   trails.refresh();
-  finishVisuals(quiet);
+  // Even the first visit to Overview from Analysis already has its data.
+  // Drawing the line from zero here looks like another loading cycle.
+  finishVisuals(quiet || Boolean(retained) || (isSummary() && current?.matches(".grid:not(.sk-layout)")));
   scheduleHero();
   scheduleTopics();
 }
@@ -3687,23 +3743,56 @@ function restoreJournal() {
   for (const group of $("content").querySelectorAll("article[data-session]"))
     if (state.has(group.dataset.session)) group.querySelector("details").open = state.get(group.dataset.session);
 }
+const journalRows = () => $("content").querySelectorAll(".log-match[data-id],article[data-session] > details > summary");
+const journalRowKey = n => n.dataset.id ? "game/"+n.dataset.id : "group/"+n.closest("article").dataset.session;
 function journalAnchor() {
   if (view !== "battles" || !scrollY) return null;
-  const nodes = () => $("content").querySelectorAll(".log-match[data-id],article[data-session] > details > summary");
-  const key = n => n.dataset.id ? "game/"+n.dataset.id : "group/"+n.closest("article").dataset.session;
-  const visible = [...nodes()].find(n => {
+  const header = document.querySelector("header");
+  const top = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+  const visible = [...journalRows()].find(n => {
     const r = n.getBoundingClientRect();
-    return r.height && r.bottom > 0 && r.top < innerHeight;
+    return r.height && r.bottom > top && r.top < innerHeight;
   });
-  if (!visible) return null;
-  const anchor = key(visible), top = visible.getBoundingClientRect().top;
-  return () => {
-    const current = [...nodes()].find(n => key(n) === anchor);
-    if (current?.offsetHeight) window.scrollBy(0,current.getBoundingClientRect().top-top);
+  return visible && {key:journalRowKey(visible), top:visible.getBoundingClientRect().top};
+}
+function restoreJournalAnchor(anchor) {
+  if (!anchor || view !== "battles") return;
+  const current = [...journalRows()].find(n => journalRowKey(n) === anchor.key);
+  if (current?.offsetHeight) window.scrollBy(0,current.getBoundingClientRect().top-anchor.top);
+}
+function rememberPage() {
+  if (!D || document.body.dataset.phase !== "ready" || $("filters").dataset.pending) return;
+  rememberJournal();
+  const state = {};
+  if (isHeroGallery(q)) state.gallery = galleryState();
+  if (hasDirectory()) state.directory = directoryState();
+  for (const node of $("content").querySelectorAll("[data-chart]")) {
+    const point = chartInputs.get(node)?.selection();
+    if (point) state.trendPoint = point;
+  }
+  const place = {
+    search:paintedRoute, state, y:scrollY, anchor:journalAnchor(),
+    panels:view === "battles" ? [] : [...$("content").querySelectorAll("details")].map(el=>el.open),
+    scrolls:[...$("content").querySelectorAll(".scroll")].map(el=>[el.scrollLeft, el.scrollTop])
   };
+  tabPages.set(group(), place);
+  const key = positionKey(paintedRoute);
+  position.delete(key);
+  position.set(key, place);
+  if (position.size > 32) position.delete(position.keys().next().value);
+}
+function restorePage(place) {
+  if (place?.panels?.length) $("content").querySelectorAll("details").forEach((el,i)=>{
+    if (i < place.panels.length) el.open = place.panels[i];
+  });
+  if (place?.scrolls?.length) $("content").querySelectorAll(".scroll").forEach((el,i)=>{
+    if (place.scrolls[i]) el.scrollTo(...place.scrolls[i]);
+  });
+  window.scrollTo(0, place?.y || 0);
+  restoreJournalAnchor(place?.anchor);
 }
 let lastRead = 0;
-async function load(background = false, retry = false) {
+async function load(background = false, retry = false, destination) {
   if (background && ($("content").getAttribute("aria-busy") === "true" || (!retry && readingBusy()))) return;
   read();
   if (hasDirectory() && paintedRoute !== location.search) {
@@ -3723,12 +3812,14 @@ async function load(background = false, retry = false) {
   request?.abort();
   request = new AbortController();
   const sameScreen = Boolean(D) && screenKey(paintedRoute) === screenKey(route);
+  const place = destination || position.get(positionKey(route));
   const query = journalQuery();
-  const previous = recentQueries.get(query);
-  const cached = previous && Date.now() - previous.time < 55000 &&
-    !$("message").dataset.networkError && renderedDay === beijingDay.format(new Date());
+  const prior = recentQueries.get(query);
+  const previous = prior?.day === beijingDay.format(new Date()) && Date.now()-prior.time < 1800000 ? prior : null;
+  const cached = previous && previous.revision === dataRevision && Date.now()-previous.time < 55000 &&
+    !$("message").dataset.networkError;
   const inPlace = D && query === loadedQuery;
-  if (!background && !retry && (paintedRoute !== route || $("filters").dataset.pending) && (inPlace || cached)) {
+  if (!background && !retry && (!D || paintedRoute !== route || $("filters").dataset.pending) && (inPlace || cached)) {
     const pending = $("filters").dataset.pending;
     failedTarget = "";
     delete $("filters").dataset.pending;
@@ -3744,12 +3835,15 @@ async function load(background = false, retry = false) {
     if (sameScreen && (view !== "team" || !inPlace || pending)) updateFilters();
     render(sameScreen);
     if ($("content").getAttribute("aria-busy") === "true") $("content").setAttribute("aria-busy","false");
-    if (!sameScreen) window.scrollTo(0, position.get(positionKey(route)) || 0);
+    if (!sameScreen) restorePage(place);
+    // Navigation superseded the previous reader. If a poll is due, attach
+    // to the transport's shared refresh without clearing the visible grid.
+    if (isSummary() && inPlace && !cached) refreshVisible();
     return;
   }
   const switching =
     sameScreen && positionKey(route) !== positionKey(paintedRoute);
-  let preview = false;
+  let preview = false, release;
   if (!background) {
     failedTarget = "";
     if (sameScreen) {
@@ -3762,29 +3856,38 @@ async function load(background = false, retry = false) {
         $("switchStatus").textContent = "正在更新筛选结果";
       }
     } else {
-      shellChrome();
       loadedQuery = "";
-      $("message").hidden = true;
-      const saved = readSummary();
+      const saved = previous || readSummary();
       if (saved) {
-        $("filters").replaceChildren();
+        shellChrome();
         preview = true;
         document.body.dataset.phase = "ready";
         D = saved.data;
         paintedRoute = route;
         render();
+        restorePage(place);
       } else {
         D = null;
-        showRange();
-        $("overviewUpdated").hidden = true;
-        showSkeleton(q);
+        const placeholder = () => {
+          shellChrome();
+          $("message").hidden = true;
+          showRange();
+          $("overviewUpdated").hidden = true;
+          showSkeleton(q);
+          window.scrollTo(0, 0);
+        };
+        if ($("content").firstElementChild?.matches(".grid:not(.sk-layout)")) {
+          updateTabs(group());
+          setText($("switchStatus"), "正在加载" + pageTitle(q));
+          release = deferPlaceholder(document.querySelector("main"), request.signal, placeholder);
+        } else placeholder();
       }
     }
     $("content").setAttribute("aria-busy", "true");
   }
   try {
     const res = await requestData("/api/journal?" + query, {
-      signal: request.signal, background, retry,
+      signal: request.signal, background: background || preview, retry,
     });
     if (!res.ok) throw Error("暂时无法加载战绩。");
     const val = await res.json();
@@ -3807,10 +3910,13 @@ async function load(background = false, retry = false) {
       health: { gaps: val.health.gaps },
     });
     if (background && !retry && readingBusy()) return;
+    if (release) {
+      release();
+      shellChrome();
+    }
     lastRead = Date.now();
     if (view === "overview") saveSummary(val);
-    const changed =
-      route !== paintedRoute || document.body.dataset.phase !== "ready";
+    const changed = !D || route !== paintedRoute || document.body.dataset.phase !== "ready";
     if (document.body.dataset.phase !== "ready") document.body.dataset.phase = "ready";
     D = val;
     loadedQuery = query;
@@ -3830,19 +3936,24 @@ async function load(background = false, retry = false) {
     contentSignature = sign;
     paintedRoute = route;
     render(sameScreen || preview || (background && !changed));
-    restore?.();
+    restoreJournalAnchor(restore);
     // Animate the new page only. Keep the persistent hit area stationary
     // when returning from a dialog and switching tabs in quick succession.
-    if (changed && !sameScreen && !preview && !systemMotion.matches)
+    if (changed && !sameScreen && !preview && !release && !isSummary() && !systemMotion.matches)
       $("content").firstElementChild?.animate(
         [{ opacity: 0.65 }, { opacity: 1 }],
         { duration: 160, easing: "ease-out" },
       );
-    if (changed && !sameScreen)
-      window.scrollTo(0, position.get(positionKey(route)) || 0);
+    if (changed && !sameScreen) restorePage(place);
   } catch (err) {
     if (err.name !== "AbortError" || !request.signal.aborted) {
       if (serial !== requestId) return;
+      if (release) {
+        release();
+        shellChrome();
+        showRange();
+        window.scrollTo(0, 0);
+      }
       if (switching) {
         const cached = readSummary();
         if (cached) {
@@ -4083,7 +4194,7 @@ document.addEventListener("click", (ev) => {
       filterSheet();
       break;
     case "profileShortcut":
-      go({ view: "profile" });
+      navigate(topLink("profile"), "profile");
       break;
     case "clearContext":
       go({
@@ -4150,9 +4261,8 @@ window.addEventListener("online", () => {
   if ($("message").dataset.networkError && !failedTarget && !$("drawer").open) load(true, true);
 });
 window.addEventListener("popstate", () => {
-  rememberJournal();
+  rememberPage();
   if ($("drawer").open) $("drawer").close();
-  position.set(positionKey(paintedRoute), scrollY);
   load();
 });
 load();
