@@ -106,16 +106,19 @@ function integerTick(required) {
 
 const activityDays = 7;
 // Work in calendar days so a DST change cannot shift a bucket.
-export function recentActivity(buckets, firstDay, endDay) {
+function calendarWindow(buckets, firstDay, endDay, count, missingGames) {
   if (!firstDay || !endDay) return [];
   const byDay = new Map(buckets.map(bucket => [bucket.day, bucket]));
   const end = Date.parse(endDay + "T00:00:00Z");
   const days = [];
-  for (let offset = activityDays - 1; offset >= 0; offset--) {
+  for (let offset = count - 1; offset >= 0; offset--) {
     const day = new Date(end - offset * 86400000).toISOString().slice(0, 10);
-    if (day >= firstDay) days.push(byDay.get(day) || { day, games: 0, change: null });
+    if (day >= firstDay) days.push(byDay.get(day) || { day, games: missingGames, change: null });
   }
   return days;
+}
+export function recentActivity(buckets, firstDay, endDay) {
+  return calendarWindow(buckets, firstDay, endDay, activityDays, 0);
 }
 
 function bucketLabel(b, cadence) {
@@ -201,6 +204,148 @@ export function periodBars(buckets, cadence, page = 0) {
     '<div class="period-groups" role="group" aria-label="按'+(cadence==="week"?"周":"日")+'查看净杯与对局数">' +
     groups+'</div></div></div>';
 }
+// The compact view keeps the scale linear in calendar days. A missing row
+// is a break in the series, distinct from an observed day with zero games.
+export function dailyWindow(buckets, count) {
+  return calendarWindow(buckets, buckets[0]?.day, buckets.at(-1)?.day, count, null);
+}
+
+export const shortDay = day => day.slice(5).replace("-","/");
+function ceiling(value) {
+  const tick = integerTick(value / 8);
+  return Math.ceil(value / tick) * tick;
+}
+
+export function dailyHistory(days) {
+  if (!days.some(b=>b.games>0 || Number.isFinite(b.change)))
+    return '<p class="quiet-empty">当前范围暂无对局</p>';
+  const changes = days.map(b=>b.change).filter(Number.isFinite);
+  const high = ceiling(Math.max(0,...changes)), low = -ceiling(-Math.min(0,...changes));
+  const span = high-low || 1;
+  const zero = low ? high/span * 100 : 100;
+  const most = Math.max(1,ceiling(Math.max(...days.map(b=>b.games))));
+  const net = changes.length ? cupChange(changes.reduce((a,b)=>a+b,0)) : "—";
+  const total = days.reduce((n,b)=>n+(b.games ?? 0),0);
+  const n=days.length;
+  const sticks = days.map(({change:v})=>{
+    const kind = !Number.isFinite(v) ? "missing" : v===0 ? "zero" : v<0 ? "down" : "up";
+    const height = Number.isFinite(v) ? 100*Math.abs(v)/span : 0;
+    return `<span><i class="activity-bar ${kind}" style="height:${height}%"></i></span>`;
+  }).join("");
+  // One shared x-coordinate per day, including gaps. Construct separate paths
+  // to avoid connecting two readings across an unobserved interval.
+  let line="", isolated="";
+  for (let i=0;i<n;i++) {
+    if (!Number.isFinite(days[i].games)) continue;
+    const y=100-100*days[i].games/most;
+    const start=!Number.isFinite(days[i-1]?.games);
+    line+=(start?"M":"L")+(i+.5)+" "+y.toFixed(3);
+    if (start && !Number.isFinite(days[i+1]?.games))
+      isolated+=`<i class="lone-point" style="left:${100*(i+.5)/n}%;top:${y}%"></i>`;
+  }
+  const ticks=Math.min(4,n);
+  const dates=Array.from({length:ticks},(_,k)=>{
+    const index=ticks===1 ? 0 : Math.round((n-1)*k/(ticks-1));
+    return `<time style="--tick:${100*(index+.5)/n}%">${shortDay(days[index].day)}</time>`;
+  }).join("");
+  const axis = (top, bottom) => `<span class="day-scale"><span>${top===bottom ? "" : num(top)}</span><span>${num(bottom)}</span></span>`;
+  const showZero = zero>15 && zero<85;
+  return `<figure class="daily-history" style="--groups:${n};--zero:${zero}%">
+    <div class="day-cursor">
+      <button type="button" aria-label="前一天">‹</button>
+      <output aria-live="off"><time></time><b></b><b></b></output>
+      <button type="button" aria-label="后一天">›</button>
+    </div>
+    <div class="day-scrub" tabindex="0" role="slider" aria-label="逐日净杯与对局数" aria-valuemin="1" aria-valuemax="${n}">
+      <div class="period-label net-label"><span>逐局净杯</span><b>${net}</b></div>
+      ${changes.length ? `<div class="day-plot day-net">
+        ${axis(high,low)}
+        ${showZero ? '<span class="day-zero">0</span>' : ""}
+        <div class="day-sticks">${sticks}</div>
+      </div>` : '<div class="no-changes">暂无杯变记录</div>'}
+      <div class="period-label games-label"><span>对局数</span><b>${num(total)} 场</b></div>
+      <div class="day-plot day-games" data-maximum="${most}">
+        ${axis(most,0)}
+        <svg viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="${line}" vector-effect="non-scaling-stroke"/>
+        </svg>${isolated}<i class="day-point"></i>
+        <div class="day-dates">${dates}</div>
+      </div>
+    </div>
+  </figure>`;
+}
+
+export function bindDailyHistory(root, days, selectedDay, remember) {
+  const scrub=root.querySelector(".day-scrub");
+  const plot=root.querySelector(".day-games");
+  const [prev,next]=root.querySelectorAll("button");
+  const [date,cups,games]=root.querySelector("output").children;
+  const sticks=root.querySelector(".day-sticks")?.children;
+  const most=Number(plot.dataset.maximum);
+  const last=days.length-1;
+  // The 30- and 90-day ranges can share the exact same rendered grid.
+  let marker=root.querySelector(".day-sticks .selected");
+  let current, pointer, start;
+  function select(index) {
+    const i=Math.max(0,Math.min(last,index));
+    if (i===current) return;
+    marker?.classList.remove("selected");
+    marker=sticks?.[i];
+    marker?.classList.add("selected");
+    current=i;
+    const b=days[i], known=Number.isFinite(b.games);
+    const weekday="日一二三四五六"[new Date(b.day).getUTCDay()];
+    date.dateTime=b.day;
+    date.textContent=shortDay(b.day)+" 周"+weekday;
+    cups.textContent=cupChange(b.change);
+    games.textContent=known ? num(b.games)+" 场" : "无记录";
+    prev.disabled=i===0;
+    next.disabled=i===last;
+    root.style.setProperty("--cursor",100*(i+.5)/days.length+"%");
+    plot.querySelector(".day-point").hidden=!known;
+    if (known) plot.style.setProperty("--level",100-100*b.games/most+"%");
+    scrub.setAttribute("aria-valuenow",i+1);
+    scrub.setAttribute("aria-valuetext",known ? bucketLabel(b,"day") : b.day+" · 无记录");
+    remember(i===last ? null : b.day);
+  }
+  const initial=days.findIndex(b=>b.day===selectedDay);
+  select(initial<0 ? last : initial);
+  prev.onclick=()=>select(current-1);
+  next.onclick=()=>select(current+1);
+  scrub.onkeydown=ev=>{
+    const index={ArrowLeft:current-1,ArrowRight:current+1,ArrowUp:current+1,ArrowDown:current-1,
+      PageUp:current+7,PageDown:current-7,Home:0,End:last}[ev.key];
+    if (!Number.isInteger(index) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    ev.preventDefault();
+    select(index);
+  };
+  const inspect=ev=>{
+    const box=plot.getBoundingClientRect();
+    if (box.width) select(Math.floor((ev.clientX-box.left)*days.length/box.width));
+  };
+  scrub.onpointerdown=ev=>{
+    if (!ev.isPrimary || ev.button!==0) return;
+    pointer=ev.pointerId;
+    start=current;
+    scrub.setPointerCapture(pointer);
+    inspect(ev);
+  };
+  scrub.onpointermove=ev=>{
+    if (pointer===ev.pointerId || (ev.pointerType==="mouse" && !ev.buttons)) inspect(ev);
+  };
+  scrub.onpointerup=ev=>{
+    if (pointer!==ev.pointerId) return;
+    inspect(ev);
+    pointer=null;
+  };
+  scrub.onpointercancel=ev=>{
+    if (pointer!==ev.pointerId) return;
+    pointer=null;
+    select(start);
+  };
+  scrub.onlostpointercapture=ev=>{if(pointer===ev.pointerId) pointer=null;};
+}
+
 // Round the axis, never the observations. Give a flat or single-point series
 // enough space without inventing fractional trophies or ranking points.
 export function scoreScale(values) {

@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=f535a49fdd83177a") format("woff2");
+  src:url("./media/barlow-800.woff2?v=2c42b1b4b756711e") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=f535a49fdd83177a") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=2c42b1b4b756711e") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -1024,6 +1024,115 @@ button:is(.play-mark,.pick-result) {
   .period-panel .seg button {padding-inline:7px;font-size:13px}
   .period-group time {font-size:10px;letter-spacing:-.02em}
 }
+@media (max-width:350px) {
+  .browse-tools #period button {padding-inline:3px;min-width:44px}
+}
+
+/* Longer daily ranges share one scrub target and one calendar axis. */
+.day-range {
+  display:block; margin-top:3px; font:540 12px/1.4 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums; color:var(--secondary); white-space:nowrap;
+}
+.daily-history {
+  --axis:34px; --marker:color-mix(in srgb,var(--text) 46%,transparent);
+  margin:14px 0 0; font-variant-numeric:tabular-nums;
+}
+.day-cursor {
+  display:grid; grid-template-columns:40px minmax(0,1fr) 40px; align-items:center;
+  border-radius:9px; background:var(--subtle); margin-bottom:10px;
+}
+.day-cursor button {
+  display:grid; place-items:center; height:42px; border-radius:8px;
+  font:650 23px/1 system-ui,sans-serif; color:var(--text);
+}
+.day-cursor button:disabled {opacity:.27}
+@media(hover:hover) {.day-cursor button:enabled:hover {background:var(--line)}}
+.day-cursor output {
+  display:grid;grid-template-columns:1.23fr 1fr .93fr;align-items:baseline;text-align:center;
+  white-space:nowrap; font-size:13px; font-weight:570;
+}
+.day-cursor b {font-size:14px; font-weight:700}
+.day-cursor b:first-of-type {color:var(--accent)}
+.day-scrub {
+  touch-action:pan-y pinch-zoom; cursor:crosshair; user-select:none; -webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent; padding-bottom:31px; margin-bottom:6px;
+}
+.day-scrub:focus-visible {outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.day-scrub .period-label {position:static; height:32px; margin-bottom:10px}
+.day-scrub .games-label {border-top:0; padding-top:0; margin-top:11px}
+.day-plot {
+  position:relative; margin-left:var(--axis); color:var(--secondary);
+  background:linear-gradient(var(--grid),var(--grid)) center / 100% 1px no-repeat;
+  box-shadow:inset 0 1px var(--grid), inset 0 -1px var(--grid);
+}
+.day-net {height:clamp(96px,32cqi,142px)}
+.day-games {height:clamp(52px,17cqi,76px)}
+.day-scale,.day-zero {
+  position:absolute;right:calc(100% + 6px);color:var(--muted);
+  font:520 11px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+.day-scale {height:100%}
+.day-zero {top:var(--zero);transform:translateY(-50%)}
+.day-scale span {position:absolute;right:0;transform:translateY(-50%);white-space:nowrap}
+.day-scale span:last-child {top:100%}
+.day-net::before {
+  content:"";position:absolute;top:var(--zero);inset-inline:0;border-top:1px solid var(--muted);
+}
+.day-plot::after {
+  content:"";position:absolute;left:var(--cursor);top:0;bottom:0;
+  border-left:1px dashed var(--marker);pointer-events:none;
+}
+.day-sticks {display:grid;height:100%;grid-template-columns:repeat(var(--groups),minmax(0,1fr))}
+.day-sticks > span {position:relative}
+.day-sticks .activity-bar {width:min(68%,9px)}
+.day-sticks .activity-bar:not(.missing)::before {border-radius:1px}
+.day-sticks .activity-bar.up::before {clip-path:polygon(0 min(2px,16%),100% 0,100% 100%,0 100%)}
+:root[data-dark=true] .day-sticks .activity-bar.down::before {
+  background:repeating-linear-gradient(135deg,#9b9f9c 0 2px,#6f7572 2px 4px);
+}
+.day-sticks .selected .activity-bar:not(.missing) {z-index:1}
+.day-sticks .selected .activity-bar:is(.up,.down) {
+  box-shadow:0 0 0 1.5px var(--text);border-radius:1px;
+}
+.day-sticks .selected .activity-bar.zero::before {background:var(--text)}
+.no-changes {
+  display:grid;place-items:center;height:60px;border-radius:7px;background:var(--subtle);
+  font-size:13px;color:var(--secondary);
+}
+.day-games svg {display:block;width:100%;height:100%;overflow:visible}
+.day-games path {
+  fill:none;stroke:var(--text);stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;
+}
+.day-point,.lone-point {
+  position:absolute;left:var(--cursor);top:var(--level);width:8px;height:8px;z-index:1;
+  border-radius:50%;transform:translate(-50%,-50%);background:var(--signal);
+  box-shadow:0 0 0 1.5px var(--text),0 0 0 3px var(--surface);
+}
+.lone-point {width:4px;height:4px;box-shadow:none;background:var(--text)}
+.day-dates {
+  position:relative;margin-top:11px;height:17px;
+  font:520 12px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+.day-dates time {position:absolute;left:var(--tick);transform:translateX(-50%)}
+.day-dates time:first-child:not(:only-child) {left:0;transform:none}
+.day-dates time:last-child:not(:only-child) {left:auto;right:0;transform:none}
+@media (max-width:780px) and (max-height:740px) {
+  .daily-history {margin-top:10px}
+  .day-cursor {margin-bottom:6px}
+  .day-scrub .period-label {height:30px;margin-bottom:8px}
+  .day-scrub .games-label {margin-top:8px}
+  .day-net {height:clamp(76px,100svh - 575px,110px)}
+  .day-games {height:48px}
+}
+@container(max-width:300px) {
+  .daily-history {--axis:30px}
+  .day-cursor {grid-template-columns:33px minmax(0,1fr) 33px}
+  .day-cursor output,.day-cursor b {font-size:12px}
+  .day-range,.day-dates {font-size:11px}
+  .day-scale,.day-zero {font-size:10px}
+}
+
+
 .hour-peak,.hour-key {display:flex;align-items:center;gap:6px;color:var(--secondary);font-size:12px}
 .hour-peak {flex-wrap:wrap;margin-block:15px;min-height:24px;gap:4px 12px}
 .hour-peak b {color:var(--text);font-size:14px}

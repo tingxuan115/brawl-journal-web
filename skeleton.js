@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=f535a49fdd83177a";
+import { cleanRoute, activitySpan, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=2c42b1b4b756711e";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -9,7 +9,7 @@ export function pageTitle(q) {
   return titles[q.view];
 }
 export function showPeriodRange(q) {
-  return q.view!=="profile" && !!q.period && q.period!=="all";
+  return q.view!=="profile" && !!q.period && q.period!=="all" && !activitySpan(q);
 }
 export function periodLabel(period = "all") {
   return {all:"全部历史", season:"本赛季", custom:"自选日期", "24h":"过去 24 小时",
@@ -104,10 +104,11 @@ function trends(q) {
     ${graph}${split(line(101),line(83))}${footer}`,"full timeline-card sk-trend" + (timeline ? " sk-timeline" : ""));
 }
 
-function state() {
+function state(q) {
   const head = title => split('<h2>'+title+'</h2>', controls(2,"106px"));
+  const daily = activitySpan(q);
   return '<section class="panel half sk-activity">' + head("对局量与杯变") +
-    line(123) + line(90,16) + graph + line(94,16) + graph + line(116) + '</section>' +
+    (daily ? line("100%",42) : line(123)) + line(90,16) + graph + line(94,16) + graph + line(116) + '</section>' +
     '<section class="panel half sk-activity">' + head("活跃时间") + line("72%") +
     '<div class="sk-hours">'+line("100%",25).repeat(7)+'</div></section>' +
     panel("对局表现",stats(4),"full");

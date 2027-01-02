@@ -58,6 +58,9 @@ export const localKeys = [
   "team_case",
   "page",
 ];
+export function activitySpan(q) {
+  return q.view === "state" && ["30", "90"].includes(q.period) ? Number(q.period) : 0;
+}
 export function isHeroGallery(q) {
   return q.view === "heroes" && !q.brawler;
 }

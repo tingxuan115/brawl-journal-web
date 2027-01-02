@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, reviewPosition, installReview, battleBoard, bindBoard } from "./replay.js?v=f535a49fdd83177a";
-import { shareDialog, shareModel } from "./souvenir.js?v=f535a49fdd83177a";
-import { teamPage, matchRanking, caseName } from "./team.js?v=f535a49fdd83177a";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=f535a49fdd83177a";
-import { dailyCard, lineupRanks, recentTopics, updateStamp, collectionWarning } from "./daily.js?v=f535a49fdd83177a";
-import { mapLabel, mapImage } from "./map-names.js?v=f535a49fdd83177a";
-import { requestData, deviceNotes, isStale, currentOverview } from "./transport.js?v=f535a49fdd83177a";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=f535a49fdd83177a";
+import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, reviewPosition, installReview, battleBoard, bindBoard } from "./replay.js?v=2c42b1b4b756711e";
+import { shareDialog, shareModel } from "./souvenir.js?v=2c42b1b4b756711e";
+import { teamPage, matchRanking, caseName } from "./team.js?v=2c42b1b4b756711e";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=2c42b1b4b756711e";
+import { dailyCard, lineupRanks, recentTopics, updateStamp, collectionWarning } from "./daily.js?v=2c42b1b4b756711e";
+import { mapLabel, mapImage } from "./map-names.js?v=2c42b1b4b756711e";
+import { requestData, deviceNotes, isStale, currentOverview } from "./transport.js?v=2c42b1b4b756711e";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, shortDay, dailyWindow, dailyHistory, bindDailyHistory, recentActivity, activityBars, table } from "./charts.js?v=2c42b1b4b756711e";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,14 +13,15 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=f535a49fdd83177a";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=f535a49fdd83177a";
-import { bindNavigation, showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=f535a49fdd83177a";
+} from "./combat.js?v=2c42b1b4b756711e";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=2c42b1b4b756711e";
+import { bindNavigation, showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=2c42b1b4b756711e";
 import {
   pages as views,
   journalZone,
   section,
   cleanRoute,
+  activitySpan,
   isHeroGallery,
   screenKey,
   drill,
@@ -29,7 +30,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=f535a49fdd83177a";
+} from "./routes.js?v=2c42b1b4b756711e";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -98,7 +99,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=f535a49fdd83177a")
+  fetch("./media/catalog.json?v=2c42b1b4b756711e")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -2109,18 +2110,24 @@ function activityHours() {
     '<details><summary>时间分布数据表</summary>' +
     table(["星期 / 小时", "场数", "胜场 / 有效场数", "胜率"], rows) + '</details></section>';
 }
-let activityPage = 0, activityScope = "";
+let activityPage = 0, activityScope = "", activityDay, activityWindow;
 function activityView() {
   const scope = cadence + ":" + journalQuery();
   if (activityScope !== scope) {
     activityScope = scope;
     activityPage = 0;
+    activityDay = null;
   }
   const buckets = D.cup_periods[cadence];
+  const span = activitySpan(q);
+  activityWindow = cadence==="day" && span ? dailyWindow(buckets,span) : null;
+  const count = activityWindow?.length;
+  const range = count ? '<small class="day-range">' + shortDay(activityWindow[0].day) +
+    (count>1 ? " – " + shortDay(activityWindow.at(-1).day) : "") + " · " + count + " 天</small>" : "";
   return (
-    '<section class="panel half period-panel"><div class="cardhead"><h2>对局量与杯变</h2>' +
+    '<section class="panel half period-panel"><div class="cardhead"><div><h2>对局量与杯变</h2>' + range + '</div>' +
       seg("cadence", { day: "按日", week: "按周" }, cadence) + "</div>" +
-      periodBars(buckets, cadence, activityPage) +
+      (activityWindow ? dailyHistory(activityWindow) : periodBars(buckets, cadence, activityPage)) +
         '<details><summary>周期数据明细</summary><p class="caption">对局按对战时间归属，快照按采集时间归属。跨日采集时，两列可能不同。</p>' +
         table(
           ["周期起点", "场数", "对局净杯", "快照差额"],
@@ -3624,6 +3631,8 @@ function render(quiet = false) {
   restoreJournal();
   bindHeatmap();
   bindCharts();
+  const historyPlot = content.querySelector(".daily-history");
+  if (historyPlot) bindDailyHistory(historyPlot, activityWindow, activityDay, day=>{activityDay=day;});
   syncDeck();
   observeReadings();
   trails.refresh();
@@ -3760,7 +3769,7 @@ function saveSummary(data) {
 // disclosures and active gestures need to defer a background refresh.
 function readingBusy() {
   return document.hidden || document.activeElement?.matches("input,textarea,select") ||
-    document.querySelector("dialog[open], .trend-plot:focus, .trend-plot:active, #heroLane.dragging, .match-trail:active, #content details[open]:not(.session-card > details)");
+    document.querySelector("dialog[open], .trend-plot:focus, .trend-plot:active, .day-scrub:active, #heroLane.dragging, .match-trail:active, #content details[open]:not(.session-card > details)");
 }
 const journalStates = new Map();
 function rememberJournal() {
