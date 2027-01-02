@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=6e3cf40d128dcb11";
+import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=f535a49fdd83177a";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -288,6 +288,9 @@ export function bindNavigation(handler) {
 }
 
 if (typeof document !== "undefined") {
+  // Claim ordinary tab taps on the persistent bar before any icon or child
+  // handler can stop bubbling and let the browser follow the document URL.
+  byId("nav")?.addEventListener("click", followLink, true);
   document.addEventListener("click", followLink);
   if (document.body.dataset.phase === "loading") {
     window.addEventListener("popstate", firstPaint);

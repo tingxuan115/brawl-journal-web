@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, reviewPosition, installReview, battleBoard, bindBoard } from "./replay.js?v=6e3cf40d128dcb11";
-import { shareDialog, shareModel } from "./souvenir.js?v=6e3cf40d128dcb11";
-import { teamPage, matchRanking, caseName } from "./team.js?v=6e3cf40d128dcb11";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=6e3cf40d128dcb11";
-import { dailyCard, lineupRanks, recentTopics, updateStamp, collectionWarning } from "./daily.js?v=6e3cf40d128dcb11";
-import { mapLabel, mapImage } from "./map-names.js?v=6e3cf40d128dcb11";
-import { requestData, deviceNotes, isStale } from "./transport.js?v=6e3cf40d128dcb11";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=6e3cf40d128dcb11";
+import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, reviewPosition, installReview, battleBoard, bindBoard } from "./replay.js?v=f535a49fdd83177a";
+import { shareDialog, shareModel } from "./souvenir.js?v=f535a49fdd83177a";
+import { teamPage, matchRanking, caseName } from "./team.js?v=f535a49fdd83177a";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=f535a49fdd83177a";
+import { dailyCard, lineupRanks, recentTopics, updateStamp, collectionWarning } from "./daily.js?v=f535a49fdd83177a";
+import { mapLabel, mapImage } from "./map-names.js?v=f535a49fdd83177a";
+import { requestData, deviceNotes, isStale, currentOverview } from "./transport.js?v=f535a49fdd83177a";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=f535a49fdd83177a";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,9 +13,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=6e3cf40d128dcb11";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=6e3cf40d128dcb11";
-import { bindNavigation, showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=6e3cf40d128dcb11";
+} from "./combat.js?v=f535a49fdd83177a";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=f535a49fdd83177a";
+import { bindNavigation, showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=f535a49fdd83177a";
 import {
   pages as views,
   journalZone,
@@ -29,7 +29,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=6e3cf40d128dcb11";
+} from "./routes.js?v=f535a49fdd83177a";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -98,7 +98,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=6e3cf40d128dcb11")
+  fetch("./media/catalog.json?v=f535a49fdd83177a")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -1605,7 +1605,7 @@ function updateDirectory(key) {
   cardSignatures.delete(parent);
 }
 
-let unmountDeck, deckKey, deckHero, deckOffset=0;
+let unmountDeck, deckItems, deckKey, deckHero, deckOffset=0;
 function galleryState() {
   return {heroRole,heroSearch,sortHero,roleSort,deckHero,deckOffset};
 }
@@ -1629,13 +1629,13 @@ function syncDeck() {
   unmountDeck?.();
   unmountDeck = null;
   const root = $("herorows");
-  if (!root) return;
+  if (!root) { deckItems=null; return; }
   const key = galleryKey();
   const changed = deckKey !== key;
   if (changed) { deckHero=null; deckOffset=0; }
   deckKey = key;
   unmountDeck = mountHeroCards(root, {
-    initial:deckHero, offset:deckOffset, reduced:systemMotion, save:saveGallery,
+    items:deckItems, initial:deckHero, offset:deckOffset, reduced:systemMotion, save:saveGallery,
     remember:(id,offset)=>{ deckHero=id; deckOffset=offset; },
   });
   if (changed && history.state?.gallery) saveGallery();
@@ -1664,12 +1664,12 @@ function heroRows() {
   const used = new Map(D.hero_stats.map(row => [String(row.brawler),row]));
   const ids = Object.keys(D.names).filter(id=>/^\d+$/.test(id));
   const list = orderedHeroes(ids,owned,used);
-  if (!list.length) return blank("没有找到符合条件的英雄");
-  return heroCards(list.map(id => ({
+  deckItems = list.map(id => ({
     ...used.get(id), id, name:hero(id), original:brawlerNames[id]?.[0] || D.names[id], job:roles[id] || "",
     owned:owned.has(id), cups:owned.get(id)?.trophies,
     href:url({view:"heroes",brawler:id,page:""}),
-  })));
+  }));
+  return deckItems.length ? heroCards(deckItems) : blank("没有找到符合条件的英雄");
 }
 // Watch both the available column and the natural text width. Transforms do
 // not change either observation or move the next row when the font loads.
@@ -3079,7 +3079,7 @@ function formEnd(removable) {
 // Old controls must not be actionable under the new URL or match selection.
 function deferPlaceholder(container, signal, show) {
   container.inert = true;
-  const timer = setTimeout(() => {
+  const timer = show && setTimeout(() => {
     release();
     show();
   }, 120);
@@ -3537,7 +3537,7 @@ function shellChrome() {
 // screen. An inactive grid is detached, with no duplicate IDs in the document.
 const summaryGrids = new Map();
 const isSummary = () => view === "overview" || view === "analysis";
-let renderedDay, displayedCups;
+let renderedDay, displayedCups, homeFrame;
 function finishVisuals(quiet) {
   document.querySelectorAll(".scoreboard-hero,.daily-art img").forEach(frameHero);
   if (!systemMotion.matches && !quiet) {
@@ -3564,7 +3564,6 @@ function render(quiet = false) {
   if (!D) return;
   dismissTooltip();
   renderedDay = beijingDay.format(new Date());
-  charts = [];
   showRange(D.observed_dates);
   setMarkup(
     $("profileShortcut"),
@@ -3601,57 +3600,12 @@ function render(quiet = false) {
     $("message").innerHTML = '正在显示已缓存的战绩。 <button class="textbtn" id="retry">重试</button>';
     $("message").hidden = false;
   }
-  const html = {
-    overview,
-    analysis: analysisHome,
-    matchups,
-    team: () =>
-      teamPage(D.team_views?.[q.team_window]?.[q.team_result || "all"] ?? D.team, {
-        panel,
-        link,
-        mode,
-        date,
-        plot: plotHTML,
-        metric: teamTrend,
-        window: q.team_window,
-        outcome: q.team_result,
-      }),
-    state: () => activityView() + trendExtras(),
-    trends,
-    heroes,
-    maps: mapsView,
-    battles,
-    profile: profileView,
-  }[view]();
-  // An inert template avoids fetching images for cards we are about to reuse.
-  const next = document.createElement("template");
-  next.innerHTML = html;
   const content = $("content"), current = content.firstElementChild;
   const retained = summaryGrids.get(view);
   const reuse = retained || (quiet && current?.matches(".grid:not(.sk-layout)") ? current : null);
   const grid = reuse || document.createElement("div");
   if (!reuse) grid.className = "grid";
-  const old = [...grid.children],
-    fresh = [...next.content.children];
-  fresh.forEach((card, i) => {
-    // Include off-screen data too. The first visible heatmap cells alone
-    // cannot detect updates to a hero lower in the table.
-    const signature =
-      card.outerHTML + (card.classList.contains("map-matrix")
-        ? JSON.stringify(heatType === "map" ? D.cells : D.hero_modes) : "") +
-      JSON.stringify(
-        [...card.querySelectorAll("[data-chart]")].map(
-          (n) => charts[+n.dataset.chart],
-        ),
-      );
-    if (old[i] && cardSignatures.get(old[i]) === signature) return;
-    cardSignatures.set(card, signature);
-    if (old[i]) {
-      reconcile(old[i], card);
-      if (old[i].parentNode === grid) cardSignatures.set(old[i], signature);
-    } else grid.append(card);
-  });
-  old.slice(fresh.length).forEach((el) => el.remove());
+  renderCards(grid, current);
   if (isSummary()) summaryGrids.set(view, grid);
   if (grid !== current) {
     // CSS animations restart when a detached element is inserted again.
@@ -3678,6 +3632,66 @@ function render(quiet = false) {
   finishVisuals(quiet || Boolean(retained) || (isSummary() && current?.matches(".grid:not(.sk-layout)")));
   scheduleHero();
   scheduleTopics();
+}
+function renderCards(grid, current) {
+  // An exact, still-current return can remount the cards and chart directly.
+  // Day changes, expired recommendations and new data still use reconciliation.
+  if (view === "overview" && grid !== current && homeFrame?.data === D &&
+      homeFrame.day === renderedDay && homeFrame.grid === grid) {
+    const until = grid.querySelector(".daily-pick")?.dataset.until;
+    if (!until || Number(until) > Date.now()) {
+      charts = homeFrame.charts;
+      return;
+    }
+  }
+  charts = [];
+  const html = {
+    overview,
+    analysis: analysisHome,
+    matchups,
+    team: () =>
+      teamPage(D.team_views?.[q.team_window]?.[q.team_result || "all"] ?? D.team, {
+        panel,
+        link,
+        mode,
+        date,
+        plot: plotHTML,
+        metric: teamTrend,
+        window: q.team_window,
+        outcome: q.team_result,
+      }),
+    state: () => activityView() + trendExtras(),
+    trends,
+    heroes,
+    maps: mapsView,
+    battles,
+    profile: profileView,
+  }[view]();
+  // An inert template avoids fetching images for cards we are about to reuse.
+  const next = document.createElement("template");
+  next.innerHTML = html;
+  const old = [...grid.children],
+    fresh = [...next.content.children];
+  fresh.forEach((card, i) => {
+    // Include off-screen data too. The first visible heatmap cells alone
+    // cannot detect updates to a hero lower in the table.
+    const signature =
+      card.outerHTML + (card.classList.contains("map-matrix")
+        ? JSON.stringify(heatType === "map" ? D.cells : D.hero_modes) : "") +
+      JSON.stringify(
+        [...card.querySelectorAll("[data-chart]")].map(
+          (n) => charts[+n.dataset.chart],
+        ),
+      );
+    if (old[i] && cardSignatures.get(old[i]) === signature) return;
+    cardSignatures.set(card, signature);
+    if (old[i]) {
+      reconcile(old[i], card);
+      if (old[i].parentNode === grid) cardSignatures.set(old[i], signature);
+    } else grid.append(card);
+  });
+  old.slice(fresh.length).forEach((el) => el.remove());
+  if (view === "overview") homeFrame = {data:D, day:renderedDay, grid, charts};
 }
 const SUMMARY_TAG = "#8RGR8UJP";
 function summaryKey() {
@@ -3841,13 +3855,18 @@ async function load(background = false, retry = false, destination) {
   const cached = previous && previous.revision === dataRevision && Date.now()-previous.time < 55000 &&
     !$("message").dataset.networkError;
   const inPlace = D && query === loadedQuery;
-  if (!background && !retry && (!D || paintedRoute !== route || $("filters").dataset.pending) && (inPlace || cached)) {
+  const navigating = !background && !retry && (!D || paintedRoute !== route || $("filters").dataset.pending);
+  const visibleGrid = $("content").firstElementChild?.matches(".grid:not(.sk-layout)");
+  const home = navigating && visibleGrid && view === "overview" && !inPlace && !cached &&
+    !$("message").dataset.networkError && currentOverview();
+  if (navigating && (inPlace || cached || home)) {
     const pending = $("filters").dataset.pending;
     failedTarget = "";
     delete $("filters").dataset.pending;
     setText($("switchStatus"), "");
     if (!inPlace) {
-      D = previous.data;
+      D = home || previous.data;
+      if (home) rememberQuery(query, home);
       loadedQuery = query;
       contentSignature = "";
     }
@@ -3860,7 +3879,7 @@ async function load(background = false, retry = false, destination) {
     if (!sameScreen) restorePage(place);
     // Navigation superseded the previous reader. If a poll is due, attach
     // to the transport's shared refresh without clearing the visible grid.
-    if (isSummary() && inPlace && !cached) refreshVisible();
+    if (isSummary() && !cached) refreshVisible();
     return;
   }
   const switching =
@@ -3898,10 +3917,13 @@ async function load(background = false, retry = false, destination) {
           showSkeleton(q);
           window.scrollTo(0, 0);
         };
-        if ($("content").firstElementChild?.matches(".grid:not(.sk-layout)")) {
+        if (visibleGrid) {
           updateTabs(group());
           setText($("switchStatus"), "正在加载" + pageTitle(q));
-          release = deferPlaceholder(document.querySelector("main"), request.signal, placeholder);
+          // Leave the last real frame in place when returning home even if
+          // the local API or the device record store is slow. Tabs stay live.
+          release = deferPlaceholder(document.querySelector("main"), request.signal,
+            view === "overview" ? null : placeholder);
         } else placeholder();
       }
     }

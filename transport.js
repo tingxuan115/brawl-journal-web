@@ -1,6 +1,6 @@
-import {readFeed, readPacket, behind} from "./reader.js?v=6e3cf40d128dcb11";
+import {readFeed, readPacket, behind} from "./reader.js?v=f535a49fdd83177a";
 export const isStale = data => Boolean(data.published) && behind(data);
-import {browse} from "./log.js?v=6e3cf40d128dcb11";
+import {browse} from "./log.js?v=f535a49fdd83177a";
 export const deviceNotes=true;
 const storageName="brawl-journal-device-records-v1";
 let storedVersion,feed,offline=false,worker,ready,lastCheck=0,checking,changes={notes:{},favorites:{}},sequence=0;
@@ -118,7 +118,7 @@ function rpc(payload){
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=6e3cf40d128dcb11",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=f535a49fdd83177a",import.meta.url));
     worker.onmessage=({data,ports})=>{
       if (data.packet && ports[0]) {
         const port = ports[0];
@@ -150,6 +150,10 @@ function loadPack(file) {
   return packs.get(file);
 }
 
+function overviewPage(data, period) {
+  return { ...data.overview, ...data.periods[period], published:data.published };
+}
+
 async function preset(q, data) {
   if ((q.page || "1") !== "1") return;
   const standard = ["view", "period", "queue", "window", "tz", "page"];
@@ -168,14 +172,14 @@ async function preset(q, data) {
   if (["7","30","90"].includes(period) &&
       !["Asia/Shanghai","Asia/Hong_Kong","Asia/Taipei","Asia/Singapore","Asia/Macau","Asia/Kuala_Lumpur","Asia/Chongqing","Etc/GMT-8"].includes(q.tz || "Asia/Shanghai")) return;
   if (q.view === "overview" && queue === "all" && only() && Object.hasOwn(data.periods, period))
-    return { ...data.overview, ...data.periods[period], published:data.published };
+    return overviewPage(data, period);
   if (q.view === "battles" && period === "168h" && queue === "all" && q.eligible === "1") {
     const side = q.allies ? "allies" : "enemies";
     if (!q[side] || !only(side, "eligible", "asof", "context")) return;
     const tiles = data.overview.analysis_tiles;
     const at = Date.parse(q.asof);
     if (!(at >= Date.parse(tiles?.topic_asof) && at <= Date.now())) return;
-    const {lineupRanks, recentTopics} = await import("./daily.js?v=6e3cf40d128dcb11");
+    const {lineupRanks, recentTopics} = await import("./daily.js?v=f535a49fdd83177a");
     const snapshot = recentTopics(tiles, at);
     if (snapshot.asof !== q.asof) return;
     for (const [rank, field] of lineupRanks) {
@@ -311,20 +315,33 @@ async function operate(route,query,body,options){
   if(route==="api/annotation")return commitEdit(body,result);
   return result;
 }
+function addDeviceState(result) {
+  if (offline) result.offline = true;
+  if (storageError) result.record_warning=storageError;
+  if (result.daily_pool) {
+    result.map_picks ??= feed.overview.map_picks || [];
+    result.ranked_picks ??= feed.overview.ranked_picks;
+  }
+  // Private markers stay in memory. They are not part of a public data pack.
+  result.noted = Object.keys(changes.notes || {}).filter(t => changes.notes[t]);
+  result.bookmarks = Object.keys(changes.favorites || {}).filter(t => changes.favorites[t]);
+}
+
+// Every published edition includes its overview. A tab switch from a detail
+// page can use it synchronously, without a round trip through Response.json.
+// A cross-tab storage change invalidates storedVersion until records are read.
+export function currentOverview() {
+  if (feed?.summary_schema !== 5 || !feed.periods?.all || storedVersion === undefined ||
+      storageError || offline) return null;
+  const result = overviewPage(feed, "all");
+  addDeviceState(result);
+  return result;
+}
+
 export async function requestData(address,options={}){
   const u=new URL(address,"https://local.invalid/");
   const result=await operate(u.pathname.slice(1),Object.fromEntries(u.searchParams),options.body?JSON.parse(options.body):null,options);
-  if (u.pathname === "/api/journal") {
-    if (offline) result.offline = true;
-    if (storageError) result.record_warning=storageError;
-    if (result.daily_pool) {
-      result.map_picks ??= feed.overview.map_picks || [];
-      result.ranked_picks ??= feed.overview.ranked_picks;
-    }
-    // Private markers stay in memory. They are not part of a public data pack.
-    result.noted = Object.keys(changes.notes || {}).filter(t => changes.notes[t]);
-    result.bookmarks = Object.keys(changes.favorites || {}).filter(t => changes.favorites[t]);
-  }
+  if (u.pathname === "/api/journal") addDeviceState(result);
   if(options.signal?.aborted)throw new DOMException("Aborted","AbortError");
   return Response.json(result);
 }

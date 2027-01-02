@@ -70,7 +70,7 @@
 * {
   box-sizing: border-box;
 }
-html { scrollbar-gutter: stable; }
+html { scrollbar-gutter: stable; background: var(--page); }
 html:has(dialog[open]) { overflow: hidden; }
 /* Retain native wheel, touch and keyboard behaviour. Overlay scrollbars on
    touch devices follow the OS preference. Avoid overriding forced colors. */

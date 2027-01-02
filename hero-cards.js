@@ -1,5 +1,5 @@
-import {esc, icon, num, pct} from "./charts.js?v=6e3cf40d128dcb11";
-import {roleNames} from "./combat.js?v=6e3cf40d128dcb11";
+import {esc, icon, num, pct} from "./charts.js?v=f535a49fdd83177a";
+import {roleNames} from "./combat.js?v=f535a49fdd83177a";
 
 const fields = [
   ["kills","击杀"], ["deaths","阵亡"], ["damage_dealt","输出"],
@@ -18,22 +18,30 @@ function reading(metrics, key, label) {
     <small>场均${label}</small><strong>${value}${large ? "<i>万</i>" : ""}</strong></span>`;
 }
 
-function card(item, index, count) {
-  const {id, name, job, owned, cups, href, games=0} = item;
+// Native scrolling needs the full set of links and their dimensions. Only
+// the small window of covers near the reader needs the stat rows and badges.
+function slot({id,name,job,owned,cups,href,games=0,rate}, index, count) {
+  const facts = [name, roleNames[job] || "英雄", owned ? "已拥有" : "未拥有", owned ? num(cups)+" 杯" : "",
+    num(games)+" 场", "胜率 "+pct(rate), "第 "+(index+1)+" 位，共 "+count+" 位"].filter(Boolean).join("，");
+  return `<a class="hero-tile deck-item" data-go href="${esc(href)}"
+      aria-label="${esc(facts)}" data-id="${id}" draggable="false" tabindex="-1">
+    <span class="deck-card" data-job="${esc(job)}">
+      <span class="deck-poster${owned?"":" unowned"}">
+        <img alt="" draggable="false" decoding="async" data-reel-art="${id}">
+      </span>
+    </span>
+  </a>`;
+}
+
+function fillCover(card) {
+  const {el,face,img,item} = card;
+  const {id,name,job,owned,cups,games=0} = item;
   const rate = pct(item.rate);
   const jobName = roleNames[job] || "英雄";
   const word = /^[a-z .&'-]{2,10}$/i.test(item.original || "") ? item.original.toUpperCase() : "";
-  const facts = [name, jobName, owned ? "已拥有" : "未拥有", owned ? num(cups)+" 杯" : "",
-    num(games)+" 场", "胜率 "+rate, "第 "+(index+1)+" 位，共 "+count+" 位"].filter(Boolean).join("，");
-  return `<a class="hero-tile deck-item" data-go href="${esc(href)}"
-      aria-label="${esc(facts)}" data-id="${id}" aria-describedby="hero-means-${id}" draggable="false" tabindex="-1">
-    <span class="deck-card" data-job="${esc(job)}">
-      <span class="deck-poster${owned?"":" unowned"}">
-        ${word ? `<span class="deck-word" aria-hidden="true">${esc(word)}</span>` : ""}
-        <img alt="" draggable="false" decoding="async" data-reel-art="${id}">
-        <span class="tile-cups">${owned?icon("trophy")+num(cups):"未拥有"}</span>
-      </span>
-      <span class="deck-info">
+  if (word) img.insertAdjacentHTML("beforebegin", `<span class="deck-word" aria-hidden="true">${esc(word)}</span>`);
+  img.insertAdjacentHTML("afterend", `<span class="tile-cups">${owned?icon("trophy")+num(cups):"未拥有"}</span>`);
+  face.insertAdjacentHTML("beforeend", `<span class="deck-info">
       <span class="deck-copy"><strong class="tile-name"${name.length>4?" data-long":""}>${esc(name)}</strong>
         <span class="deck-meta">${esc(jobName)}<span>${num(games)} 场</span></span>
       </span>
@@ -41,9 +49,19 @@ function card(item, index, count) {
         <span class="deck-stat deck-result"><small>胜率</small><strong>${Number.isFinite(item.rate)?rate.slice(0,-1)+"<i>%</i>":"—"}</strong></span>
         ${fields.map(([key,label]) => reading(item,key,label)).join("")}
       </span>
-      </span>
-    </span>
-  </a>`;
+    </span>`);
+  card.info=face.querySelector(".deck-info");
+  card.cups=face.querySelector(".tile-cups");
+  card.level=-1;
+  el.setAttribute("aria-describedby","hero-means-"+id);
+}
+
+function emptyCover(card) {
+  card.el.removeAttribute("aria-describedby");
+  card.info?.remove();
+  card.cups?.remove();
+  card.face.querySelector(".deck-word")?.remove();
+  card.info=card.cups=null;
 }
 
 export function heroCards(items) {
@@ -51,7 +69,7 @@ export function heroCards(items) {
     aria-controls="heroGallery">${icon("arrow")}</button>`;
   return `<div class="hero-stack" role="region" aria-label="英雄图鉴" aria-roledescription="轮播">
     <div class="hero-lane" id="heroLane">
-      <div class="hero-gallery" id="heroGallery">${items.map((it,i)=>card(it,i,items.length)).join("")}</div>
+      <div class="hero-gallery" id="heroGallery">${items.map((it,i)=>slot(it,i,items.length)).join("")}</div>
     </div>
     ${items.length>1 ? turn(-1,"上一位英雄")+turn(1,"下一位英雄") : ""}
     <span class="deck-index" aria-hidden="true"><b>01</b> / ${items.length}</span>
@@ -107,12 +125,11 @@ function portraitFiles(controller) {
 
 // Real overflow owns touch and trackpad scrolling. Only explicit navigation
 // requests a centre position. An arbitrary resting offset is a valid selection.
-export function mountHeroCards(root, {initial, offset=0, remember, save, reduced}) {
+export function mountHeroCards(root, {items, initial, offset=0, remember, save, reduced}) {
   const lane = root.querySelector(".hero-lane");
   if (!lane) return;
-  const cards = [...lane.querySelector(".hero-gallery").children].map(el=>({
-    el, face:el.firstElementChild, img:el.querySelector("img"), name:el.querySelector(".tile-name").textContent,
-    info:el.querySelector(".deck-info"), cups:el.querySelector(".tile-cups"), level:0,
+  const cards = [...lane.querySelector(".hero-gallery").children].map((el,i)=>({
+    el, face:el.firstElementChild, img:el.querySelector("img"), item:items[i],
   }));
   const max = cards.length-1;
   const arrows = root.querySelectorAll("[data-deck-step]");
@@ -154,7 +171,9 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
   cards.forEach(({img},i)=>{if (img.hasAttribute("src")) portraits.add(i);});
   function warm(i) {
     const card=cards[i];
-    if (!card || portraits.has(i)) return;
+    if (!card) return;
+    if (!card.info) fillCover(card);
+    if (portraits.has(i)) return;
     portraits.add(i);
     const id=card.el.dataset.id;
     const file=files?.get(id);
@@ -166,6 +185,7 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
       if (Math.abs(i-center)<=5) continue;
       const {img}=cards[i];
       portraits.delete(i);
+      emptyCover(cards[i]);
       img.removeAttribute("src");
       delete img.dataset.fallback;
       img.hidden=false;
@@ -266,9 +286,10 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
     // A browser can report scrollLeft in whole pixels. Don't accumulate that
     // rounding error across orientation changes, or ever scroll on release.
     const x=lane.scrollLeft;
-    // An explicit keyboard/arrow step targets a whole card. Retain that
-    // logical position across resizes even if the final pixel was rounded.
-    if (requested != null && Math.abs(requested*pitch-x)<=.5) position=requested;
+    // Returning to the same rounded pixel after a swipe must recover the
+    // same logical slot, too. This only affects resize math, not scrollLeft.
+    const nearest=Math.round(x/pitch);
+    if (x === Math.round(nearest*pitch)) position=clamp(nearest);
     else if (Math.abs(position*pitch-x)>.5) position=clamp(x/pitch);
     select(Math.round(position));
     remember(cards[index].el.dataset.id,position-index);
@@ -288,7 +309,7 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
   function settled() {
     clearTimeout(idle);
     requested=null;
-    notice.textContent=cards[index].name+"，第 "+(index+1)+" 位，共 "+cards.length+" 位";
+    notice.textContent=cards[index].item.name+"，第 "+(index+1)+" 位，共 "+cards.length+" 位";
     // Save only at rest. Some engines fire scrollend for each mouse move.
     clearTimeout(checkpoint);
     checkpoint=setTimeout(save,300);
@@ -433,6 +454,8 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
     resize.disconnect();
     releaseArt();
     clearEffects();
+    // A filter or in-place refresh may reuse the slot for this same hero.
+    for (const i of portraits) emptyCover(cards[i]);
     clearTimeout(idle);
     clearTimeout(checkpoint);
     clearTimeout(prefetch);
