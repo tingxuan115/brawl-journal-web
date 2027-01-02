@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=873d19b3c47ff434";
+import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=710c1770b465a2ab";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -175,11 +175,22 @@ function profile() {
 
 export function matchSkeleton(match) {
   const players = /5v5/i.test(match?.mode) ? 5 : /2v2/i.test(match?.mode) ? 2 : 3;
-  const squad = line(58,16) + repeat(players,()=>`<div class="sk-lineup">${face(30)}${pair("72%","90%")}${line("86%",14)}</div>`);
+  const solo = Boolean(match?.placement);
+  const fields = line("64%",11).repeat(solo ? 2 : 4);
+  const squad = `<section class="arena-team">
+    <h3 class="arena-row">${line(42,14)}${fields}</h3>
+    ${repeat(solo ? 10 : players,()=>`<div class="arena-row sk-lineup">
+      <div class="arena-player"><i class="sk-ink sk-face"></i>${line("52%",15)}</div>${fields}
+    </div>`)}</section>`;
   return `<span class="sr-only" role="status">正在读取单场复盘</span>
-    <div class="sk-review" aria-hidden="true" inert>${split(line("47%",33),line(82,36))}
-    <div class="arena-board"><div class="sk-place">${line("78%",16)}${line("55%")}</div>
-      <div>${squad.repeat(2)}</div></div></div>`;
+    <div class="sk-review arena-board" aria-hidden="true" inert>
+      <div class="arena-summary">
+        <i class="arena-map sk-ink"></i><div class="match-outcome">${line(90,25)}</div>
+        <div class="arena-tools">${line(34,34).repeat(2)}</div>
+        <div class="arena-place">${line(120,16)}</div><div class="arena-when">${line(158)}</div>
+        ${solo ? "" : `<div class="arena-cups">${line("85%",16).repeat(2)}</div>`}
+      </div><div class="arena-roster${solo ? "" : " has-kd"}">${squad.repeat(solo ? 1 : 2)}</div>
+    </div>`;
 }
 
 const layouts = {overview, analysis, trends, state, heroes, maps, matchups, team, battles, profile};

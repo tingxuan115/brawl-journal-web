@@ -1,5 +1,5 @@
-import { journalZone } from "./routes.js?v=873d19b3c47ff434";
-import { esc, icon } from "./charts.js?v=873d19b3c47ff434";
+import { journalZone } from "./routes.js?v=710c1770b465a2ab";
+import { esc, icon } from "./charts.js?v=710c1770b465a2ab";
 
 export function installTooltips() {
   const tip = document.createElement("div");

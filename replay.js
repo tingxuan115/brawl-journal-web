@@ -1,5 +1,5 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=873d19b3c47ff434";
-import { mapLabel, mapImage } from "./map-names.js?v=873d19b3c47ff434";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=710c1770b465a2ab";
+import { mapLabel, mapImage } from "./map-names.js?v=710c1770b465a2ab";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };
@@ -473,16 +473,11 @@ function starOf(players, star) {
   return (star.tag || id) && candidates.length === 1 ? candidates[0] : null;
 }
 
-function availableStats(players) {
-  const objective = players.find(p => p.stats?.modeStat?.type)?.stats.modeStat.type;
-  const short = {gemsHeld:"宝石",hotZoneTime:"占区",goals:"进球",goalsScored:"进球",
-    bountyStars:"赏金",safeDamage:"金库",damageToSafe:"金库"};
-  const columns = ["damageDealt","damageTaken","healing"].map((key,i) =>
-    ({key,label:["输出","承伤","治疗"][i], value:s=>s[key]}));
-  if (objective) columns.push({key:"objective",label:short[objective] || "目标",
-    title:objectiveName(objective),value:s=>s.modeStat?.type===objective ? s.modeStat.value : null});
-  return columns.filter(c => players.some(p => Number.isFinite(c.value(p.stats || {}))));
-}
+const mainStats = [
+  {key:"damageDealt", label:"输出"},
+  {key:"damageTaken", label:"承伤"},
+  {key:"healing", label:"治疗"},
+];
 
 function matchCups(queue, teams, myTeam, tag) {
   if (queue !== "trophy" || !myTeam || teams.length !== 2 || teams.some(t => t.length !== 3)) return "";
@@ -495,34 +490,70 @@ function matchCups(queue, teams, myTeam, tag) {
     <div><dt>对手均杯</dt><dd>${mean(rivals)}</dd></div></dl>`;
 }
 
-export function battleBoard(b, teams, myTeam, tag, ui, metric) {
+function battleSummary(b, ui, {outcome, tone, change}, cups, url) {
+  const map = mapLabel(b.map,b.mode) || "地图未知";
+  const mode = ui.mode(b.mode,b.raw.event?.modeId);
+  const queue = ui.queue(b.queue || "");
+  return `<div class="arena-summary">
+    ${url ? `<button class="arena-map" type="button" aria-haspopup="dialog" aria-label="放大地图 · ${e(map)}">
+      <img draggable="false" referrerpolicy="no-referrer" src="${e(url)}" alt="${e(map)} · ${e(mode)}">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/></svg>
+    </button>` : ""}
+    <div class="match-outcome"><strong class="${e(tone)}">${e(outcome)}</strong>
+      ${change ? "<span>"+e(change)+"</span>" : ""}</div>
+    <div class="arena-tools">
+      <button id="bookmarkMatch" type="button" class="bookmark" aria-pressed="${Boolean(b.favorite)}">
+        ${icon("star")}<span>${b.favorite ? "已收藏" : "收藏这场对局"}</span></button>
+      <button class="match-share" id="shareSingle" type="button">${icon("share")}<span>分享战报</span></button>
+    </div>
+    <div class="arena-place"><b>${e(map)}</b><span>${e(mode)}</span></div>
+    <div class="arena-when">${queue ? "<span>"+e(queue)+"</span>" : ""}
+      <time datetime="${e(b.played_at)}">${e(ui.date(b.played_at,true))}</time>
+      ${b.duration > 0 ? "<span>"+e(ui.duration(b.duration))+"</span>" : ""}</div>
+    ${cups}
+  </div><span id="bookmarkStatus" class="caption" role="status"></span>`;
+}
+
+export function battleBoard(b, teams, myTeam, tag, ui, result) {
+  const url = mapImage(b);
   const players = teams.flat();
   const star = starOf(players, b.raw.battle.starPlayer);
-  const columns = availableStats(players);
+  const columns = mainStats.filter(c => players.some(p => Number.isFinite(p.stats?.[c.key])));
   const hasKD = players.some(p => Number.isFinite(p.stats?.kills) || Number.isFinite(p.stats?.deaths));
-  const selected = columns.some(c => c.key === metric) ? metric : columns[0]?.key;
-  const kd = (s) => hasKD ? `<span class="arena-kd">${s ? num(s.kills)+' <i>/</i> '+num(s.deaths) : "击杀/阵亡"}</span>` : "";
+  // Some solo results have a roster but no combat statistics.
+  const ratingsOnly = !hasKD && !columns.length;
+  if (ratingsOnly) {
+    if (b.queue === "trophy" && players.some(p => Number.isFinite(playerHero(p).trophies)))
+      columns.push({key:"trophies",label:"奖杯"});
+    if (players.some(p => Number.isFinite(playerHero(p).power)))
+      columns.push({key:"power",label:"等级"});
+  }
+  const kd = s => hasKD ? `<span class="arena-kd">${s
+    ? `<span>${num(s.kills)}</span><i>/</i><span>${num(s.deaths)}</span>`
+    : "击杀/阵亡"}</span>` : "";
   const cells = s => columns.map(c => `<span class="arena-cell" data-stat="${c.key}"
-      title="${e(c.title || c.label)}">${s ? num(c.value(s)) : c.label}</span>`).join("");
+      title="${c.label}">${s ? num(s[c.key]) : c.label}</span>`).join("");
   function playerRow(p) {
     const h = playerHero(p), s = p.stats || {};
     const self = p.tag && p.tag === tag;
     const name = ui.heroName(h.name, h.id);
     const cups = b.queue === "trophy" && Number.isFinite(h.trophies);
     const power = Number.isFinite(h.power) ? num(h.power) + "级" : "";
-    const ratings = (cups ? icon("trophy") + '<span>' + num(h.trophies) + '</span>' : "") +
+    const ratings = ratingsOnly ? "" : (cups ? icon("trophy") + '<span>' + num(h.trophies) + '</span>' : "") +
       (power ? (cups ? '<i>·</i>' : "") + '<span>' + power + '</span>' : "");
     const stats = [["英雄等级",num(h.power)]];
     if (cups) stats.push(["英雄奖杯",num(h.trophies)]);
     if (hasKD) stats.push(["击杀",num(s.kills)], ["阵亡",num(s.deaths)]);
-    for (const c of columns) stats.push([c.title || c.label,num(c.value(s))]);
+    if (!ratingsOnly) {
+      for (const c of columns) stats.push([c.label,num(s[c.key])]);
+    }
     return `<div class="squad-player${self ? " is-self" : ""}">
       <details><summary class="arena-row" aria-description="展开或收起全场所有人的表现">
         <span class="arena-player">
           <span class="arena-face">${ui.art(h.id, "")}${p===star ? '<em aria-label="最佳玩家">'+icon("star")+'</em>' : ""}</span>
-          <span><b title="${e(name)}">${e(name)}${self ? '<em>我</em>' : ""}</b>
+          <span><b class="${name.length > 4 ? "long-name" : ""}" title="${e(name)}">${e(name)}${self ? '<em>我</em>' : ""}</b>
             <span class="arena-ratings">${ratings}</span></span>
-        </span>${kd(s)}${cells(s)}
+        </span>${kd(s)}${cells(ratingsOnly ? h : s)}
       </summary><dl class="arena-extra">${stats.map(([key,val])=>
         `<div><dt>${e(key)}</dt><dd>${val}</dd></div>`).join("")}</dl></details></div>`;
   }
@@ -532,32 +563,14 @@ export function battleBoard(b, teams, myTeam, tag, ui, metric) {
     return `<section class="arena-team"><h3 class="arena-row"><strong>${label}</strong>
       ${kd()}${cells()}</h3>${team.map(playerRow).join("")}</section>`;
   }).join("");
-  const filters = columns.length > 1 ? `<div class="arena-switch" role="group" aria-label="对比同一项数据">
-    ${columns.map(c=>`<button type="button" data-metric="${c.key}" aria-pressed="${c.key===selected}"
-      aria-label="${e(c.title || c.label)}">${c.label}</button>`).join("")}</div>` : "";
-  const map = mapLabel(b.map,b.mode) || "地图未知";
-  const mode = ui.mode(b.mode,b.raw.event?.modeId);
-  const url = mapImage(b);
-  const layout = url ? `<button class="arena-map" type="button" aria-haspopup="dialog" aria-label="放大地图 · ${e(map)}">
-    <img draggable="false" referrerpolicy="no-referrer" src="${e(url)}" alt="${e(map)} · ${e(mode)}">
-    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/></svg></button>` : "";
   return `<div class="arena-board${url ? "" : " no-map"}">
-    <div class="arena-place">${layout}<div><b>${e(map)}</b><span>${e(mode)}</span>
-      <span>${e(ui.queue(b.queue || ""))}</span></div>${matchCups(b.queue,teams,myTeam,tag)}</div>
-    <div class="arena-roster" data-active="${selected || ""}">
-      ${filters}${groups || '<p class="caption">这场对局未记录阵容。</p>'}
+    ${battleSummary(b, ui, result, matchCups(b.queue,teams,myTeam,tag), url)}
+    <div class="arena-roster${hasKD ? " has-kd" : ""}">
+      ${groups || '<p class="caption">这场对局未记录阵容。</p>'}
     </div></div>`;
 }
 
-export function bindBoard(panel, state) {
-  const roster = panel.querySelector(".arena-roster");
-  const filters = roster.querySelector(".arena-switch");
-  if (filters) filters.onclick = ev => {
-    const button = ev.target.closest("button");
-    if (!button) return;
-    state.metric = roster.dataset.active = button.dataset.metric;
-    for (const item of filters.children) item.setAttribute("aria-pressed",item === button);
-  };
+export function bindBoard(panel) {
   const image = panel.querySelector(".arena-map img");
   if (!image) return;
   const unavailable = () => {

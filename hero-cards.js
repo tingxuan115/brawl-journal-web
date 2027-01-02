@@ -1,5 +1,5 @@
-import {esc, icon, num, pct} from "./charts.js?v=873d19b3c47ff434";
-import {roleNames} from "./combat.js?v=873d19b3c47ff434";
+import {esc, icon, num, pct} from "./charts.js?v=710c1770b465a2ab";
+import {roleNames} from "./combat.js?v=710c1770b465a2ab";
 
 const fields = [
   ["kills","击杀"], ["deaths","阵亡"], ["damage_dealt","输出"],

@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, installReview, battleBoard, bindBoard } from "./replay.js?v=873d19b3c47ff434";
-import { shareDialog, shareModel } from "./souvenir.js?v=873d19b3c47ff434";
-import { teamPage, matchRanking, caseName } from "./team.js?v=873d19b3c47ff434";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=873d19b3c47ff434";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=873d19b3c47ff434";
-import { mapLabel } from "./map-names.js?v=873d19b3c47ff434";
-import { requestData, deviceNotes } from "./transport.js?v=873d19b3c47ff434";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=873d19b3c47ff434";
+import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, installReview, battleBoard, bindBoard } from "./replay.js?v=710c1770b465a2ab";
+import { shareDialog, shareModel } from "./souvenir.js?v=710c1770b465a2ab";
+import { teamPage, matchRanking, caseName } from "./team.js?v=710c1770b465a2ab";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=710c1770b465a2ab";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=710c1770b465a2ab";
+import { mapLabel } from "./map-names.js?v=710c1770b465a2ab";
+import { requestData, deviceNotes } from "./transport.js?v=710c1770b465a2ab";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=710c1770b465a2ab";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,9 +13,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=873d19b3c47ff434";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=873d19b3c47ff434";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=873d19b3c47ff434";
+} from "./combat.js?v=710c1770b465a2ab";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=710c1770b465a2ab";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=710c1770b465a2ab";
 import {
   pages as views,
   journalZone,
@@ -29,7 +29,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=873d19b3c47ff434";
+} from "./routes.js?v=710c1770b465a2ab";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -94,7 +94,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=873d19b3c47ff434")
+  fetch("./media/catalog.json?v=710c1770b465a2ab")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -3010,7 +3010,6 @@ $("dialog-content").addEventListener("click", (event) => {
 
 function detail(id, options = {}) {
   const matches = reviewSequence(options.source, id);
-  const state = options.state || {};
   const show = (stamp, direction) => {
     const match = matches.find(m => m.played_at === stamp);
     trails.select(stamp);
@@ -3018,7 +3017,7 @@ function detail(id, options = {}) {
     ++detailId;
     panel.innerHTML = matchSkeleton(match);
     panel.scrollTop = 0;
-    loadReview(stamp, {...options, state, write:options.write && !direction}, direction, () => show(stamp, direction));
+    loadReview(stamp, {...options, write:options.write && !direction}, direction, () => show(stamp, direction));
   };
   modal("单场复盘", "");
   disposeReview = installReview($("drawer"), matches, id, replayUI, show);
@@ -3047,15 +3046,7 @@ async function loadReview(id, options, direction, retry) {
     const outcome = b.placement > 0 ? "第 " + num(b.placement) + " 名" : results[result] || "—";
     const change = b.queue === "trophy" ? battleReading(b) : "";
     const tone = result === "victory" ? "positive" : result === "defeat" ? "negative" : "";
-    const head = `<div class="arena-summary"><div class="match-outcome">
-      <strong class="${tone}">${e(outcome)}</strong>${change ? "<span>"+change+"</span>" : ""}
-      </div><div class="arena-when"><time datetime="${e(id)}">${e(date(id,true))}</time>
-      ${b.duration > 0 ? "<span>"+fmtDuration(b.duration)+"</span>" : ""}</div>
-      <button id="bookmarkMatch" type="button" class="bookmark" aria-pressed="${Boolean(b.favorite)}">
-        ${icon("star")}<span>${b.favorite ? "已收藏" : "收藏这场对局"}</span></button>
-      <button class="match-share" id="shareSingle" type="button">${icon("share")}<span>分享战报</span></button>
-      </div><span id="bookmarkStatus" class="caption" role="status"></span>`;
-    const board = battleBoard(b, ordered, myTeam, D.tag, replayUI, options.state.metric);
+    const board = battleBoard(b, ordered, myTeam, D.tag, replayUI, {outcome, tone, change});
     const compare =
       ordered.length === 2 && myTeam && ordered.flat().some(p => Number.isFinite(p.stats?.kills))
         ? '<h3 class="squad-label">双方表现</h3><div class="team-legend"><span>我方</span><span>对方</span></div>' +
@@ -3098,7 +3089,7 @@ async function loadReview(id, options, direction, retry) {
       openComparison(comparisons, replayUI, index, {[b.result]:id}));
     const panel = $("dialog-content");
     panel.innerHTML =
-      '<div class="arena-sheet" data-id="' + e(id) + '">' + head + board + '</div>' +
+      '<div class="arena-sheet" data-id="' + e(id) + '">' + board + '</div>' +
       (b.archive_only ? '<p class="archive-notice">仅存档 · 首份账号快照前的对局，不计入统计</p>' : "") +
       (back ? '<button class="pair-return" type="button">‹ ' +
         (options.back ? "返回胜负对照" : "对照同图胜负") + '</button>' : "") +
@@ -3140,7 +3131,7 @@ async function loadReview(id, options, direction, retry) {
       field("回放链接", "replay", n.replay, "url") +
       formEnd(Boolean(Object.keys(n).length)) +
       "</details>";
-    bindBoard(panel, options.state);
+    bindBoard(panel);
     panel.scrollTop = 0;
     if (direction && !matchMedia("(prefers-reduced-motion: reduce)").matches)
       panel.querySelector(".arena-sheet").animate(
