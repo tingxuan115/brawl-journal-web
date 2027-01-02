@@ -47,6 +47,7 @@ function lineup(row) {
 function totals(rows) {
   let w = 0, l = 0, d = 0, cups = 0, cupCount = 0, duration = 0, timed = 0;
   for (const r of rows) {
+    if (r.archive_only || r.conflict || r.round_only) continue;
     if (r.valid) {
       if (r.result === "victory") w++;
       else if (r.result === "defeat") l++;
@@ -66,7 +67,7 @@ function totals(rows) {
     trophy_change:cupCount ? cups : null, trophy_change_n:cupCount,
     duration:timed ? duration : null, duration_n:timed};
 }
-function summary({id, rows, unfiltered}, detail) {
+function summary({id, rows, unfiltered, original}, detail) {
   const shared = key => rows.every(r => r[key] === rows[0][key]) ? rows[0][key] : null;
   const base = {id, start:rows[0].played_at, end:rows.at(-1).played_at,
     preview:rows.slice(-3).reverse(), mode:shared("mode"), map:shared("map")};
@@ -78,11 +79,16 @@ function summary({id, rows, unfiltered}, detail) {
     if (id) heroes.set(id, {id, name:row.brawler_name, games:(heroes.get(id)?.games || 0)+1, last});
   }
   const timeline = rows.map(r => ({...r, result:r.valid ? r.result : null,
+    trophy_change:r.conflict || r.round_only || r.queue !== "trophy" ? null : r.trophy_change,
     trio:!r.placement && r.allies.length === 2 && r.enemies.length === 3}));
   const result = {...base, ...totals(rows), queue:shared("queue"), brawler:shared("brawler"),
     brawler_name:shared("brawler_name"), timeline,
     outcomes:timeline.map(m => ({victory:"W",defeat:"L",draw:"D"})[m.result] || "?").join(""),
     heroes:[...heroes.values()].sort((a,b)=>b.games-a.games || b.last-a.last).slice(0,4)};
+  if (original?.length > rows.length) {
+    result.group_games = original.length;
+    if (detail) result.full_session = summary({id, rows:original}, false);
+  }
   if (unfiltered) result.all_results = totals(unfiltered);
   if (detail && rows.length >= 6) {
     const mid = Math.floor(rows.length/2);
@@ -140,7 +146,7 @@ export function browse(index, q, changes, now = Date.now()) {
       (!q.since || r.played_at >= q.since) && (!q.until || r.played_at <= q.until));
     const filtered = candidates.filter(r => !q.result || r.result === q.result ||
       (q.result === "placement" && r.placement != null));
-    if (filtered.length) selected.push({id,rows:filtered,unfiltered:q.result ? candidates : null});
+    if (filtered.length) selected.push({id,rows:filtered,original:games,unfiltered:q.result ? candidates : null});
   }
   // Sessions are newest first but events within each session are chronological.
   observed.sort((a,b) => a.played_at < b.played_at ? -1 : a.played_at > b.played_at ? 1 : 0);

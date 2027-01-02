@@ -1,5 +1,5 @@
-import { esc, icon, num, pct } from "./charts.js?v=ff17788dff37c829";
-import { mapLabel } from "./map-names.js?v=ff17788dff37c829";
+import { esc, icon, num, pct } from "./charts.js?v=b237b591fd697492";
+import { mapLabel } from "./map-names.js?v=b237b591fd697492";
 
 // Date strings are Beijing civil dates, so this also works off-line across midnight.
 const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);
@@ -7,6 +7,20 @@ const dayNumber = day => Math.floor(Date.parse(day + "T00:00:00Z") / 86400000);
 // Public editions have a publication timestamp. The local dashboard reads polls directly.
 export function updateStamp(data) {
   return data.published || data.status.battle_at;
+}
+
+// A fresh deployment can still contain old or incomplete collector data.
+export function collectionWarning(data, now = Date.now()) {
+  const {battle_at, profile_at, latest} = data.status || {};
+  const asOf = data.published ? Date.parse(data.published) : now;
+  const missing = stamp => !stamp || asOf - Date.parse(stamp) > 15 * 60000;
+  const delayed = [];
+  if (latest?.battle_error || missing(battle_at)) delayed.push("对局");
+  if (latest?.profile_error || missing(profile_at)) delayed.push("档案");
+  const notices = [];
+  if (delayed.length) notices.push(delayed.join("和") + "采集延迟，当前显示上次记录。");
+  if (latest?.skipped_battles > 0) notices.push("本次采集有 " + latest.skipped_battles + " 条对局未能解析。");
+  return notices.join("");
 }
 
 // The feed can outlive a rolling boundary. Apply only expired aggregate

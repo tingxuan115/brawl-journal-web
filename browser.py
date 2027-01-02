@@ -75,6 +75,8 @@ def run_request(request):
     route,q=req["route"],req["query"]
     now=datetime.now(timezone.utc)
     if route=="api/journal":
+        if req.get("published") and q.get("period") in ("7", "30", "90"):
+            now=datetime.fromisoformat(req["published"])
         value=journal.journal(path,q,now)
     elif route=="api/battle":
         value=store.battle_detail(path,q["id"])

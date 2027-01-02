@@ -1,10 +1,10 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=ff17788dff37c829";
-import { mapLabel, mapImage } from "./map-names.js?v=ff17788dff37c829";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=b237b591fd697492";
+import { mapLabel, mapImage } from "./map-names.js?v=b237b591fd697492";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };
 const clock = (m, date) => date(m.played_at, true).slice(-5);
-const points = m => m.queue === "trophy" && Number.isFinite(m.trophy_change) ? cupChange(m.trophy_change) : "";
+const points = m => !m.conflict && !m.round_only && m.queue === "trophy" && Number.isFinite(m.trophy_change) ? cupChange(m.trophy_change) : "";
 const nameOf = (m, ui) => ui.heroName(m.brawler_name, m.brawler);
 
 export function reviewGroups(matches) {
@@ -42,7 +42,7 @@ export function longestRun(matches, gaps = []) {
 
 // Keep individual marks usable on small screens. Dragging is handled by the
 // parent so the preview follows a finger even when a mark is only a few px wide.
-export function ribbon(matches, key, ui, data) {
+export function ribbon(matches, key, ui, data, groupGames) {
   if (!matches?.length) return "";
   const marked = new Set([...(data.noted || []), ...(data.bookmarks || [])]);
   const parts = [];
@@ -59,8 +59,9 @@ export function ribbon(matches, key, ui, data) {
   }
   let legend = "";
   if (!summary) {
-    const longest = longestRun(matches, gaps);
-    const caption = longest >= 2 ? "最高 " + longest + " 连胜" : "逐局记录";
+    const partial = groupGames > matches.length;
+    const longest = partial ? 0 : longestRun(matches, gaps);
+    const caption = partial ? "筛选 " + matches.length + " / " + groupGames + " 局" : longest >= 2 ? "最高 " + longest + " 连胜" : "逐局记录";
     legend = '<div class="trail-legend"><span>点按复盘 · 滑动预览</span><span>' + caption + '</span></div>';
   }
   return '<div class="match-trail" data-trail="' + e(key) + '">' +
@@ -517,7 +518,7 @@ function battleSummary(b, ui, {outcome, tone, change}, cups, url) {
 export function battleBoard(b, teams, myTeam, tag, ui, result) {
   const url = mapImage(b);
   const players = teams.flat();
-  const star = starOf(players, b.raw.battle.starPlayer);
+  const star = starOf(players, b.raw?.battle?.starPlayer);
   const columns = mainStats.filter(c => players.some(p => Number.isFinite(p.stats?.[c.key])));
   const hasKD = players.some(p => Number.isFinite(p.stats?.kills) || Number.isFinite(p.stats?.deaths));
   // Some solo results have a roster but no combat statistics.

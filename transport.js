@@ -1,16 +1,13 @@
-import {readFeed, readPacket, behind} from "./reader.js?v=ff17788dff37c829";
+import {readFeed, readPacket, behind} from "./reader.js?v=b237b591fd697492";
 export const isStale = data => Boolean(data.published) && behind(data);
-import {browse} from "./log.js?v=ff17788dff37c829";
+import {browse} from "./log.js?v=b237b591fd697492";
 export const deviceNotes=true;
 const storageName="brawl-journal-device-records-v1";
-let key,localReady,privateWriteError,feed,offline=false,worker,ready,lastCheck=0,checking,changes={notes:{},favorites:{}},sequence=0;
+let storedVersion,feed,offline=false,worker,ready,lastCheck=0,checking,changes={notes:{},favorites:{}},sequence=0;
 const pending=new Map();
 const packs = new Map();
 const decode=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const encode=b=>{let s="";for(const x of b)s+=String.fromCharCode(x);return btoa(s);};
-async function clearText(bytes){
-  return crypto.subtle.decrypt({name:"AES-GCM",iv:bytes.slice(0,12)},key,bytes.slice(12));
-}
 function stopWorker(){
   worker?.terminate();worker=null;ready=null;
   for(const task of pending.values())task.reject(new Error("数据已更新，请重试"));
@@ -25,7 +22,7 @@ async function refresh(){
     const updated = result.value;
     if (!feed || Date.parse(updated.published) > Date.parse(feed.published)) {
       if (feed && feed.tag !== updated.tag) stopWorker();
-      const retained = new Set([...Object.values(updated.pages || {}), updated.recent,
+      const retained = new Set([...Object.values(updated.pages || {}), updated.recent, updated.log_index_file,
         ...(updated.older || []).map(entry => entry[2])]);
       for (const file of packs.keys()) if (!retained.has(file)) packs.delete(file);
       feed=updated;
@@ -39,28 +36,89 @@ async function refresh(){
 }
 // Start the public feed while the browser prepares the interface modules.
 export function prepareOverview(){return refresh();}
-async function loadDeviceNotes(){
-  // Existing devices retain their own notes without a sign-in step.
-  const stored=localStorage.getItem(storageName);
-  const deviceKey="brawl-journal-device-key-v1";
+const deviceKey="brawl-journal-device-key-v1";
+const legacyKey="brawl-journal-access-v1";
+const blankRecords=()=>({notes:{},favorites:{}});
+let storageError="";
+async function deviceState(stored) {
   let code=localStorage.getItem(deviceKey);
-  if(!code && stored){
-    const legacy=localStorage.getItem("brawl-journal-access-v1");
-    if(legacy)code=legacy.replaceAll("-","+").replaceAll("_","/");
-    else throw Error("此设备的旧笔记密钥不可用，无法修改笔记。");
+  if (!code && stored) {
+    code=localStorage.getItem(legacyKey)?.replaceAll("-","+").replaceAll("_","/");
+    if (!code) throw Error("旧笔记密钥不可用，已保留原始记录。");
   }
-  if(!code)code=encode(crypto.getRandomValues(new Uint8Array(32)));
-  key=await crypto.subtle.importKey("raw",decode(code),"AES-GCM",false,["encrypt","decrypt"]);
-  if(stored)changes=JSON.parse(new TextDecoder().decode(await clearText(decode(stored))));
-  localStorage.setItem(deviceKey,code);
-  localStorage.removeItem("brawl-journal-access-v1");
+  code ??= encode(crypto.getRandomValues(new Uint8Array(32)));
+  const key=await crypto.subtle.importKey("raw",decode(code),"AES-GCM",false,["encrypt","decrypt"]);
+  let records=blankRecords();
+  if (stored) {
+    const bytes=decode(stored);
+    const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes.slice(0,12)},key,bytes.slice(12));
+    records=JSON.parse(new TextDecoder().decode(clear));
+    if (!records?.notes || !records?.favorites) throw Error("私人记录格式有误。");
+  }
+  return {code,key,records};
 }
+
+async function refreshRecords() {
+  try {
+    const stored=localStorage.getItem(storageName);
+    if (stored === storedVersion && !storageError) return;
+    const records=stored ? (await deviceState(stored)).records : blankRecords();
+    if (localStorage.getItem(storageName)!==stored) return refreshRecords();
+    changes=records;
+    storedVersion=stored;
+    storageError="";
+  } catch {
+    storageError="暂时无法读取此浏览器的私人记录。原记录已保留。";
+  }
+}
+
+// Initial key creation and each read–merge–write share one origin lock.
+// Never use a tab's in-memory snapshot as the base of a write.
+async function commitEdit(body, result) {
+  if (!navigator.locks?.request) throw Error("此浏览器不支持安全的跨页保存，请更新浏览器。");
+  return navigator.locks.request(storageName, async()=>{
+    const stored=localStorage.getItem(storageName);
+    const {code,key,records}=await deviceState(stored);
+    const current=records[result.group][result.key];
+    if (result.group==="notes" && Object.hasOwn(body,"expected")) {
+      const equal=["text","tags","replay","state","action"].every(k=>
+        (current?.[k]||"")===(body.expected?.[k]||""));
+      if (!equal) {
+        const error=Error("另一页已修改这局笔记，当前草稿尚未保存。");
+        error.savedNote=current || {};
+        throw error;
+      }
+    }
+    const next={...records,[result.group]:{...records[result.group],[result.key]:result.record},
+      revision:(records.revision || 0)+1};
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const data=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(next))));
+    const buffer=new Uint8Array(12+data.length);
+    buffer.set(iv);buffer.set(data,12);
+    if (localStorage.getItem(storageName)!==stored)
+      throw Error("私人记录已更新，请重新打开后再保存。");
+    const ciphertext=encode(buffer);
+    if (localStorage.getItem(deviceKey)!==code) localStorage.setItem(deviceKey,code);
+    localStorage.setItem(storageName,ciphertext);
+    if (localStorage.getItem(storageName)!==ciphertext) throw Error("保存未确认，请重新打开核对。");
+    storedVersion=ciphertext;
+    changes=next;
+    storageError="";
+    localStorage.removeItem(legacyKey);
+    return result;
+  });
+}
+window.addEventListener("storage",event=>{
+  if (event.key!==null && ![storageName,deviceKey].includes(event.key)) return;
+  storedVersion=undefined;
+  window.dispatchEvent(new Event("journal-records-changed"));
+});
 function rpc(payload){
   return new Promise((resolve,reject)=>{const id=++sequence;pending.set(id,{resolve,reject});worker.postMessage({id,...payload});});
 }
 function start(){
   if(!ready){
-    worker=new Worker(new URL("./worker.js?v=ff17788dff37c829",import.meta.url));
+    worker=new Worker(new URL("./worker.js?v=b237b591fd697492",import.meta.url));
     worker.onmessage=({data,ports})=>{
       if (data.packet && ports[0]) {
         const port = ports[0];
@@ -98,7 +156,11 @@ async function preset(q, data) {
   const only = (...keys) => Object.keys(q).every(k => standard.includes(k) || keys.includes(k));
   const queue = q.queue || "all";
   const period = q.period || "all";
-  if ((q.window || "100") !== "100") {
+  if (q.view === "trends" && period === "all" && only("mode")) {
+    if (q.mode && queue === "all") return "trends-mode-" + q.mode;
+    if (!q.mode && ["trophy", "league"].includes(queue)) return "trends-" + queue;
+  }
+  if ((q.window || "100") !== "100" && !(q.view === "trends" && period !== "all")) {
     if (q.view === "trends" && period === "all" && queue === "all" && only())
       return "trends-window-" + q.window;
     return;
@@ -113,7 +175,7 @@ async function preset(q, data) {
     const tiles = data.overview.analysis_tiles;
     const at = Date.parse(q.asof);
     if (!(at >= Date.parse(tiles?.topic_asof) && at <= Date.now())) return;
-    const {lineupRanks, recentTopics} = await import("./daily.js?v=ff17788dff37c829");
+    const {lineupRanks, recentTopics} = await import("./daily.js?v=b237b591fd697492");
     const snapshot = recentTopics(tiles, at);
     if (snapshot.asof !== q.asof) return;
     for (const [rank, field] of lineupRanks) {
@@ -162,15 +224,26 @@ async function quick(route, q, data) {
   if (route !== "api/journal") return;
   const {tag, status, health, profile, mode_ids} = data.overview;
   const shared = {tag, status, health, profile, mode_ids, published:data.published};
-  const log = browse(data.log_index, q, changes);
+  if (q.view === "battles" || (q.view === "maps" && q.matchups === "1")) {
+    if (!data.log_index && data.log_index_file) data.log_index = await loadPack(data.log_index_file);
+  }
+  // Calendar ranges belong to the edition. Relative-hour links keep their own clock.
+  const anchor = ["7","30","90"].includes(q.period) ? Date.parse(data.published) : Date.now();
+  const log = browse(data.log_index, q, changes, anchor);
   if (log) return {...shared, ...log};
   const key = await preset(q, data);
   if (!key || typeof key === "object") return key;
   const file = data.pages[key];
   if (!file) return;
   const page = await loadPack(file);
-  if (key.startsWith("hero-") && data.log_index) {
-    const {names,options} = data.log_index;
+  if (key.startsWith("trends") && !key.startsWith("trends-window-")) {
+    const {roll_windows, ...details} = page;
+    const size = q.window || "100";
+    if (size !== "100" && !Object.hasOwn(roll_windows || {}, size)) return;
+    return {...shared, ...details, roll:size === "100" ? page.roll : roll_windows[size]};
+  }
+  if (key.startsWith("hero-") && (data.directory || data.log_index)) {
+    const {names,options} = data.directory || data.log_index;
     const {comparisons, ...details} = page;
     if (q.compare_mode && q.compare_mode !== page.combat.mode) {
       if (!Object.hasOwn(comparisons || {}, q.compare_mode)) return;
@@ -202,14 +275,14 @@ function recentEdit(body) {
 }
 
 async function operate(route,query,body,options){
-  localReady ??= loadDeviceNotes().catch(()=>{privateWriteError="此浏览器暂时无法保存私人记录。";});
+  const localReady = refreshRecords();
   if (options.retry) lastCheck = 0;
   // A slow refresh must not prevent navigation inside a working edition.
   if (!feed || options.background || options.retry) await refresh();
   else if (Date.now()-lastCheck >= 55000) refresh().catch(()=>{});
   await localReady;
   if (options.signal?.aborted) throw new DOMException("Aborted","AbortError");
-  if(route==="api/annotation" && privateWriteError)throw Error(privateWriteError);
+  if(route==="api/annotation" && storageError)throw Error(storageError);
   // A missing optional pack (for example during CDN propagation) is recoverable.
   let snapshot = feed;
   let fast = await quick(route, query, snapshot).catch(() => undefined);
@@ -223,22 +296,19 @@ async function operate(route,query,body,options){
   }
   if (fast) return fast;
   if (options.signal?.aborted) throw new DOMException("Aborted","AbortError");
+  if (route === "api/annotation" && !feed.log_index && feed.log_index_file && !feed.recent_ids?.includes(body?.battle)) {
+    const edition = feed;
+    edition.log_index = await loadPack(edition.log_index_file).catch(() => undefined);
+  }
   let result = route === "api/annotation" && recentEdit(body);
   if (!result) {
     await start();
     if (options.signal?.aborted) throw new DOMException("Aborted","AbortError");
-    result=await rpc({shards:snapshot.shards,request:{route,query,body},changes});
+    result=await rpc({shards:snapshot.shards,request:{route,query,body,published:snapshot.published},changes});
     // Keep the publication time paired with the shards used by this worker query.
     if (route === "api/journal") result.published = snapshot.published;
   }
-  if(route==="api/annotation"){
-    const next = {...changes,[result.group]:{...changes[result.group],[result.key]:result.record}};
-    const iv=crypto.getRandomValues(new Uint8Array(12));
-    const data=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(next))));
-    const buffer=new Uint8Array(12+data.length);buffer.set(iv);buffer.set(data,12);
-    localStorage.setItem(storageName,encode(buffer));
-    changes=next;
-  }
+  if(route==="api/annotation")return commitEdit(body,result);
   return result;
 }
 export async function requestData(address,options={}){
@@ -246,6 +316,7 @@ export async function requestData(address,options={}){
   const result=await operate(u.pathname.slice(1),Object.fromEntries(u.searchParams),options.body?JSON.parse(options.body):null,options);
   if (u.pathname === "/api/journal") {
     if (offline) result.offline = true;
+    if (storageError) result.record_warning=storageError;
     if (result.daily_pool) {
       result.map_picks ??= feed.overview.map_picks || [];
       result.ranked_picks ??= feed.overview.ranked_picks;

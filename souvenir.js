@@ -1,6 +1,6 @@
-import {esc as e, num, pct, signed, icon} from "./charts.js?v=ff17788dff37c829";
-import { mapLabel } from "./map-names.js?v=ff17788dff37c829";
-import { longestRun } from "./replay.js?v=ff17788dff37c829";
+import {esc as e, num, pct, signed, icon} from "./charts.js?v=b237b591fd697492";
+import { mapLabel } from "./map-names.js?v=b237b591fd697492";
+import { longestRun } from "./replay.js?v=b237b591fd697492";
 
 const label = {victory:"胜利",defeat:"失败",draw:"平局"};
 const cap = (x,n=24) => Array.from(String(x || "")).slice(0,n).join("");
@@ -35,9 +35,9 @@ export function shareModel(kind, data, ui, gaps = []) {
     return {kind, id:r.brawler_id, title:ui.heroName(r.brawler_name,r.brawler_id),
       sub:[ui.mode(r.mode),mapLabel(r.map,r.mode)].filter(Boolean).join(" · "), date:ui.date(r.played_at,true).slice(0,5),
       value:r.placement?"第 "+num(r.placement)+" 名":label[r.result] || "对局记录",
-      unit:r.queue==="trophy" && r.trophy_change!=null ? netCups(r.trophy_change)+" 杯" : "",
+      unit:!r.conflict && !r.round_only && r.queue==="trophy" && r.trophy_change!=null ? netCups(r.trophy_change)+" 杯" : "",
       stats:[["击杀",num(r.kills)],["阵亡",num(r.deaths)],["输出伤害",num(r.damage_dealt)]],
-      kicker:r.archive_only?"仅存档":"单场战报", ribbon:""};
+      kicker:r.archive_only?"仅存档":r.conflict?"记录冲突":r.round_only?"单回合":"单场战报", ribbon:""};
   }
   if(kind==="career") {
     const r=data.career, star=r.hero;
@@ -49,11 +49,13 @@ export function shareModel(kind, data, ui, gaps = []) {
       ribbon:"",record:r.best_day ? "单日最高净杯  "+netCups(r.best_day.change)+" 杯" :
         "累计胜场  "+num(r.wins)+" 场"};
   }
-  const s=data, star=s.heroes?.[0];
+  const s=data.full_session || data, star=s.heroes?.[0];
   return {kind:"session", id:star?.id,
     title:star?ui.heroName(star.name,star.id):"本组对局",
     sub:[s.mode?ui.mode(s.mode):"多模式",mapLabel(s.map,s.mode),star?"出场 "+star.games+" 局":""].filter(Boolean).join(" · "),
-    date:ui.date(s.start,true).slice(0,5),value:pct(s.rate),unit:"本组胜率",kicker:"本组战报",
+    date:ui.date(s.start,true).slice(0,5),value:pct(s.rate),unit:"本组胜率",kicker:data.full_session ? "完整组战报" : "本组战报",
+    scope:data.full_session ? "共 " + num(s.games) + " 局 · " + s.w + " 胜 " + s.l + " 负" +
+      (s.d ? " " + s.d + " 平" : "") + " · " + pct(s.rate) : "",
     stats:[["对局",num(s.games)],["胜 / 负",s.w+" / "+s.l],sessionMetric(s, gaps)],
     ribbon:s.outcomes || ""};
 }
@@ -149,7 +151,8 @@ export async function drawCard(canvas, model, alias, artwork) {
 
 export function shareDialog(model, player, modal, back) {
   modal("分享战报",'<div class="poster-layout"><div class="poster-frame"><canvas width="'+exportWidth+'" height="'+exportHeight+'" aria-label="'+e(model.kicker)+'预览"></canvas></div>'+
-    '<div class="poster-tools"><b>'+e(model.kicker)+'</b><p>默认匿名，不含玩家标签、笔记或他人资料。</p>'+
+    '<div class="poster-tools"><b>'+e(model.kicker)+'</b>'+
+      (model.scope ? '<p>'+e(model.scope)+'</p>' : '')+'<p>默认匿名，不含玩家标签、笔记或他人资料。</p>'+
     (player?'<label><input type="checkbox" id="includeAlias"> 显示我的昵称</label>':'')+
     '<div class="poster-actions"><a class="btn primary" id="savePoster" download="Brawl-Journal-'+model.kind+'.png" aria-disabled="true">'+icon("save")+'保存图片</a>'+
     '<button class="btn" id="sendPoster" hidden>'+icon("share")+'系统分享</button></div>'+

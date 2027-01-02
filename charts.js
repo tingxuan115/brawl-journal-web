@@ -255,7 +255,7 @@ export function timeTicks(first, last, limit, timeZone) {
 let shadeId = 0;
 export function chart(
   node,
-  { points, kind, timeZone, unit, inspect, interactive = true, peak = null },
+  { points, kind, timeZone, unit, inspect, interactive = true, peak = null, initialIndex = -1 },
 ) {
   const plot = node.querySelector(".trend-plot");
   const rate = kind === "winrate";
@@ -427,6 +427,7 @@ export function chart(
       (interactive ? "，横向滑动或使用左右方向键查看各点" : ""),
   );
   draw();
+  if (interactive && initialIndex >= 0) select(initialIndex);
   const observer = new ResizeObserver(draw);
   observer.observe(plot);
   return () => observer.disconnect();
