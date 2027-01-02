@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=c7bbd2ce970a1c22";
+import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=6e3cf40d128dcb11";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -127,7 +127,8 @@ function heroes(q) {
   return `<section class="full panel hero-collection">
       <div class="toolbar hero-toolbar">${line("100%",44)}${line("100%",44)}</div>
       <div class="role-section"><div class="role-switch">${line(52,13).repeat(8)}</div></div>
-      <div class="hero-stack"><div class="hero-lane"><div class="hero-gallery">${cards}</div></div></div>
+      <div class="hero-stack"><div class="hero-lane"><div class="hero-gallery">${cards}</div></div>
+      <span class="deck-index">${line(46,9)}</span></div>
     </section>`;
 }
 

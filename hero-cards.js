@@ -1,5 +1,5 @@
-import {esc, icon, num, pct} from "./charts.js?v=c7bbd2ce970a1c22";
-import {roleNames} from "./combat.js?v=c7bbd2ce970a1c22";
+import {esc, icon, num, pct} from "./charts.js?v=6e3cf40d128dcb11";
+import {roleNames} from "./combat.js?v=6e3cf40d128dcb11";
 
 const fields = [
   ["kills","击杀"], ["deaths","阵亡"], ["damage_dealt","输出"],
@@ -22,21 +22,25 @@ function card(item, index, count) {
   const {id, name, job, owned, cups, href, games=0} = item;
   const rate = pct(item.rate);
   const jobName = roleNames[job] || "英雄";
+  const word = /^[a-z .&'-]{2,10}$/i.test(item.original || "") ? item.original.toUpperCase() : "";
   const facts = [name, jobName, owned ? "已拥有" : "未拥有", owned ? num(cups)+" 杯" : "",
     num(games)+" 场", "胜率 "+rate, "第 "+(index+1)+" 位，共 "+count+" 位"].filter(Boolean).join("，");
   return `<a class="hero-tile deck-item" data-go href="${esc(href)}"
       aria-label="${esc(facts)}" data-id="${id}" aria-describedby="hero-means-${id}" draggable="false" tabindex="-1">
     <span class="deck-card" data-job="${esc(job)}">
       <span class="deck-poster${owned?"":" unowned"}">
+        ${word ? `<span class="deck-word" aria-hidden="true">${esc(word)}</span>` : ""}
         <img alt="" draggable="false" decoding="async" data-reel-art="${id}">
         <span class="tile-cups">${owned?icon("trophy")+num(cups):"未拥有"}</span>
       </span>
+      <span class="deck-info">
       <span class="deck-copy"><strong class="tile-name"${name.length>4?" data-long":""}>${esc(name)}</strong>
         <span class="deck-meta">${esc(jobName)}<span>${num(games)} 场</span></span>
       </span>
       <span class="deck-stats" id="hero-means-${id}">
         <span class="deck-stat deck-result"><small>胜率</small><strong>${Number.isFinite(item.rate)?rate.slice(0,-1)+"<i>%</i>":"—"}</strong></span>
         ${fields.map(([key,label]) => reading(item,key,label)).join("")}
+      </span>
       </span>
     </span>
   </a>`;
@@ -50,6 +54,7 @@ export function heroCards(items) {
       <div class="hero-gallery" id="heroGallery">${items.map((it,i)=>card(it,i,items.length)).join("")}</div>
     </div>
     ${items.length>1 ? turn(-1,"上一位英雄")+turn(1,"下一位英雄") : ""}
+    <span class="deck-index" aria-hidden="true"><b>01</b> / ${items.length}</span>
     <span class="sr-only" aria-live="polite" aria-atomic="true" id="deckNotice"></span>
   </div>`;
 }
@@ -107,10 +112,12 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
   if (!lane) return;
   const cards = [...lane.querySelector(".hero-gallery").children].map(el=>({
     el, face:el.firstElementChild, img:el.querySelector("img"), name:el.querySelector(".tile-name").textContent,
+    info:el.querySelector(".deck-info"), cups:el.querySelector(".tile-cups"), level:0,
   }));
   const max = cards.length-1;
   const arrows = root.querySelectorAll("[data-deck-step]");
   const notice = root.querySelector("#deckNotice");
+  const ordinal = root.querySelector(".deck-index b");
   const events = new AbortController();
   const on = (el,type,fn,opts={}) => el.addEventListener(type,fn,{...opts,signal:events.signal});
   const clamp = i => Math.max(0, Math.min(max,i));
@@ -246,6 +253,7 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
     const current=cards[index].el;
     current.tabIndex=0;
     current.classList.add("in-view");
+    ordinal.textContent=String(index+1).padStart(2,"0");
     if (followFocus) current.focus({preventScroll:true});
     if (max) {
       arrows[0].disabled=index===0;
@@ -258,11 +266,23 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
     // A browser can report scrollLeft in whole pixels. Don't accumulate that
     // rounding error across orientation changes, or ever scroll on release.
     const x=lane.scrollLeft;
-    if (Math.abs(position*pitch-x)>.5) position=clamp(x/pitch);
+    // An explicit keyboard/arrow step targets a whole card. Retain that
+    // logical position across resizes even if the final pixel was rounded.
+    if (requested != null && Math.abs(requested*pitch-x)<=.5) position=requested;
+    else if (Math.abs(position*pitch-x)>.5) position=clamp(x/pitch);
     select(Math.round(position));
     remember(cards[index].el.dataset.id,position-index);
-    if (timeline) return;
-    for (let i=clamp(index-4);i<=clamp(index+4);i++) place(i);
+    // A per-card CSS transition allocates hundreds of animations on a long
+    // fling. Fade just the incoming/outgoing information with the rail itself.
+    for (let i=clamp(index-4);i<=clamp(index+4);i++) {
+      const card=cards[i], distance=Math.abs(i-position);
+      const level=Math.min(1,Math.max(0,(.92-distance)/.42));
+      if (level!==card.level) {
+        card.level=level;
+        card.info.style.opacity=card.cups.style.opacity=String(level);
+      }
+      if (!timeline) place(i);
+    }
   }
 
   function settled() {

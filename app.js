@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, installReview, battleBoard, bindBoard } from "./replay.js?v=c7bbd2ce970a1c22";
-import { shareDialog, shareModel } from "./souvenir.js?v=c7bbd2ce970a1c22";
-import { teamPage, matchRanking, caseName } from "./team.js?v=c7bbd2ce970a1c22";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=c7bbd2ce970a1c22";
-import { dailyCard, lineupRanks, recentTopics, updateStamp, collectionWarning } from "./daily.js?v=c7bbd2ce970a1c22";
-import { mapLabel, mapImage } from "./map-names.js?v=c7bbd2ce970a1c22";
-import { requestData, deviceNotes, isStale } from "./transport.js?v=c7bbd2ce970a1c22";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=c7bbd2ce970a1c22";
+import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, reviewPosition, installReview, battleBoard, bindBoard } from "./replay.js?v=6e3cf40d128dcb11";
+import { shareDialog, shareModel } from "./souvenir.js?v=6e3cf40d128dcb11";
+import { teamPage, matchRanking, caseName } from "./team.js?v=6e3cf40d128dcb11";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=6e3cf40d128dcb11";
+import { dailyCard, lineupRanks, recentTopics, updateStamp, collectionWarning } from "./daily.js?v=6e3cf40d128dcb11";
+import { mapLabel, mapImage } from "./map-names.js?v=6e3cf40d128dcb11";
+import { requestData, deviceNotes, isStale } from "./transport.js?v=6e3cf40d128dcb11";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=6e3cf40d128dcb11";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,9 +13,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=c7bbd2ce970a1c22";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=c7bbd2ce970a1c22";
-import { bindNavigation, showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=c7bbd2ce970a1c22";
+} from "./combat.js?v=6e3cf40d128dcb11";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=6e3cf40d128dcb11";
+import { bindNavigation, showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=6e3cf40d128dcb11";
 import {
   pages as views,
   journalZone,
@@ -29,7 +29,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=c7bbd2ce970a1c22";
+} from "./routes.js?v=6e3cf40d128dcb11";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -98,7 +98,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=c7bbd2ce970a1c22")
+  fetch("./media/catalog.json?v=6e3cf40d128dcb11")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -668,7 +668,8 @@ function filterSheet() {
   ];
   modal(
     "筛选",
-    '<form id="sheetFilters"><div class="formgrid">' +
+    '<form id="sheetFilters"><div class="filter-groups">' +
+      '<fieldset><legend>时间与队列</legend><div class="formgrid">' +
       field("时间", "period", [
         ...(["24h","168h"].includes(q.period) ? [[q.period,periodName()]] : []),
         ["7", "近一周"],
@@ -679,31 +680,6 @@ function filterSheet() {
         ["custom", "自定义"],
       ]) +
       field("队列", "queue", [["all", "全部对局"], ...Object.entries(queueNames)]) +
-      (view === "battles"
-        ? field("赛果", "result", [
-            ["", "全部赛果"],
-            ...Object.entries(results),
-          ]) +
-          field("笔记", "noted", [
-            ["", "所有比赛"],
-            ["1", "已写笔记"],
-          ])
-        : "") +
-      field("模式", "mode", [
-        ["", "全部模式"],
-        ...D.options.mode.map((k) => [k, mode(k)]),
-      ]) +
-      field("地图", "map", [
-        ["", "全部地图"],
-        ...D.options.map.map((k) => [k, mapLabel(k, q.mode)]),
-      ]) +
-      field("使用英雄", "brawler", heroes) +
-      field("出战等级", "power", [
-        ["", "全部等级"],
-        ...Array.from({ length: 11 }, (_, i) => [i + 1, i + 1]),
-      ]) +
-      field("敌方英雄", "enemies", heroes) +
-      field("友方英雄", "allies", heroes) +
       '<div class="span range-dates">' +
       ["from", "to"]
         .map((k, i) =>
@@ -714,15 +690,52 @@ function filterSheet() {
           ),
         )
         .join("") +
-      '</div></div><div class="actions"><button class="btn primary">应用筛选</button><button type="button" id="clear" class="btn">重置</button></div><p id="rangeError" role="alert" class="field-error"></p></form>',
+      '</div></div></fieldset>' +
+      (view === "battles"
+        ? '<fieldset><legend>赛果与记录</legend><div class="formgrid">' +
+          field("赛果", "result", [
+            ["", "全部赛果"],
+            ...Object.entries(results),
+          ]) +
+          field("笔记", "noted", [
+            ["", "所有比赛"],
+            ["1", "已写笔记"],
+          ]) + '</div></fieldset>'
+        : "") +
+      '<fieldset><legend>对战环境</legend><div class="formgrid">' +
+      field("模式", "mode", [
+        ["", "全部模式"],
+        ...D.options.mode.map((k) => [k, mode(k)]),
+      ]) +
+      field("地图", "map", [
+        ["", "全部地图"],
+        ...D.options.map.map((k) => [k, mapLabel(k, q.mode)]),
+      ]) +
+      '</div></fieldset><fieldset><legend>英雄与阵容</legend><div class="formgrid">' +
+      field("使用英雄", "brawler", heroes) +
+      field("出战等级", "power", [
+        ["", "全部等级"],
+        ...Array.from({ length: 11 }, (_, i) => [i + 1, i + 1]),
+      ]) +
+      field("敌方英雄", "enemies", heroes) +
+      field("友方英雄", "allies", heroes) +
+      '</div></fieldset></div><p id="rangeError" role="alert" class="field-error"></p>' +
+      '<div class="actions"><button type="button" id="clear" class="btn">重置</button>' +
+      '<button class="btn primary">应用筛选</button></div></form>',
   );
   const form = $("sheetFilters"),
     dates = form.querySelector(".range-dates");
-  function showDates() {
+  function arrangeFields() {
     dates.hidden = form.elements.period.value !== "custom";
+    $("rangeError").textContent = "";
+    for (const field of form.querySelectorAll(".choice-field:not(.date-field)")) {
+      const text = field.querySelector("[data-choice-text]").textContent;
+      const units = [...text].reduce((n,ch)=>n+(ch.charCodeAt(0)>255 ? 1 : .6),0);
+      field.classList.toggle("span",units>6 || text.includes("、"));
+    }
   }
-  showDates();
-  form.elements.period.onchange = showDates;
+  arrangeFields();
+  form.onchange = arrangeFields;
   form.onsubmit = (ev) => {
     ev.preventDefault();
     const data = new FormData(form);
@@ -848,7 +861,7 @@ function plotHTML(
     ? series.reduce((best, p) => !p.gap && p.start && (!best || p.value > best.value) ? p : best, null)
     : null;
   const marker = peak ? link(
-    "第 " + num(peak.i) + " 局 · " + num(peak.value) + "% " + '<span aria-hidden="true">›</span>',
+    "峰值 " + num(peak.value) + "% · 第 " + num(peak.i) + " 局 " + '<span aria-hidden="true">›</span>',
     {view:"battles",period:"all",since:peak.start,until:peak.t,eligible:"1",result:"",noted:""},
     "rolling-peak") : "";
   charts.push({ series, kind, unit, empty, compact, peak });
@@ -1653,7 +1666,7 @@ function heroRows() {
   const list = orderedHeroes(ids,owned,used);
   if (!list.length) return blank("没有找到符合条件的英雄");
   return heroCards(list.map(id => ({
-    ...used.get(id), id, name:hero(id), job:roles[id] || "",
+    ...used.get(id), id, name:hero(id), original:brawlerNames[id]?.[0] || D.names[id], job:roles[id] || "",
     owned:owned.has(id), cups:owned.get(id)?.trophies,
     href:url({view:"heroes",brawler:id,page:""}),
   })));
@@ -1922,7 +1935,7 @@ function heatmap() {
   const headers = cols.map(([,s]) => "<th scope=col>" +
     e(mode(s.mode) + (byMap ? " / " + mapLabel(s.map,s.mode) : "")) + "</th>").join("");
   function value(id, s) {
-    if (!s) return '<span class="heat low" data-tip="当前范围暂无该组合的对局">—</span>';
+    if (!s) return '<span class="heat heat-empty" aria-label="无对局">—</span>';
     const comparable = Number.isFinite(s.delta);
     const tone = !comparable || s.n < 10 ? "heat-neutral" : s.delta > 0 ? "heat-up" : s.delta < 0 ? "heat-down" : "";
     const name = hero(id) + " · " + (mapLabel(s.map, s.mode) || mode(s.mode));
@@ -2007,7 +2020,7 @@ function mapsView() {
                 num(s.games) + " 场 · " + sessionResults(s) +
                 '</small></span><span class="row-tail">' +
                 pct(s.rate) +
-                "</span> ›",
+                '</span><span class="chev" aria-hidden="true">›</span>',
               { view: "maps", mode: s.mode, map: "" },
               "mode-row",
             ),
@@ -2605,16 +2618,16 @@ function matchRow(b, showHero, group) {
   const when = date(b.played_at, true);
   return (
     '<button class="log-match match" data-group="' + e(group) + '" data-id="' + e(b.played_at) + '">' +
-    '<span class="match-stamp" data-tip="' + e(showHero ? when + " · " + name : when) + '">' +
-    (showHero ? art(b.brawler_id, name, "match-portrait") : "") +
-    '<time datetime="' + e(b.played_at) + '">' + e(when.slice(-5)) + '</time></span>' +
+    (showHero ? '<span class="match-stamp" data-tip="' + e(name) + '">' +
+      art(b.brawler_id, name, "match-portrait") + '</span>' : "") +
     '<span class="row-body"><b class="match-heading ' + tone + '">' +
     '<span class="match-mode" data-tip-clip>' + modeName + '</span>' +
     '<span class="match-result">· ' + e(outcome) + '</span></b>' +
     '<small class="match-map" data-tip-clip>' + mapName + '</small></span>' +
     '<span class="row-tail">' + battleReading(b) +
     (b.archive_only || b.conflict || b.round_only ? '<small class="archive-tag">' +
-      (b.archive_only ? "仅存档" : b.conflict ? "记录冲突" : "单回合") + '</small>' : '') + '</span>' +
+      (b.archive_only ? "仅存档" : b.conflict ? "记录冲突" : "单回合") + '</small>' : '') +
+    '<time datetime="' + e(b.played_at) + '" data-tip="' + e(when) + '">' + e(when.slice(-5)) + '</time></span>' +
     '<span class="chev" aria-hidden="true">›</span></button>'
   );
 }
@@ -2979,7 +2992,7 @@ async function save(obj, form) {
   $("drawer").close();
   await load();
 }
-function formEvents(type, extra, removable, savedNote) {
+function formEvents(type, extra, removable, savedNote, revealDraft = true) {
   const form = $("editor");
   const id = extra.battle;
   const draft = noteDrafts.get(id);
@@ -3007,7 +3020,7 @@ function formEvents(type, extra, removable, savedNote) {
     for (const field of fields) field.value = draft[field.name];
     track();
     form.closest("details").open = true;
-    form.scrollIntoView({ block: "nearest" });
+    if (revealDraft) form.scrollIntoView({ block: "nearest" });
   }
   async function submit(obj) {
     const submitButton = form.querySelector(".primary");
@@ -3080,25 +3093,32 @@ function deferPlaceholder(container, signal, show) {
 }
 function detail(id, options = {}) {
   const matches = reviewSequence(options.source, id);
+  modal("单场复盘", "");
+  const position = reviewPosition($("dialog-content"));
   const show = (stamp, direction) => {
+    if (direction) position.capture();
     const match = matches.find(m => m.played_at === stamp);
     trails.select(stamp);
     ++detailId;
-    loadReview(stamp, {...options, write:options.write && !direction}, direction, () => show(stamp, direction), match);
+    loadReview(stamp, {...options, write:options.write && !direction}, direction,
+      () => show(stamp, direction), match, position);
   };
-  modal("单场复盘", "");
-  disposeReview = installReview($("drawer"), matches, id, replayUI, show);
+  const removeControls = installReview($("drawer"), matches, id, replayUI, show);
+  disposeReview = () => { position.dispose(); removeControls(); };
   show(id, 0);
 }
 
-async function loadReview(id, options, direction, retry, match) {
+async function loadReview(id, options, direction, retry, match, position) {
   const serial = detailId;
   detailRequest?.abort();
   detailRequest = new AbortController();
   const panel = $("dialog-content");
   const placeholder = () => {
-    panel.innerHTML = matchSkeleton(match);
-    panel.scrollTop = 0;
+    if (direction && panel.querySelector(".arena-sheet")) {
+      // Keep the scroller at its current height for slow requests.
+      panel.inert = true;
+      panel.dataset.reviewPending = "正在读取这一局…";
+    } else panel.innerHTML = matchSkeleton(match);
   };
   const release = direction && panel.querySelector(".arena-sheet")
     ? deferPlaceholder(panel, detailRequest.signal, placeholder) : placeholder();
@@ -3108,6 +3128,7 @@ async function loadReview(id, options, direction, retry, match) {
     const b = await res.json();
     if (serial !== detailId || !$("drawer").open) return;
     release?.();
+    delete panel.dataset.reviewPending;
     const raw = b.raw?.battle || {};
     const n = b.note || {};
     const sides = Array.isArray(raw.teams) && raw.teams.length ? raw.teams : [raw.players];
@@ -3167,7 +3188,7 @@ async function loadReview(id, options, direction, retry, match) {
     const back = options.back || (index < 0 ? null : () =>
       openComparison(comparisons, replayUI, index, {[b.result]:id}));
     panel.innerHTML =
-      '<div class="arena-sheet" data-id="' + e(id) + '">' + board + '</div>' +
+      '<div class="review-reading"><div class="arena-sheet" data-id="' + e(id) + '">' + board + '</div>' +
       (b.archive_only ? '<p class="archive-notice">仅存档 · 首份账号快照前的对局，不计入统计</p>' : "") +
       (b.conflict || b.round_only ? '<p class="archive-notice">' + (b.conflict ? "来源记录冲突" : "单回合记录") +
         " · 不计入胜率及逐局净杯</p>" : "") +
@@ -3178,7 +3199,7 @@ async function loadReview(id, options, direction, retry, match) {
       (raw.starPlayer
         ? caption("最佳玩家 · " + e(heroName(raw.starPlayer.brawler?.name, raw.starPlayer.brawler?.id)))
         : "") +
-      '<div class="actions">' +
+      '</div><div class="actions">' +
       link("同地图和英雄", {
         view: "battles",
         brawler: b.brawler_id || "",
@@ -3212,9 +3233,8 @@ async function loadReview(id, options, direction, retry, match) {
       formEnd(Boolean(Object.keys(n).length)) +
       "</details>";
     bindBoard(panel);
-    panel.scrollTop = 0;
     if (direction && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      panel.querySelector(".arena-sheet").animate(
+      panel.querySelector(".review-reading").animate(
         [{opacity:.75,transform:`translateX(${direction*12}px)`},{opacity:1,transform:"none"}],
         {duration:165,easing:"cubic-bezier(.2,.7,.3,1)"});
     if (back) document.querySelector(".pair-return").onclick = back;
@@ -3257,8 +3277,9 @@ async function loadReview(id, options, direction, retry, match) {
         button.disabled = false;
       }
     };
-    formEvents("note", { battle: id }, Object.keys(n).length > 0, n);
-    if (options.write || (q.noted && Object.keys(n).length)) {
+    formEvents("note", { battle: id }, Object.keys(n).length > 0, n, !direction);
+    position.restore();
+    if (!direction && (options.write || (q.noted && Object.keys(n).length))) {
       const field = $("editor").elements.namedItem("text");
       $("editor").closest("details").open = true;
       if (options.write) field.focus({preventScroll:true});
@@ -3267,6 +3288,7 @@ async function loadReview(id, options, direction, retry, match) {
   } catch (err) {
     if (serial === detailId && $("drawer").open) {
       release?.();
+      delete panel.dataset.reviewPending;
       $("dialog-content").innerHTML = '<p class="caption">暂时无法读取这局战绩。</p><button class="btn" id="retryMatch">重试</button>';
       $("retryMatch").onclick = retry;
     }

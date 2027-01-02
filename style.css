@@ -47,16 +47,16 @@
 }
 :root[data-dark="true"] {
   color-scheme: dark;
-  --page: #171815;
-  --surface: #22231f;
-  --subtle: #2c2d28;
+  --page: #111312;
+  --surface: #1d2020;
+  --subtle: #292d2c;
   --text: #f5f4eb;
   --secondary: #ccccc1;
   --muted: #aeafa3;
-  --line: #42433a;
+  --line: #383d3b;
   --scroll-thumb: #61625a;
   --scroll-hover: #a6a699;
-  --grid: #404138;
+  --grid: #353936;
   --accent: var(--signal);
   --accent-bg: #3e371f;
   --chart-stroke: var(--signal);
@@ -804,9 +804,9 @@ dialog {
   padding: 0;
   color: var(--text);
   background: var(--surface);
-  border: 2px solid var(--edge);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  border: 1px solid var(--outline);
+  border-radius: 16px;
+  box-shadow: 0 20px 64px #090a063d;
 }
 dialog::backdrop {
   background: rgb(18 19 16 / .54);
@@ -818,7 +818,7 @@ dialog::backdrop {
   flex-direction: column;
   overflow: hidden;
   border-radius: 16px;
-  box-shadow: 0 16px 54px #090a063d, var(--shadow);
+  box-shadow: 0 16px 54px #090a063d;
 }
 .dialog-head, .choice-head {
   display: flex;
@@ -867,7 +867,7 @@ dialog::backdrop {
 }
 .dialog-close:hover { background: transparent; }
 .dialog-close:focus-visible { outline-width: 2px; outline-offset: -3px; }
-.dialog-close:is(:focus-visible,:active) svg {
+.dialog-close:active svg {
   color: var(--on-signal);
   background: var(--signal);
 }

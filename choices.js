@@ -1,5 +1,5 @@
-import { journalZone } from "./routes.js?v=c7bbd2ce970a1c22";
-import { esc, icon } from "./charts.js?v=c7bbd2ce970a1c22";
+import { journalZone } from "./routes.js?v=6e3cf40d128dcb11";
+import { esc, icon } from "./charts.js?v=6e3cf40d128dcb11";
 
 export function installTooltips() {
   const tip = document.createElement("div");
@@ -7,7 +7,7 @@ export function installTooltips() {
   tip.setAttribute("role", "tooltip");
   tip.hidden = true;
   document.body.append(tip);
-  let anchor, described, timer, pending;
+  let anchor, described, timer, pending, column;
   const clipped = el => el.scrollWidth > el.clientWidth + 1;
   const hasContent = el => el?.isConnected && (el.hasAttribute("data-tip") || clipped(el));
 
@@ -21,6 +21,8 @@ export function installTooltips() {
       else described.removeAttribute("aria-describedby");
     }
     if (anchor?.hasAttribute("data-tip-toggle")) anchor.setAttribute("aria-pressed", "false");
+    if (column) column.classList.remove("selected-axis");
+    column = null;
     tip.hidden = true;
     anchor = described = null;
   }
@@ -29,6 +31,10 @@ export function installTooltips() {
     hide();
     anchor = el;
     if (el.hasAttribute("data-tip-toggle")) el.setAttribute("aria-pressed", "true");
+    if (el.classList.contains("heat")) {
+      column = el.closest("table")?.tHead?.rows[0]?.cells[el.closest("td").cellIndex];
+      column?.classList.add("selected-axis");
+    }
     const info = el.dataset;
     (el.closest("dialog[open]") || document.body).append(tip);
     tip.replaceChildren();

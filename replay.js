@@ -1,5 +1,5 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=c7bbd2ce970a1c22";
-import { mapLabel, mapImage } from "./map-names.js?v=c7bbd2ce970a1c22";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=6e3cf40d128dcb11";
+import { mapLabel, mapImage } from "./map-names.js?v=6e3cf40d128dcb11";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };
@@ -238,8 +238,8 @@ export function openComparison(groups, ui, groupIndex=0, chosen={}) {
     '" type="button"><b>'+outcome[m.result]+'</b><time>'+clock(m,ui.date)+'</time></button>').join("");
   ui.modal("同图胜负对照",'<div class="review-head">'+ui.art(g.brawler, "")+
     '<div>'+picker+'<small>'+description+'</small></div></div>'+
-    '<div class="pick-caption">' + (matches.length > 2 ? '点选一胜一负' : '同条件的两局') + '<span>按时间排列</span></div>'+
-    '<div class="review-select" role="group" aria-label="点选胜局和败局">'+marks+
+    (matches.length > 2 ? '<div class="pick-caption">点选一胜一负<span>按时间排列</span></div>' : '')+
+    '<div class="review-select" role="group" aria-label="点选胜局和败局"' + (matches.length===2 ? ' hidden' : '') + '>'+marks+
     '</div><div id="review-values" aria-live="polite"></div>');
   const $=id=>document.getElementById(id);
   const rail=document.querySelector(".review-select");
@@ -263,8 +263,13 @@ export function openComparison(groups, ui, groupIndex=0, chosen={}) {
     const {lead, question} = contrast(loss,win,kind);
     const open = (m, title) => '<button type="button" class="btn" data-id="' +
       e(m.played_at) + '">' + title + ' ›</button>';
-    const when = m => ui.date(m.played_at,true);
-    $("review-values").innerHTML = '<div class="compare-legend"><b>负 · '+e(when(loss))+'</b><b>胜 · '+e(when(win))+'</b></div>'+
+    const sameDay = ui.date(loss.played_at).slice(0,-5) === ui.date(win.played_at).slice(0,-5);
+    const heading = (m,label) => {
+      const date = ui.date(m.played_at,true);
+      return '<b><span>'+label+'</span><time datetime="'+e(m.played_at)+'">'+
+        e(sameDay ? date.slice(-5) : date)+'</time></b>';
+    };
+    $("review-values").innerHTML = '<div class="compare-legend">'+heading(loss,"败局")+heading(win,"胜局")+'</div>'+
       '<div class="review-metrics">' +
       (kind ? row(objectiveName(kind), metric(loss), metric(win)) : "") +
       row("阵亡", loss.deaths, win.deaths) + row("击杀", loss.kills, win.kills) +
@@ -296,6 +301,81 @@ export function reviewSequence(source, stamp) {
   const matches = [...new Map(rows.filter(m => m.played_at).map(m => [m.played_at, m])).values()];
   return matches.some(m => m.played_at === stamp)
     ? matches.sort((a,b) => a.played_at.localeCompare(b.played_at)) : [];
+}
+
+// One reading position belongs to the open sequence, not to each game.
+// Keep the requested landmark even across games that have no such section.
+export function reviewPosition(panel) {
+  let active = false, place = null, y = 0, height = 0, width = 0;
+  const expanded = new Set();
+  const sections = [".match-estimate", ".note-editor"];
+  const landmarks = [".arena-summary", ".arena-roster", ".match-estimate", ".squad-label", ".note-editor"];
+  function onScroll() {
+    // A taller viewport can clamp scrollTop before ResizeObserver is called.
+    // That is not a request to change the user's reading position.
+    if (!active || panel.clientHeight !== height || panel.clientWidth !== width) return;
+    const next = Math.max(0,Math.min(panel.scrollTop,panel.scrollHeight-height));
+    if (Math.abs(next-y) < 1) return;
+    y = next;
+    place = null;
+  }
+  function capture() {
+    if (!active) return; // Another step while a previous request is pending.
+    onScroll();
+    if (!place) {
+      place = {y};
+      const top = panel.getBoundingClientRect().top;
+      // Prefer the section being read, not a fragment of the preceding row.
+      if (y > 0) for (const selector of landmarks) {
+        const node = panel.querySelector(selector);
+        if (!node) continue;
+        const offset = node.getBoundingClientRect().top - top;
+        if (offset <= height * .4) place = {y,selector,offset};
+      }
+    }
+    for (const selector of sections) {
+      const section = panel.querySelector(selector);
+      if (section) section.open ? expanded.add(selector) : expanded.delete(selector);
+    }
+    active = false;
+  }
+  function move(target) {
+    panel.style.removeProperty("--review-space");
+    height = panel.clientHeight;
+    width = panel.clientWidth;
+    // Absorb a missing caption or temporary toolbar movement near the end.
+    // Never manufacture a screen of empty space for a much shorter match.
+    const missing = Math.ceil(target + height - panel.scrollHeight);
+    if (missing > 0 && missing <= Math.min(140,height*.35))
+      panel.style.setProperty("--review-space",missing+"px");
+    panel.scrollTop = Math.max(0,target);
+    y = panel.scrollTop;
+  }
+  function restore() {
+    for (const selector of expanded) {
+      const section = panel.querySelector(selector);
+      if (section) section.open = true;
+    }
+    const anchor = place?.selector && panel.querySelector(place.selector);
+    const target = anchor ? panel.scrollTop + anchor.getBoundingClientRect().top -
+      panel.getBoundingClientRect().top - place.offset : place?.y ?? panel.scrollTop;
+    move(target);
+    active = true;
+  }
+  const resize = new ResizeObserver(() => {
+    if (!active || (height === panel.clientHeight && width === panel.clientWidth)) return;
+    const editing = panel.contains(document.activeElement) && document.activeElement.matches("textarea,input,select");
+    move(editing ? panel.scrollTop : y);
+  });
+  resize.observe(panel);
+  panel.addEventListener("scroll",onScroll,{passive:true});
+  return {capture, restore, dispose() {
+    resize.disconnect();
+    panel.removeEventListener("scroll",onScroll);
+    panel.style.removeProperty("--review-space");
+    panel.removeAttribute("data-review-pending");
+    panel.inert = false;
+  }};
 }
 
 export function installReview(drawer, matches, stamp, ui, show) {
@@ -405,9 +485,10 @@ function bindSwipe(panel, step, signal) {
   const quiet = matchMedia("(prefers-reduced-motion: reduce)");
   panel.addEventListener("pointerdown", ev => {
     blockClick = false;
-    if (!ev.isPrimary || ev.button !== 0 || !ev.target.closest(".arena-sheet") ||
-        ev.target.closest("button:not(.arena-map),a,input,textarea,select")) return;
-    drag = {x:ev.clientX, y:ev.clientY, id:ev.pointerId, sheet:ev.target.closest(".arena-sheet")};
+    const sheet = ev.target.closest(".review-reading");
+    if (!ev.isPrimary || ev.button !== 0 || !sheet ||
+        ev.target.closest("button:not(.arena-map),a,input,textarea,select,summary")) return;
+    drag = {x:ev.clientX, y:ev.clientY, id:ev.pointerId, sheet};
   },{signal});
   panel.addEventListener("pointermove", ev => {
     if (ev.pointerId !== drag?.id) return;

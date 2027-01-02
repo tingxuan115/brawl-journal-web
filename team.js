@@ -1,5 +1,5 @@
-import { esc as e, num, pct, objectiveName, signed } from "./charts.js?v=c7bbd2ce970a1c22";
-import { choiceField } from "./choices.js?v=c7bbd2ce970a1c22";
+import { esc as e, num, pct, objectiveName, signed } from "./charts.js?v=6e3cf40d128dcb11";
+import { choiceField } from "./choices.js?v=6e3cf40d128dcb11";
 
 const rankNames = { 1: "第一", 2: "第二", 3: "第三", tie: "并列" };
 const seriesNames = {
@@ -110,7 +110,7 @@ export function teamPage(
     "统计范围",
     [
       ["100", "最近 100 场"],
-      ["all", "全部"],
+      ["all", "全部场次"],
     ],
     window || "all",
     { filter: "team_window", compact: true },

@@ -139,7 +139,7 @@ export function activityBars(days, metric, today) {
       value === 0 ? "zero" : value < 0 ? "down" : "up";
     const height = Number.isFinite(value) ? 100 * Math.abs(value) / span : 0;
     const date = day.day === today ? "今天" : day.day.slice(-2);
-    return '<span class="activity-slot" role="img" aria-label="' + bucketLabel(day, "day") + '">' +
+    return '<span class="activity-slot"'+(day.day === today ? ' data-today' : '')+' role="img" aria-label="' + bucketLabel(day, "day") + '">' +
       '<span class="activity-plot"><span class="activity-bar ' + direction + '" style="height:' + height + '%">' +
       '<b class="activity-value' + (label.length > 5 ? " long" : "") + '">' + label + '</b></span></span>' +
       '<time datetime="' + esc(day.day) + '">' + esc(date) + '</time></span>';
@@ -269,7 +269,7 @@ export function chart(
       <stop offset="100%" stop-color="currentColor" stop-opacity=".01"/>
     </linearGradient></defs>
     <path class="chart-area" fill="url(#${shade})"/>
-    <g class="chart-interval"></g><path class="chart-series" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+    <g class="chart-interval"></g><path class="chart-series" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
     <g class="chart-dots" fill="currentColor"></g>
     <circle class="chart-peak" r="3.5" fill="var(--surface)" stroke="currentColor" stroke-width="2" visibility="hidden"/>
     <line class="chart-cursor" stroke="var(--muted)" visibility="hidden"/>

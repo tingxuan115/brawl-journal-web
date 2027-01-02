@@ -1,6 +1,6 @@
-import {esc as e, num, pct, signed, icon} from "./charts.js?v=c7bbd2ce970a1c22";
-import { mapLabel } from "./map-names.js?v=c7bbd2ce970a1c22";
-import { longestRun } from "./replay.js?v=c7bbd2ce970a1c22";
+import {esc as e, num, pct, signed, icon} from "./charts.js?v=6e3cf40d128dcb11";
+import { mapLabel } from "./map-names.js?v=6e3cf40d128dcb11";
+import { longestRun } from "./replay.js?v=6e3cf40d128dcb11";
 
 const label = {victory:"胜利",defeat:"失败",draw:"平局"};
 const cap = (x,n=24) => Array.from(String(x || "")).slice(0,n).join("");
@@ -27,13 +27,23 @@ function sessionMetric(s, gaps) {
   return ["最高连胜", num(longestRun(matches, gaps)) + " 场"];
 }
 
+function reportTime(ui, start, end = start) {
+  const split = stamp => {
+    const label = ui.date(stamp);
+    return [label.slice(0,-5).trim().replaceAll("/", "."), label.slice(-5)];
+  };
+  const [first, from] = split(start), [last, to] = split(end);
+  return {date:first === last ? first : first + " – " + last,
+    time:first === last && from === to ? from : from + " – " + to};
+}
+
 export function shareModel(kind, data, ui, gaps = []) {
   // Intentionally project only public facts. Never serialize the profile, a
   // player tag, another player, private annotations, or a link onto the canvas.
   if(kind==="game") {
     const r=data;
     return {kind, id:r.brawler_id, title:ui.heroName(r.brawler_name,r.brawler_id),
-      sub:[ui.mode(r.mode),mapLabel(r.map,r.mode)].filter(Boolean).join(" · "), date:ui.date(r.played_at,true).slice(0,5),
+      sub:[ui.mode(r.mode),mapLabel(r.map,r.mode)].filter(Boolean).join(" · "), ...reportTime(ui,r.played_at),
       value:r.placement?"第 "+num(r.placement)+" 名":label[r.result] || "对局记录",
       unit:!r.conflict && !r.round_only && r.queue==="trophy" && r.trophy_change!=null ? netCups(r.trophy_change)+" 杯" : "",
       stats:[["击杀",num(r.kills)],["阵亡",num(r.deaths)],["输出伤害",num(r.damage_dealt)]],
@@ -53,7 +63,7 @@ export function shareModel(kind, data, ui, gaps = []) {
   return {kind:"session", id:star?.id,
     title:star?ui.heroName(star.name,star.id):"本组对局",
     sub:[s.mode?ui.mode(s.mode):"多模式",mapLabel(s.map,s.mode),star?"出场 "+star.games+" 局":""].filter(Boolean).join(" · "),
-    date:ui.date(s.start,true).slice(0,5),value:pct(s.rate),unit:"本组胜率",kicker:data.full_session ? "完整组战报" : "本组战报",
+    ...reportTime(ui,s.start,s.end),value:pct(s.rate),unit:"本组胜率",kicker:data.full_session ? "完整组战报" : "本组战报",
     scope:data.full_session ? "共 " + num(s.games) + " 局 · " + s.w + " 胜 " + s.l + " 负" +
       (s.d ? " " + s.d + " 平" : "") + " · " + pct(s.rate) : "",
     stats:[["对局",num(s.games)],["胜 / 负",s.w+" / "+s.l],sessionMetric(s, gaps)],
@@ -79,7 +89,7 @@ export async function drawCard(canvas, model, alias, artwork) {
   if (canvas.width !== exportWidth) canvas.width = exportWidth;
   if (canvas.height !== exportHeight) canvas.height = exportHeight;
   const c=canvas.getContext("2d",{alpha:false,willReadFrequently:true});
-  const ink="#1e211f",yellow="#ffd229",white="#f9f7ef",mint="#71e0c9";
+  const ink="#191c1e",yellow="#ffd229",white="#faf9f3";
   c.setTransform(scale,0,0,scale,0,0);
   c.textAlign="left";
   c.imageSmoothingQuality="high";
@@ -94,11 +104,13 @@ export async function drawCard(canvas, model, alias, artwork) {
     c.fillText(s,x,y,max);
   }
   box(0,0,width,height,ink);
-  if(symbol)c.drawImage(symbol,64,55,89,89);
-  text("BRAWL JOURNAL",172,122,63,white,500,"italic");
-  c.textAlign="right";text(kicker,1010,115,39,yellow,280);c.textAlign="left";
-  box(64,174,952,3,"#51544b");
-  const top=207, split=925, center=(top+split)/2;
+  if(symbol)c.drawImage(symbol,59,36,84,84);
+  text("BRAWL",161,102,63,white,250,"italic");
+  const wordWidth=c.measureText("BRAWL").width;
+  text("JOURNAL",161+wordWidth+12,102,63,yellow,340,"italic");
+  c.textAlign="right";text(kicker,1017,98,36,white,280,"",650);c.textAlign="left";
+  box(0,151,width,2,"#383d3f");
+  const top=153, split=905, center=(top+split)/2;
   c.save();
   c.beginPath();c.moveTo(717,top);c.lineTo(width,top);c.lineTo(width,split);c.lineTo(509,split);c.clip();
   const g=c.createLinearGradient(720,top,835,split);g.addColorStop(0,"#fff080");g.addColorStop(1,yellow);
@@ -112,41 +124,69 @@ export async function drawCard(canvas, model, alias, artwork) {
   let valueWidth=458;
   if(hero) {
     c.save();c.beginPath();c.rect(460,top,620,split-top);c.clip();
-    const ratio=Math.min(605/hero.naturalWidth,728/hero.naturalHeight);
+    const ratio=Math.min(622/hero.naturalWidth,760/hero.naturalHeight);
     const heroWidth=hero.naturalWidth*ratio,heroHeight=hero.naturalHeight*ratio;
     const heroLeft=807-heroWidth/2;
     // Reserve room for italic overhang when a wide hero reaches into the score.
     valueWidth=Math.min(valueWidth,heroLeft-53-22);
     c.drawImage(hero,heroLeft,Math.max(top+28,center-heroHeight/2),heroWidth,heroHeight);c.restore();
   } else if(symbol)c.drawImage(symbol,702,409,315,315);
-  text(alias?cap(alias):"PLAYER RECORD",66,301,38,mint,430,alias?"":"italic");
-  text(title,61,461,109,white,435);
-  text(cap(sub,36),66,537,34,"#dbddd4",430,"",600);
-  text(value,53,762,174,yellow,valueWidth,"italic");
-  text(unit,68,836,40,white,360);
+  box(64,247,13,32,yellow,7);
+  text(date || kicker,96,276,40,white,464,"",650);
+  text(title,60,411,114,white,468);
+  text(cap(sub,36),65,488,38,"#dbddd4",452,"",560);
+  if(alias)text(cap(alias),65,568,36,"#edece5",400,"",550);
+  if (value.endsWith("%")) {
+    const digits=value.slice(0,-1);
+    text(digits,52,746,190,yellow,valueWidth-78,"italic");
+    const right=52+Math.min(valueWidth-78,c.measureText(digits).width);
+    text("%",right+9,746,93,yellow,69,"italic");
+  } else text(value,53,746,178,yellow,valueWidth,"italic");
+  text(unit,65,823,42,white,385);
+  if (model.time) {
+    box(778,split-99,306,75,ink,16);
+    c.textAlign="center";text(model.time,937,split-47,36,white,248,"italic");c.textAlign="left";
+  }
   box(0,split,width,height-split,white);
   stats.forEach(([name,val],i)=>{
     const x=64+330*i;
-    if(i)box(x-32,995,3,125,"#d6d5ca");
-    text(name,x,1028,33,"#575d54",282,"",600);text(val,x,1123,79,ink,277);
+    if(i)box(x-32,970,3,130,"#dcdcd4");
+    text(name,x,1000,32,"#525956",282,"",600);
+    text(val,x,1093,81,ink,280);
   });
-  const runs=ribbon.slice(-32);
-  if(runs){
-    const step=Math.min(85,946/runs.length);
-    [...runs].forEach((v,i)=>{
-      const x=64+i*step;
-      box(x,1190,step-6,34,v==="W"?yellow:v==="L"?ink:v==="D"?"#9b9a91":"#d6d5ca",7);
-      if(v==="L")for(let off=7;off<step-10;off+=12) box(x+off,1190,3,34,"#62665f",7);
+  if(ribbon) {
+    // Each mark represents exactly one game, oldest first. Wrap long
+    // sessions instead of cutting off the beginning of the sequence.
+    const rows=Math.ceil(ribbon.length/56), columns=Math.ceil(ribbon.length/rows);
+    const pitch=Math.min(95,946/columns), rowHeight=74/rows;
+    const h=rowHeight*.84, skew=Math.min(h*.21,pitch*.35);
+    const barWidth=pitch-Math.min(5,pitch*.17);
+    [...ribbon].forEach((v,i)=>{
+      const x=64+(i%columns)*pitch, y=1150+Math.floor(i/columns)*rowHeight;
+      box(x,y,barWidth,h,v==="W"?yellow:v==="L"?ink:v==="D"?"#92958e":"#d6d5ca",skew);
+      if (v==="L") {
+        c.save();c.clip();c.strokeStyle="#666965";c.lineWidth=5;c.beginPath();
+        for(let t=x-h;t<x+pitch;t+=14){
+          c.moveTo(t,y+h);c.lineTo(t+h*.6,y);
+        }
+        c.stroke();c.restore();
+      }
     });
-    text(ribbon.length>32?"本组最后 32 局":"本组赛果",64,1271,26,ink,300,"",600);
-    const notes = ["黄 · 胜", "深色 · 负", runs.includes("D") && "灰 · 平", runs.includes("?") && "浅灰 · 未计"];
-    c.textAlign="right";text(notes.filter(Boolean).join("    "),1010,1271,26,ink,610,"",600);c.textAlign="left";
-  }else{
-    box(64,1198,45,45,yellow,8);box(120,1198,24,45,ink,8);
-    text(model.record || "MATCH REPORT",175,1236,44,ink,820,model.record?"":"italic");
+    text("逐局赛果",64,1260,30,ink,300,"",650);
+    const notes=["黄 · 胜","斜纹 · 负",ribbon.includes("D") && "灰 · 平",ribbon.includes("?") && "浅灰 · 未计"];
+    c.textAlign="right";text(notes.filter(Boolean).join("     "),1013,1260,28,ink,680,"",600);c.textAlign="left";
+  } else {
+    box(64,1169,11,54,yellow,12);
+    text(model.record || "单场记录",101,1213,48,ink,900);
   }
-  box(64,1313,952,3,"#d6d5ca");text(date,65,1384,35,ink,520);
-  c.textAlign="right";text("非官方玩家日志  /  游戏美术 © Supercell",1014,1383,23,"#5b605a",410,"",500);
+  c.save();
+  c.setLineDash([10,8]);c.lineWidth=2;c.strokeStyle="#b4b7b0";c.beginPath();
+  c.moveTo(0,1311);c.lineTo(width,1311);c.stroke();c.restore();
+  for(const x of [0,width]) {
+    c.fillStyle="#d5d6cf";c.beginPath();c.arc(x,1311,18,0,Math.PI*2);c.fill();
+  }
+  text(model.kind==="career" ? "CAREER RECORD" : "MATCH REPORT",62,1391,37,ink,360,"italic");
+  c.textAlign="right";text("非官方玩家日志   /   游戏美术 © Supercell",1015,1386,25,"#5b605a",560,"",500);
 }
 
 export function shareDialog(model, player, modal, back) {
