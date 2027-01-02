@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=00f668491f45c2e3";
+import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=a0a0b30d24720f97";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {

@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=00f668491f45c2e3") format("woff2");
+  src:url("./media/barlow-800.woff2?v=a0a0b30d24720f97") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=00f668491f45c2e3") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=a0a0b30d24720f97") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -985,7 +985,7 @@ body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap
 .hero-stack {position:relative;isolation:isolate;container-type:inline-size}
 .hero-lane {
   --card-width:min(63cqi,clamp(187px,calc((100svh - 384px - env(safe-area-inset-bottom,0px)) * .71),298px));
-  --tuck:33%;--second:96%;
+  --fold:68%;--tuck:calc(.35 * var(--fold));--second:calc(1.35 * var(--fold));
   overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:none;
   overscroll-behavior-x:none;overflow-anchor:none;isolation:isolate;
   user-select:none;-webkit-user-select:none;
@@ -1012,10 +1012,10 @@ body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap
 /* Reuse the rasterized cover while scaling, only in the prepared window. */
 .deck-item.on-stage {visibility:visible;will-change:transform}
 @container (min-width:520px) {
-  .hero-lane {--tuck:22%;--second:75%}
+  .hero-lane {--fold:53%}
 }
 @container (min-width:880px) {
-  .hero-lane {--tuck:15%;--second:57%}
+  .hero-lane {--fold:42%}
 }
 .deck-item:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 .hero-lane.dragging,.hero-lane.dragging .deck-item {cursor:grabbing}

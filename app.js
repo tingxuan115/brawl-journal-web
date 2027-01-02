@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=00f668491f45c2e3";
-import { shareDialog, shareModel } from "./souvenir.js?v=00f668491f45c2e3";
-import { teamPage, matchRanking, caseName } from "./team.js?v=00f668491f45c2e3";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=00f668491f45c2e3";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=00f668491f45c2e3";
-import { mapLabel } from "./map-names.js?v=00f668491f45c2e3";
-import { requestData, deviceNotes } from "./transport.js?v=00f668491f45c2e3";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=00f668491f45c2e3";
+import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=a0a0b30d24720f97";
+import { shareDialog, shareModel } from "./souvenir.js?v=a0a0b30d24720f97";
+import { teamPage, matchRanking, caseName } from "./team.js?v=a0a0b30d24720f97";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=a0a0b30d24720f97";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=a0a0b30d24720f97";
+import { mapLabel } from "./map-names.js?v=a0a0b30d24720f97";
+import { requestData, deviceNotes } from "./transport.js?v=a0a0b30d24720f97";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=a0a0b30d24720f97";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,9 +13,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=00f668491f45c2e3";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=00f668491f45c2e3";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=00f668491f45c2e3";
+} from "./combat.js?v=a0a0b30d24720f97";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=a0a0b30d24720f97";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=a0a0b30d24720f97";
 import {
   pages as views,
   journalZone,
@@ -29,7 +29,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=00f668491f45c2e3";
+} from "./routes.js?v=a0a0b30d24720f97";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -94,7 +94,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=00f668491f45c2e3")
+  fetch("./media/catalog.json?v=a0a0b30d24720f97")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);

@@ -1,5 +1,5 @@
-import {esc, icon, num, pct} from "./charts.js?v=00f668491f45c2e3";
-import {roleNames} from "./combat.js?v=00f668491f45c2e3";
+import {esc, icon, num, pct} from "./charts.js?v=a0a0b30d24720f97";
+import {roleNames} from "./combat.js?v=a0a0b30d24720f97";
 
 const fields = [
   ["kills","击杀"], ["deaths","阵亡"], ["damage_dealt","输出"],
@@ -54,31 +54,30 @@ export function heroCards(items) {
   </div>`;
 }
 
-// Distance in card pitches, translation in percent of card width, scale, opacity.
-// Both front cards track the scrollport 1:1 across the midpoint. Use the
-// existing scroll position directly, without attaching timelines to moving
-// cards or allocating and cancelling animations as they enter and leave.
-function coverStops(lane) {
-  const style=getComputedStyle(lane);
-  const tuck=parseFloat(style.getPropertyValue("--tuck"));
-  const second=parseFloat(style.getPropertyValue("--second"));
-  const step=second-tuck;
-  return [
-    [0,0,1,1], [.125,0,.981,1], [.25,0,.935,.99], [.5,0,.81,.97],
-    [.5625,0,.78,.95], [.625,.14*tuck,.75,.92], [1,tuck,.66,.78],
-    [2,second,.59,.48], [3,second+step,.53,.19], [4,second+2*step,.48,0],
-  ];
+// The rail moves 85% of a card per slot. Through the handoff both covers
+// stay on the rail. Then ramp the inward speed continuously over .22 slots
+// before the outer covers settle into their tighter spacing.
+function pose(delta,fold) {
+  const d=Math.min(4,Math.abs(delta)), t=Math.max(0,d-.54);
+  const x=-Math.sign(delta)*fold*(t<.22 ? t*t/.44 : t-.11);
+  // Smooth joins at the centre, halfway point and first neighbour.
+  const scale=d<=.5 ? 1-d*d*(1.28-1.04*d)
+    : d<=1 ? .66+(1-d)*(.06+(1-d)*(.56-.16*(1-d))) : .66-.06*(d-1);
+  const opacity=d<1 ? 1-d*d*d*(.58-.36*d) : d<3 ? .78-.30*(d-1) : .18*(4-d);
+  return {transform:"translateX("+x.toFixed(4)+"%) scale("+scale.toFixed(5)+")",opacity};
 }
 
-function positionCard({el,face},delta,stops) {
-  const d=Math.min(Math.abs(delta),4);
-  let k=1;
-  while (stops[k][0]<d) k++;
-  const a=stops[k-1], b=stops[k], t=(d-a[0])/(b[0]-a[0]);
-  const x=-Math.sign(delta)*(a[1]+t*(b[1]-a[1]));
-  const scale=a[2]+t*(b[2]-a[2]);
-  el.style.transform="translateX("+x.toFixed(3)+"%) scale("+scale.toFixed(4)+")";
-  face.style.opacity=(a[3]+t*(b[3]-a[3])).toFixed(3);
+// Sample the same curve once per layout. All the active cards share the
+// scroller's clock. Only a card entering or leaving the window needs binding.
+function coverFrames(fold) {
+  const distances=[0,.08,.16,.24,.32,.40,.48,.54,.56,.58,.60,.62,.64,.66,.68,.70,.72,.74,.76,.82,.9,1,2,3,4];
+  const move=[],fade=[];
+  for (const d of distances.slice(1).reverse().map(d=>-d).concat(distances)) {
+    const {transform,opacity}=pose(-d,fold),offset=(d+4)/8;
+    move.push({offset,transform});
+    fade.push({offset,opacity});
+  }
+  return {move,fade};
 }
 
 // Real overflow owns touch and trackpad scrolling. Only explicit navigation
@@ -95,8 +94,29 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
   const events = new AbortController();
   const on = (el,type,fn,opts={}) => el.addEventListener(type,fn,{...opts,signal:events.signal});
   const clamp = i => Math.max(0, Math.min(max,i));
-  let pitch, stops, index=-1, drag, requested, idle, checkpoint, suppressClick=false;
+  let timeline;
+  if (max && typeof ScrollTimeline==="function" && "rangeStart" in Animation.prototype) {
+    try { timeline=new ScrollTimeline({source:lane,axis:"inline"}); }
+    catch { /* The same curve can be applied from scroll events. */ }
+  }
+  let pitch, fold, frames, index=-1, drag, requested, idle, checkpoint, suppressClick=false;
   let position=clamp(cards.findIndex(c=>c.el.dataset.id===initial)+offset);
+
+  // Reuse one local URL per visited portrait. Issuing new blob URLs on
+  // every pass creates a new image cache entry each time in WebKit.
+  const source=id=>"./media/model-"+id+".webp";
+  function releaseArt() {
+    for (const card of cards) {
+      card.file=null;
+      if (!card.url) continue;
+      if (card.img.getAttribute("src")===card.url) {
+        if (events.signal.aborted) card.img.removeAttribute("src");
+        else card.img.src=source(card.el.dataset.id);
+      }
+      URL.revokeObjectURL(card.url);
+      card.url=null;
+    }
+  }
 
   // Keep a bounded set of image sources, including during long flings and
   // jumps to the ends. Hiding a card alone keeps its decoded portrait alive.
@@ -106,7 +126,8 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
     const card=cards[i];
     if (!card || portraits.has(i)) return;
     portraits.add(i);
-    card.img.src="./media/model-"+card.el.dataset.id+".webp";
+    if (card.file && !card.url) card.url=URL.createObjectURL(card.file);
+    card.img.src=card.url || source(card.el.dataset.id);
   }
   function trimPortraits(center) {
     for (const i of portraits) {
@@ -116,6 +137,48 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
       img.removeAttribute("src");
       delete img.dataset.fallback;
       img.hidden=false;
+    }
+  }
+
+  // Reassign a fixed set of effects. Creating a new pair for every hero
+  // visited on a long fling steadily grows WebKit's working set.
+  const slots=[];
+  function clearEffects() {
+    for (const pair of slots) if (pair) for (const animation of pair) animation.cancel();
+    slots.length=0;
+  }
+  function place(i) {
+    const {transform,opacity}=pose(i-position,fold);
+    cards[i].el.style.transform=transform;
+    cards[i].face.style.opacity=opacity;
+  }
+  function bindCover(i) {
+    if (!timeline) return;
+    // An incoming animation can be pending for one paint, especially after
+    // a long jump. Its underlying style must already match the new range.
+    place(i);
+    const slot=i%9, {el,face}=cards[i];
+    const rangeStart=100*(i-4)/max+"%", rangeEnd=100*(i+4)/max+"%";
+    try {
+      if (!slots[slot]) {
+        const timing={timeline,fill:"both",rangeStart,rangeEnd};
+        const pair=slots[slot]=[];
+        pair.push(el.animate(frames.move,timing));
+        pair.push(face.animate(frames.fade,timing));
+        return;
+      }
+      // WebKit resolves percentage ranges against the target. Bind it first.
+      slots[slot][0].effect.target=el;
+      slots[slot][1].effect.target=face;
+      for (const animation of slots[slot]) {
+        animation.rangeStart=rangeStart;
+        animation.rangeEnd=rangeEnd;
+        animation.play();
+      }
+    } catch {
+      // Partial implementations can reject a range extending past an edge.
+      timeline=null;
+      clearEffects();
     }
   }
 
@@ -132,6 +195,10 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
       for (let i=clamp(old-4);i<=clamp(old+4);i++) {
         if (Math.abs(i-next)<=4) continue;
         const {el,face}=cards[i];
+        if (slots[i%9]) for (const animation of slots[i%9]) {
+          animation.cancel();
+          animation.effect.target=null;
+        }
         el.classList.remove("on-stage");
         el.style.transform=el.style.zIndex=face.style.opacity="";
       }
@@ -141,8 +208,13 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
     warm(index);
     for (let i=clamp(index-4);i<=clamp(index+4);i++) {
       warm(i);
-      if (old<0 || Math.abs(i-old)>4) cards[i].el.classList.add("on-stage");
-      cards[i].el.style.zIndex=5-Math.abs(i-index);
+      const entering=old<0 || Math.abs(i-old)>4;
+      if (entering) {
+        cards[i].el.classList.add("on-stage");
+        bindCover(i);
+      }
+      if (entering || (i-old)*(i-next)<=0)
+        cards[i].el.style.zIndex=i===next ? max+2 : i<next ? i+1 : max-i+1;
     }
     warm(next+(next<old ? -5 : 5));
     const current=cards[index].el;
@@ -163,9 +235,8 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
     if (Math.abs(position*pitch-x)>.5) position=clamp(x/pitch);
     select(Math.round(position));
     remember(cards[index].el.dataset.id,position-index);
-    for (let i=clamp(index-4);i<=clamp(index+4);i++) {
-      positionCard(cards[i],i-position,stops);
-    }
+    if (timeline) return;
+    for (let i=clamp(index-4);i<=clamp(index+4);i++) place(i);
   }
 
   function settled() {
@@ -179,7 +250,17 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
   function measure() {
     const nextPitch=max ? (lane.scrollWidth-lane.clientWidth)/max : 1;
     if (!nextPitch) return;
-    stops=coverStops(lane);
+    const nextFold=parseFloat(getComputedStyle(lane).getPropertyValue("--fold"));
+    if (nextFold!==fold) {
+      fold=nextFold;
+      if (timeline) {
+        frames=coverFrames(fold);
+        for (const pair of slots) if (pair) {
+          pair[0].effect.setKeyframes(frames.move);
+          pair[1].effect.setKeyframes(frames.fade);
+        }
+      }
+    }
     if (nextPitch===pitch) return sync();
     pitch=nextPitch;
     lane.scrollLeft=Math.round(position*pitch);
@@ -194,6 +275,42 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
   const resize=new ResizeObserver(measure);
   resize.observe(lane);
   measure();
+  // The service worker supplies compressed files across visits. With two
+  // low-priority readers we can finish warming a new gallery after the
+  // first screen, without decoding all the files or competing with a swipe.
+  let worker,prefetch,preparing=false;
+  try { worker=navigator.serviceWorker; } catch { /* Storage disabled. */ }
+  async function readArt() {
+    const network=navigator.connection;
+    if (preparing || !worker.controller || document.hidden || !navigator.onLine ||
+        network?.saveData || network?.effectiveType?.includes("2g")) return;
+    const {signal}=events;
+    const ordered=cards.slice(index).concat(cards.slice(0,index).reverse()).values();
+    const controller=worker.controller;
+    async function consume() {
+      for (const card of ordered) {
+        if (signal.aborted || document.hidden || worker.controller!==controller) return;
+        if (card.file) continue;
+        const response=await fetch(source(card.el.dataset.id),{priority:"low",signal});
+        if (!response.ok || !response.headers.get("Content-Type")?.startsWith("image/")) continue;
+        const file=await response.blob();
+        if (!signal.aborted && controller===worker.controller) card.file=file;
+      }
+    }
+    preparing=true;
+    await Promise.allSettled([consume(),consume()]);
+    preparing=false;
+  }
+  function prepareArt() {
+    clearTimeout(prefetch);
+    prefetch=setTimeout(readArt,850);
+  }
+  if (worker) {
+    on(worker,"controllerchange",()=>{ releaseArt(); prepareArt(); });
+    on(window,"online",prepareArt);
+    on(document,"visibilitychange",prepareArt);
+    if (worker.controller) prepareArt();
+  }
   on(lane,"scroll",()=>{
     clearTimeout(checkpoint);
     sync();
@@ -254,8 +371,11 @@ export function mountHeroCards(root, {initial, offset=0, remember, save, reduced
   return ()=>{
     events.abort();
     resize.disconnect();
+    releaseArt();
+    clearEffects();
     clearTimeout(idle);
     clearTimeout(checkpoint);
+    clearTimeout(prefetch);
     lane.classList.remove("dragging");
   };
 }
