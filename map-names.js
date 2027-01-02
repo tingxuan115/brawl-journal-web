@@ -1009,3 +1009,95 @@ export function mapLabel(name, mode) {
   const key = name.trim().toLowerCase().replaceAll("’", "'");
   return names[mode + "/" + key] || (Object.hasOwn(names, key) ? names[key] : name);
 }
+
+// Older detail packs have no event id. Match only a known mode + map pair.
+const layouts = {
+  "gemGrab/hard rock mine": 15000007,
+  "gemGrab/crystal arcade": 15000008,
+  "gemGrab/deathcap trap": 15000009,
+  "gemGrab/gem fort": 15000010,
+  "gemGrab/undermine": 15000011,
+  "heist/kaboom canyon": 15000018,
+  "heist/safe zone": 15000019,
+  "bounty/hideout": 15000022,
+  "brawlBall/triple dribble": 15000025,
+  "brawlBall/pinhole punt": 15000026,
+  "brawlBall/sneaky fields": 15000050,
+  "brawlBall/super beach": 15000051,
+  "bounty/layer cake": 15000082,
+  "bounty/dry season": 15000083,
+  "gemGrab/double swoosh": 15000115,
+  "brawlBall/pinball dreams": 15000118,
+  "brawlBall/center stage": 15000132,
+  "brawlBall/sunny soccer": 15000144,
+  "hotZone/open business": 15000292,
+  "hotZone/parallel plays": 15000293,
+  "bounty/no excuses": 15000295,
+  "hotZone/ring of fire": 15000300,
+  "hotZone/dueling beetles": 15000306,
+  "knockout/goldarm gulch": 15000367,
+  "knockout/belle's rock": 15000368,
+  "knockout/deep end": 15000429,
+  "knockout/flaring phoenix": 15000440,
+  "hotZone/open zone": 15000527,
+  "knockout/out in the open": 15000548,
+  "bounty/side by side": 15000554,
+  "knockout/healthy middle ground": 15000581,
+  "knockout/new horizons": 15000703,
+  "gemGrab2v2/buddy brawl": 15000859,
+  "knockout2v2/blocky blockade": 15000888,
+  "hotZone2v2/mirror point": 15000893,
+  "hotZone/fishing bed": 15000927,
+  "gemGrab/local restaurants": 15000932,
+  "soloShowdown/rockwall brawl": 15000947,
+  "soloShowdown/feast or famine": 15000950,
+  "soloShowdown/cavern churn": 15000953,
+  "soloShowdown/acid lakes": 15000956,
+  "soloShowdown/flying fantasies": 15000959,
+  "soloShowdown/lilypond grove": 15000990,
+  "hotZone/in the liminal": 15001023,
+  "gemGrab/on a roll": 15001026,
+  "gemGrab/whisper vale": 15001051,
+  "hotZone/playmaker": 15001057,
+  "bounty/starrburst": 15001067,
+  "soloShowdown/truth": 15001087,
+  "soloShowdown/kroket": 15001119,
+  "soloShowdown/gated community": 15001121,
+  "hotZone/zone splitting": 15001125,
+  "loadedShowdown/cavern churn": 15001196,
+  "loadedShowdown/hot maze": 15001197,
+  "soloShowdown/starfruit supernova": 15001216,
+  "loadedShowdown/starfruit supernova": 15001228,
+  "megaBoss5P/void master finx": 15001234,
+  "hotZone/reach for the stars": 15001268,
+  "heist/jedna": 15001273,
+  "gemGrab/bottom two": 15001274,
+  "gemGrab/let me dance": 15001275,
+  "soloShowdown/crossing the coast": 15001278,
+  "soloShowdown/doom shroom": 15001281,
+  "soloShowdown/rice field": 15001284,
+  "gemGrab/dungeon train": 15001332,
+  "searchAndDestroy/de_brawl2": 15001359,
+  "searchAndDestroy/brawl clutch": 15001360,
+  "searchAndDestroy/jingle brawl the way": 15001361,
+  "searchAndDestroy/search & destroy": 15001362,
+  "searchAndDestroy/brawlidays miracle": 15001364,
+  "brawlBall/front tackle": 15001380,
+  "hotZone/framework": 15001381,
+  "heist/fires across": 15001385,
+  "gemGrab/emotional detachment": 15001387,
+  "gemGrab/don't leaf me": 15001388,
+  "gemGrab/ravenous rapids": 15001389,
+};
+const bundledMaps = new Set(Object.values(layouts));
+
+export function mapImage(battle) {
+  const supplied = battle.raw?.event?.id;
+  const name = String(battle.map || "").trim().toLowerCase().replaceAll("’", "'");
+  const key = battle.mode + "/" + name;
+  const id = supplied ?? layouts[key] ??
+    (battle.mode === "siege" ? layouts["searchAndDestroy/" + name] : undefined);
+  if (!Number.isInteger(id) || id < 15000000 || id >= 16000000) return "";
+  if (bundledMaps.has(id)) return "./media/map-" + id + ".png";
+  return "https://cdn.brawlify.com/maps/regular/" + id + ".png";
+}

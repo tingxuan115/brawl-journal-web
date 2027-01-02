@@ -71,7 +71,7 @@ function summary({id, rows, unfiltered}, detail) {
   const base = {id, start:rows[0].played_at, end:rows.at(-1).played_at,
     preview:rows.slice(-3).reverse(), mode:shared("mode"), map:shared("map")};
   if (rows[0].archive_only)
-    return {...base, archive_only:true, games:rows.length, heroes:[], brawler:null};
+    return {...base, archive_only:true, games:rows.length, heroes:[], brawler:null, archive_matches:rows};
   const heroes = new Map();
   for (const [last, row] of rows.entries()) {
     const id = row.brawler;

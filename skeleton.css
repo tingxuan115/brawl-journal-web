@@ -149,9 +149,11 @@
 .sk-layout .session-card > .sk-split {min-height:26px;margin-bottom:6px}
 .sk-layout .session-card > i:last-child {margin:24px 0 16px}
 .sk-layout .sk-session > i {margin:7px 0 18px}
-.sk-review > .sk-ink {margin:10px 0 17px}
-.sk-review .squad {margin-bottom:22px}
-.sk-review .sk-stack {background:var(--subtle); align-items:center; border-radius:10px; padding:15px 5px 30px}
+.sk-review > .sk-split {margin-bottom:16px}
+.sk-place::before {content:"";display:block;background:var(--subtle);aspect-ratio:2/3;border-radius:12px}
+.sk-place .sk-ink {margin-top:12px}
+.sk-lineup {display:grid;grid-template-columns:30px 1fr 30%;gap:8px;align-items:center;height:50px}
+.sk-lineup + .sk-ink {margin-top:12px}
 
 /* Career */
 .sk-layout .career-name {min-height:calc(76px + 2 * var(--inset))}

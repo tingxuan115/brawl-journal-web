@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=773ab576f992d092") format("woff2");
+  src:url("./media/barlow-800.woff2?v=873d19b3c47ff434") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=773ab576f992d092") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=873d19b3c47ff434") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -1167,4 +1167,289 @@ body:has(.hero-collection) #message:not([hidden],[data-network-error]) {
   body:has(.hero-collection) {--gallery-gap:12px}
   .hero-lane {--card-width:min(64cqi,295px,calc((100svh - 412px - env(safe-area-inset-bottom,0px)) * .71))}
   .hero-stack {margin-top:clamp(5px,calc(15svh - 112px),28px)}
+}
+
+/* Continuous match review. The timeline stays still as the sheet changes. */
+#drawer.in-review[open] {
+  width:min(952px,100%); max-width:calc(100vw - 28px);
+  height:min(860px,90dvh); max-height:90dvh;
+}
+.in-review #dialog-content {flex:1;overflow-x:hidden;overflow-anchor:none;padding-top:14px}
+.in-review .dialog-head {gap:10px}
+.has-sequence .dialog-head {border-bottom:none;padding-block:5px}
+.review-steps,.review-steps button {display:flex;align-items:center;gap:6px}
+.review-steps {margin-left:auto}
+.review-steps button {
+  justify-content:center;height:40px;min-width:40px;padding:0 10px;
+  font-size:13px;font-weight:650;border-radius:10px;
+}
+.review-steps .icon {width:19px;height:19px}
+.review-steps button:first-child .icon {transform:rotate(180deg)}
+.review-steps b {font:800 21px/1 var(--display-font);min-width:72px;text-align:center;white-space:nowrap}
+.review-steps b span {font-size:17px;color:var(--muted)}
+.review-track {
+  position:relative;flex:none;padding-inline:var(--dialog-inset);border-bottom:1px solid var(--line);
+  margin-top:-6px;z-index:3;
+}
+.review-track [role=slider] {
+  display:flex;align-items:center;justify-content:center;height:40px;gap:clamp(1px,.4vw,4px);
+  touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.review-track [role=slider]:focus-visible {outline:2px solid var(--accent);border-radius:5px}
+.review-track i {
+  background:var(--draw-fill);flex:1;min-width:0;height:14px;pointer-events:none;border-radius:2px;
+  transform:skewX(-10deg);box-shadow:inset 0 0 0 1px #1112;
+}
+.review-track .mark-W {background:var(--win-fill)}
+.review-track .mark-L {background:var(--loss-fill)}
+.review-track .mark-unknown {background:var(--subtle);box-shadow:inset 0 0 0 1px var(--line)}
+.review-track i.here {height:25px;outline:2px solid var(--text);outline-offset:1px;z-index:1}
+.review-track output {
+  position:absolute;inset:100% auto auto 50%;transform:translateX(-50%);width:max-content;max-width:97%;
+  padding:7px 12px;border-radius:9px;color:var(--cover-text);background:var(--cover);
+  font-size:13px;box-shadow:0 4px 14px #0002;pointer-events:none;
+}
+.arena-sheet {touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.arena-summary {display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.arena-summary .match-outcome {gap:10px;white-space:nowrap}
+.arena-summary .match-outcome strong {font-size:30px;font-weight:900;line-height:1.22}
+.arena-summary .match-outcome span {
+  color:var(--accent);background:var(--accent-bg);font-size:15px;font-weight:750;
+  padding:2px 8px;border-radius:7px;align-self:center;
+}
+.arena-when {
+  display:flex;align-items:center;gap:12px;line-height:1.4;font-size:13px;
+  color:var(--secondary);margin-right:auto;
+}
+.arena-when span {border-left:1px solid var(--line);padding-left:12px}
+.arena-summary button {margin:0;font-size:13px;font-weight:650;border-radius:10px}
+.arena-summary .icon {width:18px;height:18px}
+.in-review #bookmarkStatus:not(:empty) {display:block;margin:-6px 0 10px;text-align:right}
+.arena-board {
+  display:grid;grid-template-columns:minmax(0,29%) minmax(0,1fr);gap:clamp(14px,2.2vw,28px);
+  align-items:start;margin-bottom:12px;
+}
+.arena-place {min-width:0;position:sticky;top:0;display:grid;gap:12px}
+.arena-map {
+  display:grid;place-items:center;position:relative;border-radius:14px;overflow:hidden;cursor:zoom-in;
+  margin:0;padding:0;width:100%;aspect-ratio:2/3;background:var(--subtle);
+}
+.arena-map img {display:block;position:absolute;width:100%;height:100%;object-fit:contain;inset:0}
+.arena-map svg {
+  position:absolute;right:6px;bottom:6px;width:28px;height:28px;stroke:#fff;stroke-width:2;
+  padding:4px;background:#171815ce;border-radius:8px;fill:none;stroke-linecap:round;stroke-linejoin:round;
+}
+.arena-place b {display:block;line-height:1.4;font-size:18px}
+.arena-place span {font-size:13px;line-height:1.55;color:var(--secondary)}
+.arena-place span+span::before {content:" · "}
+.arena-cups {display:flex;gap:14px;padding-top:10px;border-top:1px solid var(--line)}
+.arena-cups dt {font-size:12px;color:var(--secondary)}
+.arena-cups dd {margin:2px 0 0;font:800 20px/1.15 var(--display-font)}
+.arena-board.no-map {grid-template-columns:minmax(0,1fr);gap:10px}
+.no-map .arena-place {position:static}
+.arena-board.no-map .arena-place>div {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.no-map .arena-cups {border:none;padding:0}
+.no-map .arena-place span+span::before {content:""}
+.arena-roster {min-width:0}
+.arena-switch {display:none}
+.arena-team + .arena-team {margin-top:15px}
+.arena-team .squad-player {
+  display:block;min-width:0;border:none;padding:0;margin:0;border-radius:9px;background:transparent;
+}
+.arena-team .squad-player.is-self {background:color-mix(in srgb,var(--accent-bg) 67%,var(--surface))}
+.arena-team details {margin:0}
+.arena-team .arena-row {
+  display:grid;align-items:center;padding:0 20px 0 8px;gap:6px;position:relative;
+  grid-template-columns:minmax(0,1fr);grid-auto-columns:minmax(55px,12%);grid-auto-flow:column;
+  text-align:right;letter-spacing:normal;line-height:1.25;white-space:nowrap;
+}
+.arena-team h3.arena-row {
+  height:32px;font-size:12px;color:var(--muted);font-weight:550;border-bottom:1px solid var(--line);margin-bottom:3px;
+}
+.arena-team h3 strong {font-size:15px;font-weight:800;text-align:left;color:var(--text)}
+.arena-team summary.arena-row {min-height:58px;font-size:15px;font-weight:650;color:var(--text)}
+.arena-team .squad-player summary::after {
+  position:absolute;right:5px;top:50%;width:5px;height:5px;color:var(--muted);
+}
+.arena-player {display:flex;align-items:center;gap:10px;min-width:0;text-align:left}
+.arena-face {position:relative;flex:none}
+.arena-face .portrait {width:40px;height:40px;border-radius:10px}
+.arena-face em {
+  display:grid;place-items:center;position:absolute;bottom:-2px;right:-3px;
+  width:16px;height:16px;border-radius:50%;color:var(--signal);background:var(--cover);
+}
+.arena-face .icon {width:12px;height:12px;fill:currentColor}
+.arena-player>span+span {min-width:0;flex:1;container:identity / inline-size}
+.arena-player b {font-size:15px;margin:0;overflow:hidden;text-overflow:ellipsis}
+.arena-player b em {font-size:11px;color:var(--accent);font-style:normal;margin-left:5px}
+.arena-ratings {
+  display:flex;align-items:center;gap:4px;margin-top:2px;font-size:12px;font-weight:500;color:var(--secondary);
+}
+.arena-ratings:empty {display:none}
+.arena-ratings .icon {width:12px;height:12px;color:var(--trophy)}
+.arena-ratings i,.arena-kd i {font-style:normal;color:var(--muted);font-weight:450}
+@container identity (max-width:79px) {
+  .arena-player .arena-ratings {gap:1px;font-size:10px}
+}
+@container identity (max-width:68px) {
+  .arena-ratings i,.arena-ratings i+span {display:none}
+}
+.arena-extra {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 10px 12px;gap:6px;
+  color:var(--secondary);font-size:12px;
+}
+.arena-extra dd {margin:1px 0 0;color:var(--text);font-weight:650;font-size:14px}
+.map-preview[open] {
+  width:min(92vw,680px);max-height:94dvh;max-width:94vw;overflow:hidden;display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;border-radius:16px;overscroll-behavior:contain;
+}
+.map-preview header {color:var(--cover-text);display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 15px}
+.map-preview img {display:block;width:100%;max-height:calc(94dvh - 104px);object-fit:contain}
+.map-preview small {padding:10px 6px;text-align:center}
+@media (hover:hover) {
+  .review-steps button:not(:disabled):hover,.arena-team .squad-player:not(.is-self):hover {background:var(--subtle)}
+  .arena-map:hover svg {background:var(--signal);stroke:var(--on-signal)}
+}
+@media (max-width:880px) {
+  .arena-board {grid-template-columns:minmax(0,27%) minmax(0,1fr);gap:14px}
+  .arena-team .arena-row {gap:4px;grid-auto-columns:minmax(49px,12%);padding-inline:4px 15px}
+  .arena-team summary.arena-row {font-size:13px;min-height:51px}
+  .arena-face .portrait {width:34px;height:34px}
+  .arena-player {gap:6px}
+  .arena-player b {font-size:14px}
+  .arena-team h3.arena-row {font-size:11px}
+}
+@media (max-width:740px) {
+  #drawer.in-review[open] {
+    --dialog-inset:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));
+    width:100%;max-width:100%;margin:auto 0 0;border-radius:20px 20px 0 0;
+  }
+  .in-review #dialog-content {padding-top:12px}
+  .in-review .dialog-head {padding-right:7px;gap:4px}
+  .in-review .dialog-head h2 {font-size:16px;gap:7px;white-space:nowrap}
+  .review-steps {gap:0}
+  .review-steps button {padding:0}
+  .review-steps b {font-size:19px;min-width:60px}
+  .review-steps b span {font-size:16px}
+  .review-steps button span {display:none}
+  .arena-summary {gap:7px;margin-bottom:12px}
+  .arena-summary .match-outcome {gap:6px}
+  .arena-summary .match-outcome strong {font-size:25px}
+  .arena-summary .match-outcome span {font-size:14px;padding-inline:6px}
+  .arena-summary button {width:40px;height:40px;padding:0;justify-content:center}
+  .arena-summary button span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .arena-when {display:grid;gap:0;font-size:12px;margin-left:4px}
+  .arena-when span {border:0;padding:0}
+  .arena-board {grid-template-columns:minmax(0,33%) minmax(0,1fr);gap:clamp(9px,3vw,18px)}
+  .arena-place {gap:9px}
+  .arena-board:not(.no-map) .arena-cups {display:grid;gap:10px;margin-top:3px}
+  .arena-cups dd {font-size:19px}
+  .arena-place b {font-size:15px;margin-bottom:3px}
+  .arena-place span {display:block;font-size:12px}
+  .arena-place span+span::before {content:""}
+  .arena-switch {
+    display:flex;padding:3px;background:var(--subtle);border-radius:10px;gap:2px;margin-bottom:4px;
+  }
+  .arena-switch button {flex:1;min-width:0;font-size:13px;font-weight:600;min-height:34px;padding:0;border-radius:7px}
+  .arena-switch button[aria-pressed=true] {background:var(--signal);color:var(--on-signal);font-weight:800}
+  .arena-team .arena-row {grid-auto-columns:minmax(50px,21%);padding-inline:4px 14px}
+  .arena-team .arena-row .arena-cell {display:none}
+  .arena-roster[data-active=damageDealt] [data-stat=damageDealt],
+  .arena-roster[data-active=damageTaken] [data-stat=damageTaken],
+  .arena-roster[data-active=healing] [data-stat=healing],
+  .arena-roster[data-active=objective] [data-stat=objective] {display:block}
+  .arena-team summary .arena-cell,.arena-team summary .arena-kd {font:800 16px/1.1 var(--display-font)}
+  .arena-team h3.arena-row {height:29px;margin-bottom:2px}
+  .arena-team h3 strong {font-size:14px}
+  .arena-team + .arena-team {margin-top:8px}
+  .arena-team summary.arena-row {min-height:48px}
+  .arena-extra {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 4px;padding-inline:5px;font-size:11px}
+  .arena-extra dd {font-size:13px}
+}
+@media (max-width:460px) {
+  .arena-board:not(.no-map) {grid-template-columns:minmax(0,31.5%) minmax(0,1fr);gap:10px}
+  .arena-face .portrait {width:30px;height:30px;border-radius:8px}
+  .arena-player {gap:5px}
+  .arena-player b {font-size:13px}
+  .arena-ratings {font-size:11px;gap:2px}
+  .arena-ratings .icon {width:10px;height:10px}
+  .arena-team .arena-row {grid-auto-columns:47px;gap:4px}
+  .arena-team .arena-kd {text-align:center}
+}
+@media (max-width:389px) {
+  #drawer.in-review[open] {--dialog-inset:max(10px,env(safe-area-inset-left),env(safe-area-inset-right))}
+  .arena-board:not(.no-map) {grid-template-columns:minmax(0,30%) minmax(0,1fr);gap:8px}
+  .arena-team .arena-row {grid-auto-columns:46px;padding-inline:2px 11px;gap:2px}
+  .arena-team .squad-player summary::after {right:3px}
+  .arena-player {gap:4px}
+  .arena-team summary.arena-row,.arena-player b {font-size:12px}
+  .arena-summary {gap:4px}
+  .arena-when {font-size:11px}
+}
+@media (max-width:350px) {
+  .arena-player b em {display:none}
+  .arena-face .portrait {width:26px;height:26px}
+  .arena-ratings {font-size:10px}
+  .arena-team .arena-row {grid-auto-columns:43px}
+  .arena-team h3.arena-row {font-size:10px}
+  .arena-team summary .arena-cell,.arena-team summary .arena-kd {font-size:14px}
+  .arena-extra {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:460px) and (max-height:650px) {
+  .arena-team summary.arena-row {min-height:44px}
+}
+/* Give a short landscape viewport one header line and parallel map / roster columns. */
+@media (max-height:530px) and (orientation:landscape) and (min-width:560px) {
+  #drawer.in-review[open] {
+    --dialog-inset:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
+    height:98dvh;max-height:98dvh;
+  }
+  .in-review .dialog-head {padding-block:0;border-bottom:1px solid var(--line)}
+  .in-review .dialog-head h2 {font-size:16px}
+  .review-steps {gap:0}
+  .review-steps button {padding:0}
+  .review-steps button span {display:none}
+  .review-steps b {font-size:19px;min-width:65px}
+  .review-track {
+    position:absolute;top:3px;left:calc(104px + var(--dialog-inset));right:230px;
+    padding:0;margin:0;border:0;
+  }
+  .review-track output {max-width:80vw}
+  .review-track [role=slider] {height:38px;gap:1px}
+  .in-review #dialog-content {padding-top:6px}
+  .arena-sheet:has(.arena-board:not(.no-map)) {
+    display:grid;grid-template-columns:min(37dvh,24%) minmax(0,1fr);grid-template-rows:auto auto 1fr;
+    column-gap:16px;align-items:start;margin-bottom:14px;
+  }
+  .arena-sheet .arena-board:not(.no-map) {display:contents}
+  .arena-place {grid-column:1;grid-row:1/4;gap:5px;position:static;text-align:center}
+  .arena-place b {font-size:14px;line-height:1.2;margin-bottom:0}
+  .arena-place span {font-size:11px;display:inline}
+  .arena-place span+span::before {content:" · "}
+  .arena-board:not(.no-map) .arena-cups {display:flex;justify-content:space-evenly;gap:4px;padding-top:4px}
+  .arena-cups dt {font-size:10px}
+  .arena-cups dd {font-size:15px;margin:0}
+  .arena-summary,.arena-roster,.in-review #bookmarkStatus {grid-column:2}
+  .arena-summary {margin-bottom:2px}
+  .arena-summary button {min-height:34px;height:34px;width:36px;padding:0;justify-content:center}
+  .arena-summary button span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .arena-summary .match-outcome strong {font-size:22px}
+  .arena-summary .match-outcome span {font-size:13px}
+  .in-review #bookmarkStatus:not(:empty) {margin:0}
+  .arena-when {display:flex;gap:6px}
+  .arena-team h3.arena-row {height:23px;margin:0}
+  .arena-team summary.arena-row {min-height:clamp(31px,9.1dvh,44px)}
+  .arena-face .portrait {width:26px;height:26px;border-radius:7px}
+  .arena-team + .arena-team {margin-top:4px}
+  .arena-player b {font-size:12px}
+  .arena-ratings {margin:0;font-size:10px;gap:2px}
+  .arena-player>span+span {display:flex;align-items:center;gap:6px}
+  .arena-switch {padding:0;margin-bottom:1px}
+  .arena-switch button {min-height:28px}
+}
+@media (min-width:640px) and (max-width:740px) and (max-height:530px) {
+  .arena-switch {display:none}
+  .arena-team .arena-row {grid-auto-columns:minmax(50px,12%)}
+  .arena-team .arena-row .arena-cell {display:block}
+  .arena-team summary .arena-cell,.arena-team summary .arena-kd {font:inherit}
 }

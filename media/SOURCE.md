@@ -17,3 +17,5 @@ The scoreboard uses locally packaged, full-colour hero artwork keyed by the game
 Session mosaics use 111 path-based SVG face portraits. They trace the original [borderless portraits](https://github.com/Brawlify/CDN/tree/b97ef0c5e578bf10750f2f39255703143b869af0/brawlers/borderless) and, for newer IDs, the corresponding full-colour game portraits already in this catalogue. The slanted crops and yellow SVG strokes are laid out independently of the artwork.
 
 The display digits use Barlow Semi Condensed ExtraBold and ExtraBold Italic, Latin WOFF2, from @fontsource/barlow-semi-condensed 5.3.1. See OFL-Barlow.txt for copyright and the SIL Open Font License.
+
+Battle review layouts are unmodified PNGs from [Brawlify's map collection](https://github.com/Brawlify/CDN/tree/master/maps/regular), retrieved on 2027-01-02 from `https://cdn.brawlify.com/maps/regular/{event.id}.png`. The filename preserves the event ID. A layout is a static reference and may differ from older revisions. Map artwork © Supercell.

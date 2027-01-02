@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison } from "./replay.js?v=773ab576f992d092";
-import { shareDialog, shareModel } from "./souvenir.js?v=773ab576f992d092";
-import { teamPage, matchRanking, caseName } from "./team.js?v=773ab576f992d092";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=773ab576f992d092";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=773ab576f992d092";
-import { mapLabel } from "./map-names.js?v=773ab576f992d092";
-import { requestData, deviceNotes } from "./transport.js?v=773ab576f992d092";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, objectiveName, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=773ab576f992d092";
+import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, installReview, battleBoard, bindBoard } from "./replay.js?v=873d19b3c47ff434";
+import { shareDialog, shareModel } from "./souvenir.js?v=873d19b3c47ff434";
+import { teamPage, matchRanking, caseName } from "./team.js?v=873d19b3c47ff434";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=873d19b3c47ff434";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=873d19b3c47ff434";
+import { mapLabel } from "./map-names.js?v=873d19b3c47ff434";
+import { requestData, deviceNotes } from "./transport.js?v=873d19b3c47ff434";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=873d19b3c47ff434";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,9 +13,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=773ab576f992d092";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=773ab576f992d092";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=773ab576f992d092";
+} from "./combat.js?v=873d19b3c47ff434";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=873d19b3c47ff434";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=873d19b3c47ff434";
 import {
   pages as views,
   journalZone,
@@ -29,7 +29,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=773ab576f992d092";
+} from "./routes.js?v=873d19b3c47ff434";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -94,7 +94,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=773ab576f992d092")
+  fetch("./media/catalog.json?v=873d19b3c47ff434")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -624,8 +624,19 @@ function stattiles(items) {
     "</div>"
   );
 }
-let detailId = 0;
+let detailId = 0, disposeReview;
+function endReview() {
+  disposeReview?.();
+  disposeReview = null;
+}
+$("drawer").addEventListener("close", () => {
+  if (!$("drawer").open) {
+    ++detailId;
+    endReview();
+  }
+});
 function modal(title, body) {
+  endReview();
   ++detailId;
   $("dialog-title").textContent = title;
   $("dialog-content").innerHTML = body;
@@ -1058,7 +1069,7 @@ function recent(rows) {
     const day = dayLabel.format(new Date(b.played_at));
     const heading = day === previousDay ? "" : '<h3 class="day-heading">' + e(day) + "</h3>";
     previousDay = day;
-    return heading + matchRow(b, true);
+    return heading + matchRow(b, true, "hero-recent");
   }).join("") + "</div>";
 }
 function todayData(metric) {
@@ -1102,7 +1113,12 @@ function growthPair() {
 const replayUI = { date, mode, queue:queueLabel, heroName, art, choice:choiceField, duration:fmtDuration, modal, detail };
 function getSession(key) {
   if (key === "twenty") return {timeline:D.last_twenty};
-  return D.selected_session?.id === key ? D.selected_session : D.sessions?.find(s=>s.id === key);
+  if (key === "hero-recent") return {timeline:D.battles.slice(0,5)};
+  if (D.selected_session?.id === key) {
+    const s = D.selected_session;
+    return s.timeline?.length ? s : {...s,preview:D.battles};
+  }
+  return D.sessions?.find(s=>s.id === key);
 }
 const trails = installTrails($("content"), (id, key) => detail(id, {source:getSession(key)}));
 
@@ -2532,7 +2548,7 @@ function battleReading(b) {
   if (b.queue === "league") return "排位";
   return Number.isFinite(b.trophy_change) ? battleCupChange(b) : "";
 }
-function matchRow(b, showHero) {
+function matchRow(b, showHero, group) {
   const result = outcomeKey(b);
   const outcome = b.placement > 0 ? "第 " + num(b.placement) + " 名" : results[result] || "—";
   const tone = result === "victory" ? "positive" : result === "defeat" ? "negative" : "neutral";
@@ -2541,7 +2557,7 @@ function matchRow(b, showHero) {
   const name = heroName(b.brawler_name, b.brawler_id);
   const when = date(b.played_at, true);
   return (
-    '<button class="log-match match" data-id="' + e(b.played_at) + '">' +
+    '<button class="log-match match" data-group="' + e(group) + '" data-id="' + e(b.played_at) + '">' +
     '<span class="match-stamp" data-tip="' + e(showHero ? when + " · " + name : when) + '">' +
     (showHero ? art(b.brawler_id, name, "match-portrait") : "") +
     '<time datetime="' + e(b.played_at) + '">' + e(when.slice(-5)) + '</time></span>' +
@@ -2555,7 +2571,7 @@ function matchRow(b, showHero) {
   );
 }
 function sessionRows(rows, s) {
-  return rows.map(b => matchRow(b, !s.brawler)).join("");
+  return rows.map(b => matchRow(b, !s.brawler, s.id)).join("");
 }
 function sessionTime(s, withinDay = false) {
   const start = date(s.start, true),
@@ -2992,11 +3008,24 @@ $("dialog-content").addEventListener("click", (event) => {
   if (shift) panel.scrollTop += shift;
 });
 
-async function detail(id, options = {}) {
-  trails.select(id);
-  const match = [options.source?.timeline, options.source?.preview, D?.battles, D?.last_twenty]
-    .map(rows => rows?.find(row => row.played_at === id)).find(Boolean);
-  modal("单场复盘", matchSkeleton(match));
+function detail(id, options = {}) {
+  const matches = reviewSequence(options.source, id);
+  const state = options.state || {};
+  const show = (stamp, direction) => {
+    const match = matches.find(m => m.played_at === stamp);
+    trails.select(stamp);
+    const panel = $("dialog-content");
+    ++detailId;
+    panel.innerHTML = matchSkeleton(match);
+    panel.scrollTop = 0;
+    loadReview(stamp, {...options, state, write:options.write && !direction}, direction, () => show(stamp, direction));
+  };
+  modal("单场复盘", "");
+  disposeReview = installReview($("drawer"), matches, id, replayUI, show);
+  show(id, 0);
+}
+
+async function loadReview(id, options, direction, retry) {
   const serial = detailId;
   try {
     const res = await requestData("/api/battle?" + new URLSearchParams({ id }));
@@ -3015,81 +3044,20 @@ async function detail(id, options = {}) {
       );
     const myTeam = ordered.find((t) => t.some((p) => p.tag === D.tag));
     const result = outcomeKey(b);
-    const outcome = results[result] || "—";
-    const change = battleReading(b);
-    const head =
-      '<div class="match-outcome"><strong class="' +
-      (result === "victory"
-        ? "positive"
-        : result === "defeat"
-          ? "negative"
-          : "") +
-      '">' +
-      e(outcome) +
-      "</strong>" +
-      (change ? "<span>" + change + "</span>" : "") +
-      '</div><p class="caption">' +
-      e(mode(b.mode, b.raw?.event?.modeId)) +
-      (b.placement > 0 ? " · 第 " + num(b.placement) + " 名" : "") +
-      " · " +
-      e(mapLabel(b.map,b.mode) || "地图未知") +
-      " · " +
-      e(date(b.played_at)) +
-      (b.duration > 0 ? " · " + fmtDuration(b.duration) : "") +
-      "</p>";
-    const actual = ordered
-      .map(
-        (team, i) =>
-          '<h3 class="squad-label">' +
-          (ordered.length === 2 && myTeam
-            ? team === myTeam
-              ? "我方阵容"
-              : "对方阵容"
-            : "参赛阵容 " + (i + 1)) +
-          '</h3><div class="squad">' +
-          team
-            .map((p) => {
-              const h = p.brawler || (p.brawlers || [])[0] || {},
-                s = p.stats || {},
-                obj = s.modeStat;
-              return (
-                '<div class="squad-player' + (p.tag === D.tag ? ' is-self' : '') + '">' +
-                art(h.id, heroName(h.name, h.id)) +
-                "<b>" +
-                e(heroName(h.name, h.id)) +
-                "</b><small>" +
-                e(
-                  p.tag === D.tag
-                    ? "我"
-                    : myTeam && ordered.length === 2
-                      ? team === myTeam
-                        ? "队友"
-                        : "对手"
-                      : "参赛玩家",
-                ) +
-                "</small><small>" +
-                num(s.kills) +
-                " 击杀 · " +
-                num(s.deaths) +
-                ' 阵亡</small><details><summary aria-description="展开或收起全场所有人的表现">表现</summary><small>输出 ' +
-                num(s.damageDealt) +
-                "<br>承伤 " +
-                num(s.damageTaken) +
-                "<br>治疗 " +
-                num(s.healing) +
-                "<br>" +
-                objectiveName(obj?.type) +
-                " " +
-                num(obj?.value) +
-                "</small></details></div>"
-              );
-            })
-            .join("") +
-          "</div>",
-      )
-      .join("");
+    const outcome = b.placement > 0 ? "第 " + num(b.placement) + " 名" : results[result] || "—";
+    const change = b.queue === "trophy" ? battleReading(b) : "";
+    const tone = result === "victory" ? "positive" : result === "defeat" ? "negative" : "";
+    const head = `<div class="arena-summary"><div class="match-outcome">
+      <strong class="${tone}">${e(outcome)}</strong>${change ? "<span>"+change+"</span>" : ""}
+      </div><div class="arena-when"><time datetime="${e(id)}">${e(date(id,true))}</time>
+      ${b.duration > 0 ? "<span>"+fmtDuration(b.duration)+"</span>" : ""}</div>
+      <button id="bookmarkMatch" type="button" class="bookmark" aria-pressed="${Boolean(b.favorite)}">
+        ${icon("star")}<span>${b.favorite ? "已收藏" : "收藏这场对局"}</span></button>
+      <button class="match-share" id="shareSingle" type="button">${icon("share")}<span>分享战报</span></button>
+      </div><span id="bookmarkStatus" class="caption" role="status"></span>`;
+    const board = battleBoard(b, ordered, myTeam, D.tag, replayUI, options.state.metric);
     const compare =
-      ordered.length === 2 && myTeam
+      ordered.length === 2 && myTeam && ordered.flat().some(p => Number.isFinite(p.stats?.kills))
         ? '<h3 class="squad-label">双方表现</h3><div class="team-legend"><span>我方</span><span>对方</span></div>' +
           [
             ["damageDealt", "输出伤害"],
@@ -3128,20 +3096,12 @@ async function detail(id, options = {}) {
     const index = comparisons.findIndex(g => g.matches.some(m => m.played_at === id));
     const back = options.back || (index < 0 ? null : () =>
       openComparison(comparisons, replayUI, index, {[b.result]:id}));
-    $("dialog-content").innerHTML =
+    const panel = $("dialog-content");
+    panel.innerHTML =
+      '<div class="arena-sheet" data-id="' + e(id) + '">' + head + board + '</div>' +
+      (b.archive_only ? '<p class="archive-notice">仅存档 · 首份账号快照前的对局，不计入统计</p>' : "") +
       (back ? '<button class="pair-return" type="button">‹ ' +
         (options.back ? "返回胜负对照" : "对照同图胜负") + '</button>' : "") +
-      head +
-      (b.archive_only ? '<p class="archive-notice">仅存档 · 首份账号快照前的对局，不计入统计</p>' : "") +
-      '<button id="bookmarkMatch" type="button" class="bookmark" aria-pressed="' +
-      Boolean(b.favorite) +
-      '">' +
-      icon("star") +
-      "<span>" +
-      (b.favorite ? "已收藏" : "收藏这场对局") +
-      '</span></button><button class="match-share" id="shareSingle" type="button">' +
-      icon("share") + '分享战报</button><span id="bookmarkStatus" class="caption" role="status"></span>' +
-      actual +
       matchRanking(b.team_ranking, heroName) +
       compare +
       (raw.starPlayer
@@ -3180,6 +3140,12 @@ async function detail(id, options = {}) {
       field("回放链接", "replay", n.replay, "url") +
       formEnd(Boolean(Object.keys(n).length)) +
       "</details>";
+    bindBoard(panel, options.state);
+    panel.scrollTop = 0;
+    if (direction && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      panel.querySelector(".arena-sheet").animate(
+        [{opacity:.75,transform:`translateX(${direction*12}px)`},{opacity:1,transform:"none"}],
+        {duration:165,easing:"cubic-bezier(.2,.7,.3,1)"});
     if (back) document.querySelector(".pair-return").onclick = back;
     $("shareSingle").onclick = () => shareDialog(shareModel("game", b, replayUI), D.profile.name,
       modal, () => detail(id, options));
@@ -3210,7 +3176,7 @@ async function detail(id, options = {}) {
             : "已取消收藏";
         if (q.favorite || document.querySelector(".match-trail,.journal-library")) {
           if ($("drawer").open)
-            $("drawer").addEventListener("close", () => load(), { once: true });
+            $("drawer").addEventListener("close", refreshAfterBookmark, { once: true });
           else load();
         }
       } catch {
@@ -3228,9 +3194,14 @@ async function detail(id, options = {}) {
       field.scrollIntoView({block:"center"});
     }
   } catch (err) {
-    if (serial === detailId && $("drawer").open)
-      $("dialog-content").textContent = err.message;
+    if (serial === detailId && $("drawer").open) {
+      $("dialog-content").innerHTML = '<p class="caption">暂时无法读取这局战绩。</p><button class="btn" id="retryMatch">重试</button>';
+      $("retryMatch").onclick = retry;
+    }
   }
+}
+function refreshAfterBookmark() {
+  load();
 }
 function bindCharts() {
   document.querySelectorAll("[data-chart]").forEach((node) => {

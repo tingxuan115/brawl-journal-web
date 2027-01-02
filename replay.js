@@ -1,5 +1,5 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=773ab576f992d092";
-import { mapLabel } from "./map-names.js?v=773ab576f992d092";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=873d19b3c47ff434";
+import { mapLabel, mapImage } from "./map-names.js?v=873d19b3c47ff434";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };
@@ -276,7 +276,7 @@ export function openComparison(groups, ui, groupIndex=0, chosen={}) {
       '<p>'+e(question)+'</p><button type="button" class="write-pair">'+icon("pencil")+'记下败局要点</button></div>';
     $("review-values").onclick=ev=>{
       const b=ev.target.closest("button");if(!b)return;
-      ui.detail(b.dataset.id || loss.played_at, {back:returnHere, write:!b.dataset.id});
+      ui.detail(b.dataset.id || loss.played_at, {source:{timeline:matches}, back:returnHere, write:!b.dataset.id});
     };
   }
   rail.onclick=ev=>{
@@ -286,4 +286,284 @@ export function openComparison(groups, ui, groupIndex=0, chosen={}) {
   draw();
   const active=rail.querySelector('[aria-pressed="true"]:last-of-type') || [...rail.querySelectorAll('[aria-pressed="true"]')].at(-1);
   if (active) rail.scrollLeft=Math.max(0,active.offsetLeft-rail.offsetLeft-rail.clientWidth+active.offsetWidth+4);
+}
+
+// Keep one navigation surface while individual detail requests come and go.
+// The originating list (including its filters) is the whole review boundary.
+export function reviewSequence(source, stamp) {
+  const rows = source?.timeline?.length ? source.timeline : source?.archive_matches || source?.preview || [];
+  const matches = [...new Map(rows.filter(m => m.played_at).map(m => [m.played_at, m])).values()];
+  return matches.some(m => m.played_at === stamp)
+    ? matches.sort((a,b) => a.played_at.localeCompare(b.played_at)) : [];
+}
+
+export function installReview(drawer, matches, stamp, ui, show) {
+  const panel = drawer.querySelector("#dialog-content");
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  const count = matches.length;
+  let current = matches.findIndex(m => m.played_at === stamp);
+  let nav, track, zoom;
+  drawer.classList.add("in-review");
+  function dispose() {
+    lifetime.abort();
+    nav?.remove();
+    track?.remove();
+    zoom?.close();
+    drawer.classList.remove("in-review", "has-sequence");
+  }
+  panel.addEventListener("click", ev => {
+    const opener = ev.target.closest(".arena-map");
+    if (opener) zoom = enlargeMap(opener);
+  }, {signal});
+  if (count < 2) return dispose;
+  drawer.classList.add("has-sequence");
+  nav = document.createElement("div");
+  nav.className = "review-steps";
+  nav.innerHTML = `<button type="button" aria-label="上一局">${icon("arrow")}<span>上一局</span></button>
+    <b aria-live="polite" aria-atomic="true"></b>
+    <button type="button" aria-label="下一局"><span>下一局</span>${icon("arrow")}</button>`;
+  drawer.querySelector("#close").before(nav);
+  const [prev, counter, next] = nav.children;
+  track = document.createElement("div");
+  track.className = "review-track";
+  track.innerHTML = `<div tabindex="0" role="slider" aria-label="逐局赛果，由早到晚" aria-valuemin="1"
+    aria-valuemax="${count}">${matches.map(m =>
+      '<i aria-hidden="true" class="mark-' + (mark[m.result] || "unknown") + '"></i>').join("")}</div>
+    <output hidden></output>`;
+  panel.before(track);
+  const [rail, tip] = track.children;
+  let pointer, lit;
+  function highlight(index, preview = false) {
+    lit?.classList.remove("here");
+    lit = rail.children[index];
+    lit.classList.add("here");
+    const game = matches[index];
+    const label = describe({...game, brawler:game.brawler || game.brawler_id}, ui);
+    rail.setAttribute("aria-valuenow",index+1);
+    rail.setAttribute("aria-valuetext",`第 ${index+1} 局 · ${label}`);
+    tip.hidden = !preview;
+    if (preview) tip.textContent = `${index+1} / ${count}　${label}`;
+  }
+  function select(index) {
+    if (!matches[index] || !drawer.open) return;
+    highlight(index);
+    const delta = index - current;
+    current = index;
+    if ((index === 0 && document.activeElement === prev) || (index === count-1 && document.activeElement === next))
+      rail.focus({preventScroll:true});
+    prev.disabled = index === 0;
+    next.disabled = index === count-1;
+    counter.innerHTML = `${index+1} <span>/ ${count}</span>`;
+    if (delta) {
+      if (panel.contains(document.activeElement)) rail.focus({preventScroll:true});
+      show(matches[index].played_at, Math.sign(delta));
+    }
+  }
+  select(current);
+  prev.onclick = () => select(current-1);
+  next.onclick = () => select(current+1);
+  function at(ev) {
+    const rect = rail.getBoundingClientRect();
+    return Math.max(0,Math.min(count-1,Math.floor((ev.clientX-rect.left)*count/rect.width)));
+  }
+  rail.onpointerdown = ev => {
+    if (!ev.isPrimary || ev.button !== 0) return;
+    pointer = ev.pointerId;
+    rail.setPointerCapture(pointer);
+    highlight(at(ev),true);
+  };
+  rail.onpointermove = ev => {
+    if (pointer === ev.pointerId && lit !== rail.children[at(ev)]) highlight(at(ev),true);
+  };
+  rail.onpointerup = ev => {
+    if (pointer !== ev.pointerId) return;
+    pointer = null;
+    select(at(ev));
+  };
+  rail.onlostpointercapture = rail.onpointercancel = ev => {
+    if (ev.target !== rail) return;
+    pointer = null;
+    highlight(current);
+  };
+  drawer.addEventListener("keydown", ev => {
+    if (zoom?.open || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey ||
+        ev.target.closest("input,textarea,select,form,[contenteditable]") || pointer != null) return;
+    const index = {ArrowLeft:current-1, ArrowRight:current+1, Home:0, End:count-1}[ev.key];
+    if (Number.isInteger(index)) {
+      ev.preventDefault();
+      select(index);
+    }
+  },{signal});
+  bindSwipe(panel, delta => select(current + delta), signal);
+  return dispose;
+}
+
+function bindSwipe(panel, step, signal) {
+  let drag, blockClick = false;
+  const quiet = matchMedia("(prefers-reduced-motion: reduce)");
+  panel.addEventListener("pointerdown", ev => {
+    blockClick = false;
+    if (!ev.isPrimary || ev.button !== 0 || !ev.target.closest(".arena-sheet") ||
+        ev.target.closest("button:not(.arena-map),a,input,textarea,select")) return;
+    drag = {x:ev.clientX, y:ev.clientY, id:ev.pointerId, sheet:ev.target.closest(".arena-sheet")};
+  },{signal});
+  panel.addEventListener("pointermove", ev => {
+    if (ev.pointerId !== drag?.id) return;
+    const dx = ev.clientX-drag.x, dy = ev.clientY-drag.y;
+    if (!drag.moving) {
+      if (Math.max(Math.abs(dx),Math.abs(dy)) < 9) return;
+      if (Math.abs(dx) < Math.abs(dy)*1.35) { drag=null; return; }
+      panel.setPointerCapture(ev.pointerId);
+      drag.moving = blockClick = true;
+    }
+    if (!quiet.matches)
+      drag.sheet.style.transform = `translateX(${Math.tanh(dx/120)*30}px)`;
+  }, {signal});
+  function finish(ev) {
+    // Touch implicitly captures the target row before capture moves to the panel.
+    if (ev.type === "lostpointercapture" && ev.target !== panel) return;
+    if (ev.pointerId !== drag?.id) return;
+    const dx = ev.clientX-drag.x;
+    const {sheet, moving} = drag;
+    drag = null;
+    sheet.style.transform = "";
+    if (moving && sheet.isConnected && ev.type === "pointerup" &&
+        Math.abs(dx) >= Math.min(68,panel.clientWidth*.12)) step(dx < 0 ? 1 : -1);
+  }
+  for (const type of ["pointerup","pointercancel","lostpointercapture"])
+    panel.addEventListener(type,finish,{signal});
+  panel.addEventListener("click", ev => {
+    if (blockClick && ev.detail) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      blockClick = false;
+    }
+  }, {capture:true,signal});
+}
+
+function enlargeMap(opener) {
+  const preview = document.createElement("dialog");
+  preview.className = "map-preview";
+  preview.setAttribute("aria-label","地图示意");
+  const image = opener.querySelector("img");
+  preview.innerHTML = `<header><b>${e(image.alt)}</b><button class="dialog-close" type="button" aria-label="关闭地图">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div></div><small>地图示意 · Brawlify　地形可能随版本变化</small>`;
+  preview.querySelector("div").append(image.cloneNode());
+  document.body.append(preview);
+  preview.querySelector("button").onclick = () => preview.close();
+  preview.addEventListener("click",ev => {
+    if (ev.target === preview) preview.close();
+  });
+  preview.addEventListener("close", () => preview.remove(), {once:true});
+  preview.showModal();
+  return preview;
+}
+
+const playerHero = player => player?.brawler || player?.brawlers?.[0] || {};
+
+function starOf(players, star) {
+  if (!star) return null;
+  // Local data may have the same masked tag for several players. Mirrors
+  // with ambiguous identity must not get two star badges.
+  const id = playerHero(star).id;
+  const candidates = players.filter(p => (!id || String(playerHero(p).id) === String(id)) &&
+    (!star.tag || p.tag === star.tag));
+  return (star.tag || id) && candidates.length === 1 ? candidates[0] : null;
+}
+
+function availableStats(players) {
+  const objective = players.find(p => p.stats?.modeStat?.type)?.stats.modeStat.type;
+  const short = {gemsHeld:"宝石",hotZoneTime:"占区",goals:"进球",goalsScored:"进球",
+    bountyStars:"赏金",safeDamage:"金库",damageToSafe:"金库"};
+  const columns = ["damageDealt","damageTaken","healing"].map((key,i) =>
+    ({key,label:["输出","承伤","治疗"][i], value:s=>s[key]}));
+  if (objective) columns.push({key:"objective",label:short[objective] || "目标",
+    title:objectiveName(objective),value:s=>s.modeStat?.type===objective ? s.modeStat.value : null});
+  return columns.filter(c => players.some(p => Number.isFinite(c.value(p.stats || {}))));
+}
+
+function matchCups(queue, teams, myTeam, tag) {
+  if (queue !== "trophy" || !myTeam || teams.length !== 2 || teams.some(t => t.length !== 3)) return "";
+  const allies = myTeam.filter(p => p.tag !== tag);
+  const rivals = teams.find(t => t !== myTeam);
+  if (allies.length !== 2 || !teams.flat().every(p => Number.isFinite(playerHero(p).trophies))) return "";
+  const mean = team => num(Math.round(team.reduce((sum,p) => sum + playerHero(p).trophies,0) / team.length));
+  return `<dl class="arena-cups" aria-label="本局英雄平均杯数，取整">
+    <div><dt>队友均杯</dt><dd>${mean(allies)}</dd></div>
+    <div><dt>对手均杯</dt><dd>${mean(rivals)}</dd></div></dl>`;
+}
+
+export function battleBoard(b, teams, myTeam, tag, ui, metric) {
+  const players = teams.flat();
+  const star = starOf(players, b.raw.battle.starPlayer);
+  const columns = availableStats(players);
+  const hasKD = players.some(p => Number.isFinite(p.stats?.kills) || Number.isFinite(p.stats?.deaths));
+  const selected = columns.some(c => c.key === metric) ? metric : columns[0]?.key;
+  const kd = (s) => hasKD ? `<span class="arena-kd">${s ? num(s.kills)+' <i>/</i> '+num(s.deaths) : "击杀/阵亡"}</span>` : "";
+  const cells = s => columns.map(c => `<span class="arena-cell" data-stat="${c.key}"
+      title="${e(c.title || c.label)}">${s ? num(c.value(s)) : c.label}</span>`).join("");
+  function playerRow(p) {
+    const h = playerHero(p), s = p.stats || {};
+    const self = p.tag && p.tag === tag;
+    const name = ui.heroName(h.name, h.id);
+    const cups = b.queue === "trophy" && Number.isFinite(h.trophies);
+    const power = Number.isFinite(h.power) ? num(h.power) + "级" : "";
+    const ratings = (cups ? icon("trophy") + '<span>' + num(h.trophies) + '</span>' : "") +
+      (power ? (cups ? '<i>·</i>' : "") + '<span>' + power + '</span>' : "");
+    const stats = [["英雄等级",num(h.power)]];
+    if (cups) stats.push(["英雄奖杯",num(h.trophies)]);
+    if (hasKD) stats.push(["击杀",num(s.kills)], ["阵亡",num(s.deaths)]);
+    for (const c of columns) stats.push([c.title || c.label,num(c.value(s))]);
+    return `<div class="squad-player${self ? " is-self" : ""}">
+      <details><summary class="arena-row" aria-description="展开或收起全场所有人的表现">
+        <span class="arena-player">
+          <span class="arena-face">${ui.art(h.id, "")}${p===star ? '<em aria-label="最佳玩家">'+icon("star")+'</em>' : ""}</span>
+          <span><b title="${e(name)}">${e(name)}${self ? '<em>我</em>' : ""}</b>
+            <span class="arena-ratings">${ratings}</span></span>
+        </span>${kd(s)}${cells(s)}
+      </summary><dl class="arena-extra">${stats.map(([key,val])=>
+        `<div><dt>${e(key)}</dt><dd>${val}</dd></div>`).join("")}</dl></details></div>`;
+  }
+  const groups = teams.map((team,i) => {
+    const label = teams.length === 2 && myTeam ? (team===myTeam ? "我方" : "对方")
+      : (teams.length === 1 ? "参赛英雄" : "阵容 " + (i+1));
+    return `<section class="arena-team"><h3 class="arena-row"><strong>${label}</strong>
+      ${kd()}${cells()}</h3>${team.map(playerRow).join("")}</section>`;
+  }).join("");
+  const filters = columns.length > 1 ? `<div class="arena-switch" role="group" aria-label="对比同一项数据">
+    ${columns.map(c=>`<button type="button" data-metric="${c.key}" aria-pressed="${c.key===selected}"
+      aria-label="${e(c.title || c.label)}">${c.label}</button>`).join("")}</div>` : "";
+  const map = mapLabel(b.map,b.mode) || "地图未知";
+  const mode = ui.mode(b.mode,b.raw.event?.modeId);
+  const url = mapImage(b);
+  const layout = url ? `<button class="arena-map" type="button" aria-haspopup="dialog" aria-label="放大地图 · ${e(map)}">
+    <img draggable="false" referrerpolicy="no-referrer" src="${e(url)}" alt="${e(map)} · ${e(mode)}">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/></svg></button>` : "";
+  return `<div class="arena-board${url ? "" : " no-map"}">
+    <div class="arena-place">${layout}<div><b>${e(map)}</b><span>${e(mode)}</span>
+      <span>${e(ui.queue(b.queue || ""))}</span></div>${matchCups(b.queue,teams,myTeam,tag)}</div>
+    <div class="arena-roster" data-active="${selected || ""}">
+      ${filters}${groups || '<p class="caption">这场对局未记录阵容。</p>'}
+    </div></div>`;
+}
+
+export function bindBoard(panel, state) {
+  const roster = panel.querySelector(".arena-roster");
+  const filters = roster.querySelector(".arena-switch");
+  if (filters) filters.onclick = ev => {
+    const button = ev.target.closest("button");
+    if (!button) return;
+    state.metric = roster.dataset.active = button.dataset.metric;
+    for (const item of filters.children) item.setAttribute("aria-pressed",item === button);
+  };
+  const image = panel.querySelector(".arena-map img");
+  if (!image) return;
+  const unavailable = () => {
+    image.closest(".arena-board").classList.add("no-map");
+    image.closest(".arena-map").remove();
+  };
+  if (image.complete && !image.naturalWidth) unavailable();
+  else image.addEventListener("error",unavailable,{once:true});
 }

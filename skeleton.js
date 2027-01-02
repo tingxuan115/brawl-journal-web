@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=773ab576f992d092";
+import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=873d19b3c47ff434";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -175,11 +175,11 @@ function profile() {
 
 export function matchSkeleton(match) {
   const players = /5v5/i.test(match?.mode) ? 5 : /2v2/i.test(match?.mode) ? 2 : 3;
-  const squad = `<div class="squad">${repeat(players,()=>`<div class="sk-stack">${face(47)}${line("76%")}${line("58%",10)}</div>`)}</div>`;
-  const roster = match?.placement ? rows(6,44) : (line(73,16)+squad).repeat(2) + rows(2);
+  const squad = line(58,16) + repeat(players,()=>`<div class="sk-lineup">${face(30)}${pair("72%","90%")}${line("86%",14)}</div>`);
   return `<span class="sr-only" role="status">正在读取单场复盘</span>
-    <div class="sk-review" aria-hidden="true" inert>${line(110,34)}${line("88%")}${line(167,38)}
-    ${roster}</div>`;
+    <div class="sk-review" aria-hidden="true" inert>${split(line("47%",33),line(82,36))}
+    <div class="arena-board"><div class="sk-place">${line("78%",16)}${line("55%")}</div>
+      <div>${squad.repeat(2)}</div></div></div>`;
 }
 
 const layouts = {overview, analysis, trends, state, heroes, maps, matchups, team, battles, profile};
