@@ -1,11 +1,11 @@
 /* Typography and hierarchy shared by the local and hosted interfaces. */
 @font-face {
   font-family:"BJ Display"; font-style:normal; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800.woff2?v=a0a0b30d24720f97") format("woff2");
+  src:url("./media/barlow-800.woff2?v=773ab576f992d092") format("woff2");
 }
 @font-face {
   font-family:"BJ Display"; font-style:italic; font-weight:800; font-display:swap;
-  src:url("./media/barlow-800i.woff2?v=a0a0b30d24720f97") format("woff2");
+  src:url("./media/barlow-800i.woff2?v=773ab576f992d092") format("woff2");
 }
 :root {
   --display-font:"BJ Display", "Avenir Next", Bahnschrift, Arial, sans-serif;
@@ -1009,6 +1009,10 @@ body:has(.hero-collection) {--picker-width:clamp(126px,32vw,160px);--gallery-gap
   -webkit-tap-highlight-color:transparent;
 }
 .deck-item+.deck-item {margin-inline-start:calc(-.15 * var(--card-width))}
+/* Keep every slot on the native rail, but lay out only the nearby faces.
+   The loading skeleton has its own three placeholders. */
+#heroGallery .deck-item {contain:layout style size}
+#heroGallery .deck-item:not(.on-stage) .deck-card {display:none}
 /* Reuse the rasterized cover while scaling, only in the prepared window. */
 .deck-item.on-stage {visibility:visible;will-change:transform}
 @container (min-width:520px) {
