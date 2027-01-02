@@ -110,7 +110,10 @@ export function screenKey(search) {
   const q = cleanRoute(Object.fromEntries(new URLSearchParams(search)));
   if (q.view === "trends") return "trends/" + (q.metric || "winrate");
   if (q.view === "heroes") return "heroes/" + (q.brawler || "collection");
-  if (q.view === "battles") return "battles/" + (q.session || "journal");
+  if (q.view === "battles") {
+    const page = (q.session ? q.page : q.session_page) || "1";
+    return "battles/" + (q.session || "journal") + "/" + page;
+  }
   return q.view;
 }
 

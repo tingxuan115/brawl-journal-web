@@ -9,7 +9,7 @@ const sleep = delay => new Promise(resolve => setTimeout(resolve, delay));
 
 // Pages can briefly trail the feed branch during a deployment. Compare editions
 // only when a Beijing release slot has passed, including the overnight pause.
-function behind(feed) {
+export function behind(feed) {
   const now = Date.now() - 2 * 60000;
   const local = new Date(now + 8 * 3600000);
   const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();

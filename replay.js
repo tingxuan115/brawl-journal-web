@@ -1,5 +1,5 @@
-import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=710c1770b465a2ab";
-import { mapLabel, mapImage } from "./map-names.js?v=710c1770b465a2ab";
+import { esc as e, icon, num, cupChange, objectiveName } from "./charts.js?v=ff17788dff37c829";
+import { mapLabel, mapImage } from "./map-names.js?v=ff17788dff37c829";
 
 const mark = { victory:"W", defeat:"L", draw:"D" };
 const outcome = { victory:"胜", defeat:"负", draw:"平" };
@@ -494,7 +494,7 @@ function battleSummary(b, ui, {outcome, tone, change}, cups, url) {
   const map = mapLabel(b.map,b.mode) || "地图未知";
   const mode = ui.mode(b.mode,b.raw.event?.modeId);
   const queue = ui.queue(b.queue || "");
-  return `<div class="arena-summary">
+  return `<div class="arena-summary${b.placement > 0 ? " placement" : ""}">
     ${url ? `<button class="arena-map" type="button" aria-haspopup="dialog" aria-label="放大地图 · ${e(map)}">
       <img draggable="false" referrerpolicy="no-referrer" src="${e(url)}" alt="${e(map)} · ${e(mode)}">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/></svg>
@@ -528,10 +528,10 @@ export function battleBoard(b, teams, myTeam, tag, ui, result) {
     if (players.some(p => Number.isFinite(playerHero(p).power)))
       columns.push({key:"power",label:"等级"});
   }
-  const kd = s => hasKD ? `<span class="arena-kd">${s
+  const kd = s => hasKD ? `<span role="${s ? "cell" : "columnheader"}" class="arena-kd">${s
     ? `<span>${num(s.kills)}</span><i>/</i><span>${num(s.deaths)}</span>`
     : "击杀/阵亡"}</span>` : "";
-  const cells = s => columns.map(c => `<span class="arena-cell" data-stat="${c.key}"
+  const cells = s => columns.map(c => `<span role="${s ? "cell" : "columnheader"}" class="arena-cell" data-stat="${c.key}"
       title="${c.label}">${s ? num(s[c.key]) : c.label}</span>`).join("");
   function playerRow(p) {
     const h = playerHero(p), s = p.stats || {};
@@ -539,33 +539,26 @@ export function battleBoard(b, teams, myTeam, tag, ui, result) {
     const name = ui.heroName(h.name, h.id);
     const cups = b.queue === "trophy" && Number.isFinite(h.trophies);
     const power = Number.isFinite(h.power) ? num(h.power) + "级" : "";
-    const ratings = ratingsOnly ? "" : (cups ? icon("trophy") + '<span>' + num(h.trophies) + '</span>' : "") +
+    const ratings = ratingsOnly ? "" : (cups ? icon("trophy") + '<span><span class="sr-only">奖杯</span>' + num(h.trophies) + '</span>' : "") +
       (power ? (cups ? '<i>·</i>' : "") + '<span>' + power + '</span>' : "");
-    const stats = [["英雄等级",num(h.power)]];
-    if (cups) stats.push(["英雄奖杯",num(h.trophies)]);
-    if (hasKD) stats.push(["击杀",num(s.kills)], ["阵亡",num(s.deaths)]);
-    if (!ratingsOnly) {
-      for (const c of columns) stats.push([c.label,num(s[c.key])]);
-    }
-    return `<div class="squad-player${self ? " is-self" : ""}">
-      <details><summary class="arena-row" aria-description="展开或收起全场所有人的表现">
-        <span class="arena-player">
-          <span class="arena-face">${ui.art(h.id, "")}${p===star ? '<em aria-label="最佳玩家">'+icon("star")+'</em>' : ""}</span>
+    return `<div class="arena-row squad-player${self ? " is-self" : ""}" role="row">
+        <span class="arena-player" role="rowheader">
+          <span class="arena-face">${ui.art(h.id, "")}${p===star ? '<em role="img" aria-label="最佳玩家">'+icon("star")+'</em>' : ""}</span>
           <span><b class="${name.length > 4 ? "long-name" : ""}" title="${e(name)}">${e(name)}${self ? '<em>我</em>' : ""}</b>
             <span class="arena-ratings">${ratings}</span></span>
         </span>${kd(s)}${cells(ratingsOnly ? h : s)}
-      </summary><dl class="arena-extra">${stats.map(([key,val])=>
-        `<div><dt>${e(key)}</dt><dd>${val}</dd></div>`).join("")}</dl></details></div>`;
+      </div>`;
   }
   const groups = teams.map((team,i) => {
     const label = teams.length === 2 && myTeam ? (team===myTeam ? "我方" : "对方")
       : (teams.length === 1 ? "参赛英雄" : "阵容 " + (i+1));
-    return `<section class="arena-team"><h3 class="arena-row"><strong>${label}</strong>
-      ${kd()}${cells()}</h3>${team.map(playerRow).join("")}</section>`;
+    return `<section class="arena-team" role="table" aria-label="${label}">
+      <div class="arena-row arena-head" role="row"><strong role="columnheader">${label}</strong>
+      ${kd()}${cells()}</div>${team.map(playerRow).join("")}</section>`;
   }).join("");
   return `<div class="arena-board${url ? "" : " no-map"}">
     ${battleSummary(b, ui, result, matchCups(b.queue,teams,myTeam,tag), url)}
-    <div class="arena-roster${hasKD ? " has-kd" : ""}">
+    <div class="arena-roster${hasKD ? " has-kd" : ""}${ratingsOnly ? " ratings-only" : ""}">
       ${groups || '<p class="caption">这场对局未记录阵容。</p>'}
     </div></div>`;
 }

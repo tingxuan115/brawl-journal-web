@@ -1,11 +1,11 @@
-import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, installReview, battleBoard, bindBoard } from "./replay.js?v=710c1770b465a2ab";
-import { shareDialog, shareModel } from "./souvenir.js?v=710c1770b465a2ab";
-import { teamPage, matchRanking, caseName } from "./team.js?v=710c1770b465a2ab";
-import { heroCards, mountHeroCards } from "./hero-cards.js?v=710c1770b465a2ab";
-import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=710c1770b465a2ab";
-import { mapLabel } from "./map-names.js?v=710c1770b465a2ab";
-import { requestData, deviceNotes } from "./transport.js?v=710c1770b465a2ab";
-import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=710c1770b465a2ab";
+import { ribbon, installTrails, groupsFor, openComparison, reviewSequence, installReview, battleBoard, bindBoard } from "./replay.js?v=ff17788dff37c829";
+import { shareDialog, shareModel } from "./souvenir.js?v=ff17788dff37c829";
+import { teamPage, matchRanking, caseName } from "./team.js?v=ff17788dff37c829";
+import { heroCards, mountHeroCards } from "./hero-cards.js?v=ff17788dff37c829";
+import { dailyCard, lineupRanks, recentTopics, updateStamp } from "./daily.js?v=ff17788dff37c829";
+import { mapLabel, mapImage } from "./map-names.js?v=ff17788dff37c829";
+import { requestData, deviceNotes, isStale } from "./transport.js?v=ff17788dff37c829";
+import { esc as e, num, pct, signed, cupChange, battleCupChange, icon, chart, periodBars, recentActivity, activityBars, table } from "./charts.js?v=ff17788dff37c829";
 import {
   combatSummary,
   comparisonsCard,
@@ -13,9 +13,9 @@ import {
   historyDetail,
   roleNames,
   roleProfiles,
-} from "./combat.js?v=710c1770b465a2ab";
-import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=710c1770b465a2ab";
-import { showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=710c1770b465a2ab";
+} from "./combat.js?v=ff17788dff37c829";
+import { choiceField, dateField, confirmRemoval, installTooltips } from "./choices.js?v=ff17788dff37c829";
+import { showSkeleton, matchSkeleton, pageTitle, periodLabel, showPeriodRange, beijingDateLabel } from "./skeleton.js?v=ff17788dff37c829";
 import {
   pages as views,
   journalZone,
@@ -29,7 +29,7 @@ import {
   queueNames,
   queueLabel,
   normalizeQueue,
-} from "./routes.js?v=710c1770b465a2ab";
+} from "./routes.js?v=ff17788dff37c829";
 const $ = (id) => document.getElementById(id);
 const dismissTooltip = installTooltips();
 const tabs = [
@@ -94,7 +94,7 @@ const chartObservers = new Map(),
 const media = new Set(JSON.parse($("mediaCatalog")?.textContent || "[]"));
 // Support older local servers that still return the unexpanded template.
 if (!$("mediaCatalog")) {
-  fetch("./media/catalog.json?v=710c1770b465a2ab")
+  fetch("./media/catalog.json?v=ff17788dff37c829")
     .then(r => r.ok ? r.json() : [])
     .then(ids => {
       for (const id of ids) media.add(id);
@@ -508,10 +508,13 @@ function navigate(target) {
   if ($("drawer").open) $("drawer").close();
   if (positionKey(search) === positionKey(location.search)) {
     if (document.body.dataset.phase === "error") load(false, true);
+    else window.scrollTo({top:0,behavior:systemMotion.matches ? "instant" : "smooth"});
     return;
   }
   const different = screenKey(search) !== screenKey(location.search);
   saveGallery();
+  rememberDirectory();
+  rememberJournal();
   position.set(positionKey(location.search), scrollY);
   history.pushState({}, "", search);
   load();
@@ -624,8 +627,10 @@ function stattiles(items) {
     "</div>"
   );
 }
-let detailId = 0, disposeReview;
+let detailId = 0, disposeReview, detailRequest;
 function endReview() {
+  detailRequest?.abort();
+  detailRequest = null;
   disposeReview?.();
   disposeReview = null;
 }
@@ -1203,11 +1208,10 @@ function sessionResults(s) {
 }
 function sessionFacts(s) {
   const duration = shortDuration(s.duration);
-  return (
-    num(s.games) +
-    " 局" +
-    (s.duration > 0 ? " · " + duration.value + duration.unit : "")
-  );
+  const partial = Number.isFinite(s.duration_n) && s.duration_n < s.games;
+  return num(s.games) + " 局" + (s.duration > 0
+    ? " · " + (partial ? "已知实战 " : "实战 ") + duration.value + duration.unit
+    : "");
 }
 function sessionLink(s) {
   return { view: "battles", session: s.id, session_page: "", page: "" };
@@ -1328,6 +1332,12 @@ document.addEventListener("error", ({ target }) => {
   }
   if (target.matches?.("img[data-face-id]") && target.getAttribute("src").endsWith(".svg")) {
     target.src = "./media/" + target.dataset.faceId + ".webp";
+    return;
+  }
+  if (target.matches?.("img.map-layout")) {
+    const fallback = document.createElement("template");
+    fallback.innerHTML = modeArt(target.dataset.mode, "map-art");
+    target.replaceWith(fallback.content);
     return;
   }
   if (target.matches?.("img[data-mode-art]") && target.getAttribute("src").endsWith(".svg")) {
@@ -1500,64 +1510,84 @@ function comparisonTable(rows, keys) {
     ),
   );
 }
-function matchups() {
-  return (
-    '<div class="full matchup-order">' +
-    seg("matchupSort", { games: "遇到次数", rate: "胜率从低到高" }, matchupSort) +
-    "</div>" +
-    ["enemies", "allies"]
-      .map((side) =>
-        panel(
-          side === "enemies" ? "面对这些英雄时" : "和这些英雄做队友时",
-          shortList(
-            [...D.co[side]].sort((a, b) =>
-              (matchupSort === "rate" ? (a.rate ?? Infinity) - (b.rate ?? Infinity) : 0) ||
-              b.n - a.n || b.last.localeCompare(a.last) || Number(a.hero) - Number(b.hero)
-            ).map((s) =>
-              link(
-                art(s.hero, hero(s.hero)) +
-                  '<span class="row-body"><b>' +
-                  e(hero(s.hero)) +
-                  "</b><small>" +
-                  s.w +
-                  " 胜 " +
-                  s.l +
-                  " 负 · " +
-                  s.n +
-                  ' 场</small></span><span class="row-tail"><b>' +
-                  pct(s.rate) +
-                  "</b></span> ›",
-                { view: "battles", [side]: s.hero, eligible: "1" },
-                "mode-row",
-              ),
-            ),
-          ),
-          "half",
-        ),
-      )
-      .join("") +
-    (D.co.lineups.length
-      ? panel(
-          "共同出战的阵容",
-          shortList(
-            D.co.lineups.map((s) =>
-              link(
-                '<span class="row-body"><b>' +
-                  e(s.key.split("+").map(hero).join(" · ")) +
-                  "</b><small>" +
-                  sessionResults(s) + " · " + s.n +
-                  " 场</small></span><b>" +
-                  pct(s.rate) +
-                  "</b> ›",
-                { view: "battles", lineup: s.key, eligible: "1" },
-                "mode-row",
-              ),
-            ),
-          ),
-        )
-      : "")
-  );
+// Search only the current result set. Keep its local reading position separate
+// from the filters used by the log, so opening a row still selects exact games.
+let directory = {term:"", limits:{}};
+const hasDirectory = () => view === "maps" || view === "matchups";
+function rememberDirectory() {
+  if (!hasDirectory() || paintedRoute !== location.search) return;
+  try {
+    history.replaceState({...history.state,directory:{...directory, view, mapSort, matchupSort}}, "");
+  } catch (err) {
+    if (err.name !== "SecurityError") throw err;
+  }
 }
+function searchBox(id, label, value) {
+  return `<label class="hero-search"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+    <circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>
+    <input id="${id}" type="search" aria-label="${label}" placeholder="${label}"
+      autocomplete="off" value="${e(value)}"></label>`;
+}
+function directoryMatch() {
+  const fold = value => value.normalize("NFKC").toLowerCase().replace(/[\s·.'’_-]/gu,"");
+  const words = directory.term.trim().split(/[\s+、，,]+/u).map(fold).filter(Boolean);
+  if (!words.length) return () => true;
+  return fields => {
+    const text = fold(fields.join("|"));
+    return words.every(word => text.includes(word));
+  };
+}
+const heroAliases = id => [hero(id), brawlerNames[id]?.[0] || "", id].join("|");
+const limits = {enemies:5,allies:5,lineup:5,maps:8};
+function directoryRows(key, rows, item) {
+  const total = rows.length, limit = directory.limits[key] || limits[key];
+  const remaining = total-limit;
+  const content = rows.slice(0,limit).map(item).join("");
+  const empty = directory.term.trim() ? "没有匹配的记录" : "当前范围暂无记录";
+  const label = {maps:"张地图",lineup:"组阵容",enemies:"位对手英雄",allies:"位队友英雄"}[key];
+  const more = remaining > 0 ? `<button type="button" class="directory-more" data-more="${key}" aria-label="查看更多，已显示 ${num(limit)} / ${num(total)} ${label}">
+    查看更多<span>已显示 ${num(limit)} / ${num(total)}</span></button>` : "";
+  return `<div data-directory="${key}"><span role="status" class="sr-only">共 ${num(total)} ${label}</span>
+    ${!total ? caption(empty) : key === "maps" ? '<div class="map-gallery">'+content+'</div>' : content}
+    ${more}</div>`;
+}
+function matchupList(side) {
+  const match = directoryMatch();
+  if (side === "lineup") {
+    const list = D.co.lineups.filter(s=>match(s.key.split("+").map(heroAliases)));
+    return directoryRows(side, list, s => link(
+      '<span class="row-body"><b>' + e(s.key.split("+").map(hero).join(" · ")) +
+      "</b><small>" + sessionResults(s) + " · " + s.n + " 场</small></span><b>" +
+      pct(s.rate) + "</b> ›", { view:"battles", lineup:s.key, eligible:"1" }, "mode-row"));
+  }
+  const list = D.co[side].filter(s=>match([heroAliases(s.hero)])).sort((a,b)=>
+    (matchupSort === "rate" ? (a.rate ?? Infinity) - (b.rate ?? Infinity) : 0) ||
+    b.n - a.n || b.last.localeCompare(a.last) || Number(a.hero) - Number(b.hero));
+  return directoryRows(side, list, s=>link(
+    art(s.hero, "") + '<span class="row-body"><b>' + e(hero(s.hero)) +
+    "</b><small>" + sessionResults(s) + " · " + s.n +
+    ' 场</small></span><span class="row-tail"><b>' + pct(s.rate) + "</b></span> ›",
+    { view:"battles", [side]:s.hero, eligible:"1" }, "mode-row"));
+}
+function matchups() {
+  return '<div class="full matchup-order">' +
+    searchBox("directorySearch","搜索英雄或组合",directory.term) +
+    seg("matchupSort", { games:"遇到次数", rate:"胜率从低到高" }, matchupSort) +
+    "</div>" + panel("面对这些英雄时",matchupList("enemies"),"half") +
+    panel("和这些英雄做队友时",matchupList("allies"),"half") +
+    (D.co.lineups.length ? panel("共同出战的阵容",matchupList("lineup")) : "");
+}
+
+function updateDirectory(key) {
+  const before = document.querySelector('[data-directory="'+key+'"]');
+  if (!before || !D || paintedRoute !== location.search) return;
+  const next = document.createElement("template");
+  next.innerHTML = key === "maps" ? mapList() : matchupList(key);
+  const parent = before.closest(".panel");
+  reconcile(before, next.content.firstElementChild);
+  cardSignatures.delete(parent);
+}
+
 let unmountDeck, deckKey, deckHero, deckOffset=0;
 function saveGallery() {
   // Keep the resting position on this history entry only. The browser can
@@ -1859,10 +1889,7 @@ function heroes() {
       )
     );
   }
-  const search = '<label class="hero-search"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">' +
-    '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>' +
-    '<input id="herosearch" type="search" aria-label="搜索英雄" placeholder="搜索英雄" value="' +
-    e(heroSearch) + '"></label>';
+  const search = searchBox("herosearch","搜索英雄",heroSearch);
   const sort = choiceField("排序", [["cups","奖杯"],["games","使用次数"],["recent","最近使用"]],
     heroRole ? roleSort : sortHero, {id:"herosort",compact:true,prefix:icon("sort")});
   const insights = showRoleInsights ? '<div class="gallery-actions">' +
@@ -1872,61 +1899,89 @@ function heroes() {
     '<div class="toolbar hero-toolbar">' + search + sort + '</div>' + roleSection() + insights +
     '<div id="herorows">' + heroRows() + '</div></section>';
 }
+let heatObserver, heatRow;
 function heatmap() {
-  const keys =
-    heatType === "map" ? D.cells : D.hero_stats.length ? aggregateModes() : [];
-  const cols = [
-    ...new Set(
-      keys.map((s) => (heatType === "map" ? s.mode + " / " + s.map : s.mode)),
-    ),
-  ];
-  const ids = [...new Set(keys.map((s) => s.brawler))].filter(Boolean);
-  if (!cols.length) return blank("当前筛选暂无选人记录。");
-  const lookup = new Map(
-    keys.map((s) => [
-      s.brawler + "|" + (heatType === "map" ? s.mode + " / " + s.map : s.mode),
-      s,
-    ]),
-  );
-  return table(
-    [
-      "英雄",
-      ...cols.map((k) =>
-        e(
-          k
-            .split(" / ")
-            .map((v, i, keys) => (i ? mapLabel(v, keys[0]) : mode(v)))
-            .join(" / "),
-        ),
-      ),
-    ],
-    ids.map((id) => [
-      e(hero(id)),
-      ...cols.map((k) => {
-        const s = lookup.get(id + "|" + k);
-        if (!s) return '<span class="heat low" data-tip="当前范围暂无该组合的对局">—</span>';
-        const comparable = Number.isFinite(s.delta);
-        const tone = !comparable ? "low" : s.delta > 0 ? "heat-up" : s.delta < 0 ? "heat-down" : "";
-        const name = hero(id) + " · " + (mapLabel(s.map, s.mode) || mode(s.mode));
-        const difference = comparable ? delta(s.delta) : "—";
-        return '<button type="button" class="heat ' + tone + '" data-tip-toggle aria-pressed="false"' +
-          ' aria-label="' + e(name + " · 差值 " + difference) + '" data-tip-heading="' + e(name) +
-          '" data-tip-rate="' + e(pct(s.rate)) + '" data-tip-base="' + e(pct(s.baseline) + " · " + num(s.ref_n) + " 场") +
-          '" data-tip-base-label="' + (heatType === "map" ? "历史地图胜率" : "历史地图加权胜率") +
-          '" data-tip-delta="' + e(difference) + '" data-tip="' +
-          e(s.w + " 胜 · " + s.l + " 负 · " + s.d + " 平 · " + s.n + " 场") +
-          '">' + difference + '</button>';
-      }),
-    ]),
-  );
+  const byMap = heatType === "map";
+  const keys = byMap ? D.cells : (D.hero_modes || []);
+  const column = s => byMap ? s.mode + " / " + s.map : s.mode;
+  const cols = [...new Map(keys.map(s=>[column(s),s]))];
+  const ids = [...new Set(keys.map(s=>s.brawler))].filter(Boolean);
+  if (!cols.length || !ids.length) return blank("当前筛选暂无选人记录。");
+  const lookup = new Map(keys.map(s=>[s.brawler+"|"+column(s),s]));
+  const headers = cols.map(([,s]) => "<th scope=col>" +
+    e(mode(s.mode) + (byMap ? " / " + mapLabel(s.map,s.mode) : "")) + "</th>").join("");
+  function value(id, s) {
+    if (!s) return '<span class="heat low" data-tip="当前范围暂无该组合的对局">—</span>';
+    const comparable = Number.isFinite(s.delta);
+    const tone = !comparable ? "low" : s.delta > 0 ? "heat-up" : s.delta < 0 ? "heat-down" : "";
+    const name = hero(id) + " · " + (mapLabel(s.map, s.mode) || mode(s.mode));
+    const difference = comparable ? delta(s.delta) : "—";
+    return '<button type="button" class="heat ' + tone + '" data-tip-toggle aria-pressed="false"' +
+      ' aria-label="' + e(name + " · 差值 " + difference) + '" data-tip-heading="' + e(name) +
+      '" data-tip-rate="' + e(pct(s.rate)) + '" data-tip-base="' + e(pct(s.baseline) + " · " + num(s.ref_n) + " 场") +
+      '" data-tip-base-label="' + (byMap ? "历史地图胜率" : "历史地图加权胜率") +
+      '" data-tip-delta="' + e(difference) + '" data-tip="' +
+      e(s.w + " 胜 · " + s.l + " 负 · " + s.d + " 平 · " + s.n + " 场") +
+      '">' + difference + '</button>';
+  }
+  // Keep all hero labels searchable and reserve the full scroll range.
+  // Materialize only the nearby cells, leaving visited rows in place.
+  heatRow = id => cols.map(([key])=>"<td>"+value(id,lookup.get(id+"|"+key))+"</td>").join("");
+  const rows = ids.map((id,i) => {
+    const cells = i<14 ? heatRow(id) :
+      `<td colspan="${cols.length}" data-pending-hero="${e(id)}" aria-hidden="true"></td>`;
+    return `<tr><td role="rowheader">${e(hero(id))}</td>${cells}</tr>`;
+  });
+  return `<div class="scroll" role="region" tabindex="0" aria-label="英雄胜率差值">
+    <table><thead><tr><th scope="col">英雄</th>${headers}</tr></thead>
+    <tbody>${rows.join("")}</tbody></table></div>`;
 }
-function aggregateModes() {
-  return D.hero_modes || [];
+function bindHeatmap() {
+  heatObserver?.disconnect();
+  heatObserver = null;
+  const root = $("content").querySelector(".map-matrix .scroll");
+  const build = heatRow;
+  heatRow = null;
+  if (!root || !build) return;
+  const fill = cell => {
+    if (root.contains(cell)) cell.outerHTML = build(cell.dataset.pendingHero);
+  };
+  const pending = () => root.querySelectorAll("[data-pending-hero]");
+  if (!("IntersectionObserver" in window)) return pending().forEach(fill);
+  heatObserver = new IntersectionObserver((entries,observer)=>{
+    for (const entry of entries) {
+      if (!entry.isIntersecting || observer !== heatObserver) continue;
+      observer.unobserve(entry.target);
+      fill(entry.target);
+    }
+  },{root,rootMargin:"200px 0px"});
+  pending().forEach(cell=>heatObserver.observe(cell));
+  // A keyboard user must be able to Tab across gaps in sparse data.
+  root.onkeydown = ev => {
+    if (ev.key !== "Tab") return;
+    heatObserver?.disconnect();
+    pending().forEach(fill);
+    root.onkeydown = null;
+  };
+}
+function mapList() {
+  const match = directoryMatch();
+  const list = D.maps.filter(s=>match([s.map, mapLabel(s.map,s.mode),s.mode,mode(s.mode)]));
+  if (mapSort === "rate")
+    list.sort((a,b)=>(b.rate ?? -1)-(a.rate ?? -1) || b.n-a.n);
+  return directoryRows("maps",list,s=>{
+    const src = mapImage(s);
+    const thumb = src.startsWith("./media/") ?
+      `<img class="map-layout" data-mode="${e(s.mode)}" alt="" src="${e(src)}" loading="lazy" decoding="async">` :
+      modeArt(s.mode,"map-art");
+    return link(thumb + `<span class="row-body"><b>${e(mapLabel(s.map,s.mode))}</b>
+      <small>${e(mode(s.mode))} · ${num(s.n)} 场</small></span>
+      <span class="map-record"><b>${pct(s.rate)}</b><small>${sessionResults(s)}</small></span>
+      <span class="chev" aria-hidden="true">›</span>`,
+      {view:"battles",map:s.map,mode:s.mode},"map-tile");
+  });
 }
 function mapsView() {
-  const list = [...D.maps];
-  if (mapSort === "rate")
-    list.sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || b.n - a.n);
   return (
     panel(
       "模式表现",
@@ -1938,12 +1993,8 @@ function mapsView() {
                 '<span class="row-body"><b>' +
                 e(mode(s.mode)) +
                 "</b><small>" +
-                s.games +
-                " 场 · " +
-                s.w +
-                " 胜 " +
-                s.l +
-                ' 负</small></span><span class="row-tail">' +
+                num(s.games) + " 场 · " + sessionResults(s) +
+                '</small></span><span class="row-tail">' +
                 pct(s.rate) +
                 "</span> ›",
               { view: "maps", mode: s.mode, map: "" },
@@ -1952,45 +2003,22 @@ function mapsView() {
           )
           .join("") +
         "</div>",
+      "full", "", '<button class="textbtn" id="jumpMaps">查地图 ↓</button>',
     ) +
     panel(
       "地图表现",
-      '<div class="toolbar">' +
-        subSelect(
-          "mapsort",
-          [
-            ["games", "出战次数"],
-            ["rate", "胜率"],
-          ],
-          mapSort,
-          "排序",
-        ) +
-        '<button class="textbtn" id="jumpHeat">地图与英雄 ↓</button>' +
-        '</div><div class="map-gallery">' +
-        list
-          .map((s) => {
-            return link(
-              modeArt(s.mode, "map-art") +
-                "<div><small>" +
-                e(mode(s.mode)) +
-                "</small><b>" +
-                e(mapLabel(s.map, s.mode)) +
-                "</b><span>" +
-                sessionResults(s) +
-                " · " +
-                pct(s.rate) +
-                '</span></div><span class="chev">›</span>',
-              { view: "battles", map: s.map, mode: s.mode },
-              "map-tile",
-            );
-          })
-          .join("") +
-        "</div>",
+      '<div class="toolbar directory-tools">' + searchBox("directorySearch","搜索地图或模式",directory.term) +
+        choiceField("排序", [["games","出战次数"],["rate","胜率"]],mapSort,
+          {id:"mapsort",compact:true,prefix:icon("sort")}) + "</div>" + mapList(),
+      "full map-list-panel", "", '<button class="textbtn" id="jumpHeat">地图与英雄 ↓</button>',
     ) +
     panel(
       "地图与英雄表现",
       seg("heatType", { map: "按地图", mode: "按模式" }, heatType) +
+        caption(heatType === "map" ? "英雄胜率与该图历史胜率之差，点数字查看样本。" :
+          "英雄胜率与同模式各图加权历史胜率之差，点数字查看样本。") +
         heatmap(),
+      "full map-matrix",
     ) +
     panel(
       "阵容表现",
@@ -2578,11 +2606,10 @@ function sessionTime(s, withinDay = false) {
     end = date(s.end, true);
   const beginning = withinDay ? start.slice(-5) : start;
   if (start === end) return beginning;
-  return (
-    beginning +
-    " – " +
-    (start.slice(0, 5) === end.slice(0, 5) ? end.slice(-5) : end)
-  );
+  const day = t => Date.parse(beijingDay.format(new Date(t)) + "T00:00:00Z");
+  const days = (day(s.end) - day(s.start)) / 86400000;
+  const finish = !days ? end.slice(-5) : days === 1 && withinDay ? "次日 " + end.slice(-5) : end;
+  return beginning + " – " + finish;
 }
 function sessionTrophy(s) {
   const change = s.trophy_change;
@@ -2734,7 +2761,7 @@ function battles() {
               .join(" · ");
             return (
               heading +
-              '<article class="session-card"><details ' +
+              '<article class="session-card" data-session="' + e(s.id) + '"><details ' +
               (i === 0 ? "open" : "") +
               "><summary>" +
               (s.archive_only ? '<span class="browse-symbol">' + icon("book") + '</span>' : sessionAvatar(s)) +
@@ -2993,21 +3020,6 @@ function formEnd(removable) {
     '<span id="formerr" role="status"></span></div><small class="draft-status" role="status"></small></form>'
   );
 }
-// Activating any player's disclosure compares the whole field, including rivals.
-$("dialog-content").addEventListener("click", (event) => {
-  const summary = event.target.closest(".squad-player > details > summary");
-  if (!summary) return;
-  event.preventDefault();
-  const panel = event.currentTarget;
-  const expand = !summary.parentElement.open;
-  const top = summary.getBoundingClientRect().top;
-  for (const stats of panel.querySelectorAll(".squad-player > details"))
-    stats.open = expand;
-  // Keep the tapped row in place when the team above it changes height.
-  const shift = summary.getBoundingClientRect().top - top;
-  if (shift) panel.scrollTop += shift;
-});
-
 function detail(id, options = {}) {
   const matches = reviewSequence(options.source, id);
   const show = (stamp, direction) => {
@@ -3026,8 +3038,10 @@ function detail(id, options = {}) {
 
 async function loadReview(id, options, direction, retry) {
   const serial = detailId;
+  detailRequest?.abort();
+  detailRequest = new AbortController();
   try {
-    const res = await requestData("/api/battle?" + new URLSearchParams({ id }));
+    const res = await requestData("/api/battle?" + new URLSearchParams({ id }), {signal:detailRequest.signal});
     if (!res.ok) throw Error("读取对局失败");
     const b = await res.json();
     if (serial !== detailId || !$("drawer").open) return;
@@ -3355,9 +3369,6 @@ function setText(el, text) {
 function setHidden(el, hidden) {
   if (el.hidden !== hidden) el.hidden = hidden;
 }
-function isStale(data) {
-  return Date.now() - Date.parse(updateStamp(data)) > 30 * 60000;
-}
 function showRange(dates) {
   const range = $("rangeCoverage");
   setHidden(range,!showPeriodRange(q));
@@ -3507,8 +3518,11 @@ function render(quiet = false) {
   const old = [...grid.children],
     fresh = [...next.children];
   fresh.forEach((card, i) => {
+    // Include off-screen data too. The first visible heatmap cells alone
+    // cannot detect updates to a hero lower in the table.
     const signature =
-      card.outerHTML +
+      card.outerHTML + (card.classList.contains("map-matrix")
+        ? JSON.stringify(heatType === "map" ? D.cells : D.hero_modes) : "") +
       JSON.stringify(
         [...card.querySelectorAll("[data-chart]")].map(
           (n) => charts[+n.dataset.chart],
@@ -3529,6 +3543,8 @@ function render(quiet = false) {
       chartObservers.delete(node);
     }
   }
+  restoreJournal();
+  bindHeatmap();
   bindCharts();
   syncDeck();
   observeReadings();
@@ -3600,9 +3616,54 @@ function saveSummary(data) {
     );
   } catch {}
 }
+// A journal opens the newest group by default. Only a user's other
+// disclosures and active gestures need to defer a background refresh.
+function readingBusy() {
+  return document.hidden || document.activeElement?.matches("input,textarea,select") ||
+    document.querySelector("dialog[open], .trend-plot:focus, .trend-plot:active, #heroLane.dragging, .match-trail:active, #content details[open]:not(.session-card > details)");
+}
+const journalStates = new Map();
+function rememberJournal() {
+  const groups = document.querySelectorAll("#content article[data-session]");
+  if (!groups.length) return;
+  const key = positionKey(paintedRoute);
+  const state = new Map([...groups].map(g => [g.dataset.session, g.querySelector("details").open]));
+  journalStates.delete(key);
+  journalStates.set(key, state);
+  if (journalStates.size > 20) journalStates.delete(journalStates.keys().next().value);
+}
+function restoreJournal() {
+  if (view !== "battles" || q.session) return;
+  const state = journalStates.get(positionKey(paintedRoute));
+  if (!state) return;
+  for (const group of $("content").querySelectorAll("article[data-session]"))
+    if (state.has(group.dataset.session)) group.querySelector("details").open = state.get(group.dataset.session);
+}
+function journalAnchor() {
+  if (view !== "battles" || !scrollY) return null;
+  const nodes = () => $("content").querySelectorAll(".log-match[data-id],article[data-session] > details > summary");
+  const key = n => n.dataset.id ? "game/"+n.dataset.id : "group/"+n.closest("article").dataset.session;
+  const visible = [...nodes()].find(n => {
+    const r = n.getBoundingClientRect();
+    return r.height && r.bottom > 0 && r.top < innerHeight;
+  });
+  if (!visible) return null;
+  const anchor = key(visible), top = visible.getBoundingClientRect().top;
+  return () => {
+    const current = [...nodes()].find(n => key(n) === anchor);
+    if (current?.offsetHeight) window.scrollBy(0,current.getBoundingClientRect().top-top);
+  };
+}
+let lastRead = 0;
 async function load(background = false, retry = false) {
-  if (background && $("content").getAttribute("aria-busy") === "true") return;
+  if (background && ($("content").getAttribute("aria-busy") === "true" || (!retry && readingBusy()))) return;
   read();
+  if (hasDirectory() && paintedRoute !== location.search) {
+    const saved = history.state?.directory;
+    directory = saved?.view === view ? saved : {term:"",limits:{}};
+    mapSort = directory.mapSort || "games";
+    matchupSort = directory.matchupSort || "games";
+  }
   if (isHeroGallery(q) && paintedRoute !== location.search && history.state?.gallery) {
     ({heroRole,heroSearch,sortHero,roleSort,deckHero,deckOffset=0} = history.state.gallery);
     deckKey = galleryKey();
@@ -3696,14 +3757,8 @@ async function load(background = false, retry = false) {
       published: undefined,
       health: { gaps: val.health.gaps },
     });
-    if (
-      background &&
-      (document.querySelector(
-        ".trend-plot:focus,.trend-plot:active,dialog[open],details[open]",
-      ) ||
-        document.activeElement?.matches("input,textarea,select"))
-    )
-      return;
+    if (background && !retry && readingBusy()) return;
+    lastRead = Date.now();
     if (view === "overview") saveSummary(val);
     const changed =
       route !== paintedRoute || document.body.dataset.phase !== "ready";
@@ -3720,9 +3775,13 @@ async function load(background = false, retry = false) {
       return;
     }
     delete $("message").dataset.networkError;
+    const keepPlace = !changed && view === "battles";
+    const restore = keepPlace ? journalAnchor() : null;
+    if (keepPlace) rememberJournal();
     contentSignature = sign;
     paintedRoute = route;
     render(sameScreen || preview || (background && !changed));
+    restore?.();
     // Animate the new page only. Keep the persistent hit area stationary
     // when returning from a dialog and switching tabs in quick succession.
     if (changed && !sameScreen && !preview && !systemMotion.matches)
@@ -3755,19 +3814,21 @@ async function load(background = false, retry = false) {
         }
       }
       document.body.dataset.phase = D ? "ready" : "error";
+      const notice = $("message");
+      notice.dataset.networkError = "true";
+      notice.hidden = !D;
       if (!D) {
+        notice.replaceChildren();
         $("filters").replaceChildren();
         $("content").innerHTML =
-          '<section class="empty-state"><img src="./media/journal-symbol-7d23889d06be3135.svg" alt=""><h2>暂时无法加载战绩</h2>' +
+          '<section class="empty-state" role="status"><img src="./media/journal-symbol-7d23889d06be3135.svg" alt=""><h2>暂时无法加载战绩</h2>' +
+          '<p>请检查网络连接，稍后再试。</p><div class="actions"><button type="button" class="btn primary" id="retry">重试</button>' +
           (view === "battles" && (q.context || q.session || q.period !== "all" || q.favorite || q.noted)
             ? '<a class="textbtn" data-go href="' + e(href({view:"battles",tz:journalZone})) + '">查看全部对局</a>' : "") +
-          '</section>';
+          '</div></section>';
+      } else {
+        notice.innerHTML = '暂时无法更新，正在显示上次记录。 <button class="textbtn" id="retry">重试</button>';
       }
-      $("message").dataset.networkError = "true";
-      $("message").innerHTML =
-        (D ? "正在显示上次记录。" : "") +
-        (D ? '暂时无法更新战绩。' : '请检查网络连接。') + ' <button class="textbtn" id="retry">重试</button>';
-      $("message").hidden = false;
       $("content").setAttribute("aria-busy", "false");
     }
   } finally {
@@ -3802,6 +3863,7 @@ document.addEventListener("change", (ev) => {
   };
   if (handlers[el.id]) {
     handlers[el.id]();
+    if (el.id === "mapsort") rememberDirectory();
     render(true);
   }
 });
@@ -3828,6 +3890,12 @@ $("content").addEventListener("pointerup", ev => {
   }
 });
 document.addEventListener("input", (ev) => {
+  if (ev.target.id === "directorySearch") {
+    directory = {term:ev.target.value, limits:{}};
+    for (const list of $("content").querySelectorAll("[data-directory]"))
+      updateDirectory(list.dataset.directory);
+    rememberDirectory();
+  }
   if (ev.target.id === "herosearch") {
     heroSearch = ev.target.value;
     refreshGallery();
@@ -3848,6 +3916,16 @@ document.addEventListener("submit", (ev) => {
 document.addEventListener("click", (ev) => {
   const el = ev.target.closest("button");
   if (!el) return;
+  if (el.dataset.more) {
+    const key = el.dataset.more;
+    const count = directory.limits[key] || limits[key];
+    directory.limits[key] = count + (key==="maps" ? 12 : 25);
+    const list = el.closest("[data-directory]");
+    updateDirectory(key);
+    rememberDirectory();
+    list.querySelectorAll("a[data-go]")[count]?.focus({preventScroll:true});
+    return;
+  }
   if (el.id === "compareRoles") return compareRoles();
   if (el.id === "roleOverview") return modal("职业画像", '<div id="roleProfile">'+roleCard()+'</div>');
   if (el.id === "roleStats") return showRoleStats();
@@ -3894,10 +3972,13 @@ document.addEventListener("click", (ev) => {
         combatUnits.set(q.brawler, v);
         break;
       case "heatType":
+        if (v === heatType) return;
         heatType = v;
+        document.querySelector(".map-matrix .scroll")?.scrollTo(0,0);
         break;
       case "matchupSort":
         matchupSort = v;
+        rememberDirectory();
         break;
       case "activity":
         activity = v;
@@ -3924,6 +4005,10 @@ document.addEventListener("click", (ev) => {
     case "nextHero":
       updateDailyHero(el.closest(".daily-pick"), true);
       scheduleHero();
+      break;
+    case "jumpMaps":
+      $("directorySearch")?.closest("section")?.scrollIntoView({block:"start"});
+      $("directorySearch")?.focus({preventScroll:true});
       break;
     case "jumpHeat":
       $("heatType")?.closest("section")?.scrollIntoView({ block: "start" });
@@ -3998,17 +4083,14 @@ window.addEventListener("online", () => {
   if ($("message").dataset.networkError && !failedTarget && !$("drawer").open) load(true, true);
 });
 window.addEventListener("popstate", () => {
+  rememberJournal();
   if ($("drawer").open) $("drawer").close();
   position.set(positionKey(paintedRoute), scrollY);
   load();
 });
 load();
-setInterval(() => {
-  if (
-    !document.hidden &&
-    !$("drawer").open &&
-    !document.activeElement?.matches("input,textarea,select")
-  ) {
+function refreshVisible() {
+  if (!readingBusy() && !failedTarget && Date.now()-lastRead >= 55000) {
     if (
       D &&
       paintedRoute === location.search &&
@@ -4020,4 +4102,8 @@ setInterval(() => {
     }
     load(true);
   }
-}, 60000);
+}
+// Mobile browsers suspend timers while the app is in the background.
+document.addEventListener("visibilitychange", refreshVisible);
+window.addEventListener("pageshow", event => { if (event.persisted) refreshVisible(); });
+setInterval(refreshVisible, 60000);

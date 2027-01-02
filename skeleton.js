@@ -1,6 +1,6 @@
 // This small entry runs before app.js, so direct links and in-app navigation
 // use the same layout even when the analysis modules are still downloading.
-import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=710c1770b465a2ab";
+import { cleanRoute, isHeroGallery, pages, section, journalZone, href } from "./routes.js?v=ff17788dff37c829";
 
 const titles = { ...pages, overview:"战绩概览", analysis:"战绩分析", battles:"对局日志", profile:"生涯档案" };
 export function pageTitle(q) {
@@ -133,15 +133,15 @@ function heroes(q) {
 
 function matchups() {
   const list = rows(5,46)+line(103);
-  return `<div class="full">${controls(2,"199px")}</div>`+
+  return `<div class="full matchup-order">${line("100%",44)}${controls(2,"199px")}</div>`+
     panel("面对这些英雄时",list,"half sk-matchups")+
     panel("和这些英雄做队友时",list,"half sk-matchups")+
     panel("共同出战的阵容",rows(5),"full");
 }
 
 function maps() {
-  return panel("模式表现",rows(11,32),"full sk-modes")+
-    panel("地图表现",rows(4,52),"full");
+  return panel("模式表现",`<div class="mode-list">${rows(10,32)}</div>`,"full sk-modes")+
+    panel("地图表现",split(line("60%",44),line("36%",44)) + `<div class="map-gallery">${rows(8,40)}</div>`,"full");
 }
 
 function battles(q) {
@@ -178,18 +178,18 @@ export function matchSkeleton(match) {
   const solo = Boolean(match?.placement);
   const fields = line("64%",11).repeat(solo ? 2 : 4);
   const squad = `<section class="arena-team">
-    <h3 class="arena-row">${line(42,14)}${fields}</h3>
+    <div class="arena-row arena-head">${line(42,14)}${fields}</div>
     ${repeat(solo ? 10 : players,()=>`<div class="arena-row sk-lineup">
       <div class="arena-player"><i class="sk-ink sk-face"></i>${line("52%",15)}</div>${fields}
     </div>`)}</section>`;
   return `<span class="sr-only" role="status">正在读取单场复盘</span>
     <div class="sk-review arena-board" aria-hidden="true" inert>
-      <div class="arena-summary">
+      <div class="arena-summary${solo ? " placement" : ""}">
         <i class="arena-map sk-ink"></i><div class="match-outcome">${line(90,25)}</div>
         <div class="arena-tools">${line(34,34).repeat(2)}</div>
         <div class="arena-place">${line(120,16)}</div><div class="arena-when">${line(158)}</div>
         ${solo ? "" : `<div class="arena-cups">${line("85%",16).repeat(2)}</div>`}
-      </div><div class="arena-roster${solo ? "" : " has-kd"}">${squad.repeat(solo ? 1 : 2)}</div>
+      </div><div class="arena-roster${solo ? " ratings-only" : " has-kd"}">${squad.repeat(solo ? 1 : 2)}</div>
     </div>`;
 }
 
